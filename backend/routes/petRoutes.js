@@ -1,0 +1,91 @@
+const express = require("express");
+const router = express.Router();
+const Pet = require("../models/Pets");
+const upload = require("../middleware/upload");
+
+// Add a pet (with photo upload)
+router.post("/pets", upload.single("photo"), async (req, res) => {
+  try {
+    const petData = {
+      ...req.body,
+      photo: req.file ? req.file.path.replace(/\\/g, "/") : "",
+      vaccinated: req.body.vaccinated === "true" || req.body.vaccinated === true,
+      dewormed: req.body.dewormed === "true" || req.body.dewormed === true,
+    };
+
+    const pet = new Pet(petData);
+    await pet.save();
+    res.status(201).json({ message: "Pet added successfully", pet });
+  } catch (err) {
+    console.error("Add Pet Error:", err);
+    res.status(500).json({ error: "Failed to add pet" });
+  }
+});
+
+// Get all pets
+router.get("/pets", async (req, res) => {
+  try {
+    const pets = await Pet.find().sort({ createdAt: -1 });
+    res.json(pets);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch pets" });
+  }
+});
+
+// Get pets by owner ID
+router.get("/pets/owner/:ownerId", async (req, res) => {
+  try {
+    const pets = await Pet.find({ ownerId: req.params.ownerId }).sort({ createdAt: -1 });
+    res.json(pets);
+  } catch (err) {
+    console.error("Fetch User Pets Error:", err);
+    res.status(500).json({ error: "Failed to fetch pets for this user" });
+  }
+});
+
+// Update a pet
+router.put("/pets/:id", upload.single("photo"), async (req, res) => {
+  try {
+    const pet = await Pet.findById(req.params.id);
+    if (!pet) {
+      return res.status(404).json({ error: "Pet not found" });
+    }
+
+    const updatedData = {
+      ...req.body,
+    };
+
+    if (req.file) {
+      updatedData.photo = req.file.path.replace(/\\/g, "/");
+    }
+
+    if (req.body.vaccinated !== undefined) {
+      updatedData.vaccinated = req.body.vaccinated === "true" || req.body.vaccinated === true;
+    }
+    if (req.body.dewormed !== undefined) {
+      updatedData.dewormed = req.body.dewormed === "true" || req.body.dewormed === true;
+    }
+
+    const updatedPet = await Pet.findByIdAndUpdate(req.params.id, updatedData, { new: true });
+    res.json({ message: "Pet updated successfully", pet: updatedPet });
+  } catch (err) {
+    console.error("Update Pet Error:", err);
+    res.status(500).json({ error: "Failed to update pet" });
+  }
+});
+
+// Delete a pet
+router.delete("/pets/:id", async (req, res) => {
+  try {
+    const pet = await Pet.findByIdAndDelete(req.params.id);
+    if (!pet) {
+      return res.status(404).json({ error: "Pet not found" });
+    }
+    res.json({ message: "Pet deleted successfully" });
+  } catch (err) {
+    console.error("Delete Pet Error:", err);
+    res.status(500).json({ error: "Failed to delete pet" });
+  }
+});
+
+module.exports = router;

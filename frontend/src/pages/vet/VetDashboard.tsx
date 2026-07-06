@@ -1,0 +1,348 @@
+import { useState, useEffect } from "react";
+import axios from "../../lib/axios";
+import {
+  Stethoscope,
+  Calendar,
+  Clock,
+  CheckCircle,
+  XCircle,
+  LogOut,
+  TrendingUp,
+  Activity,
+  Award,
+  Video,
+  UserCheck
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+const timeSlots = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+
+const VetDashboard = () => {
+  const { toast } = useToast();
+  const [vet, setVet] = useState<any>(null);
+  const [date, setDate] = useState("");
+  const [appointments, setAppointments] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    totalAppointments: 0,
+    scheduled: 0,
+    completed: 0,
+    todayAppointments: 0,
+    totalRevenue: 0
+  });
+
+  const [createdSlots, setCreatedSlots] = useState<Record<string, boolean> | null>(null);
+
+  const fetchSlots = async () => {
+    if (!vet?._id || !date) {
+      setCreatedSlots(null);
+      return;
+    }
+    try {
+      const res = await axios.get(`/vets/${vet._id}/slots/${date}`);
+      setCreatedSlots(res.data.slots || {});
+    } catch (err) {
+      setCreatedSlots(null);
+    }
+  };
+
+  useEffect(() => {
+    fetchSlots();
+  }, [vet, date]);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("vet");
+      if (stored) {
+        setVet(JSON.parse(stored));
+      } else {
+        window.location.href = "/login";
+      }
+    } catch (e) {
+      console.error(e);
+      window.location.href = "/login";
+    }
+  }, []);
+
+  const loadVetData = async () => {
+    if (!vet?._id) return;
+    try {
+      // Load stats
+      const statsRes = await axios.get(`/stats/vet/${vet._id}`);
+      setStats(statsRes.data);
+
+      // Load appointments
+      const appointmentsRes = await axios.get(`/appointments/vet/${vet._id}`);
+      setAppointments(appointmentsRes.data);
+    } catch (err) {
+      console.error("Failed to load vet details", err);
+    }
+  };
+
+  useEffect(() => {
+    if (vet) {
+      loadVetData();
+    }
+  }, [vet]);
+
+  const createSlots = async () => {
+    if (!date) {
+      toast({ title: "Please choose a date", variant: "destructive" });
+      return;
+    }
+
+    const slotsObj: any = {};
+    timeSlots.forEach((t) => (slotsObj[t] = false));
+
+    try {
+      await axios.post(`/vets/${vet._id}/slots`, {
+        date,
+        slots: slotsObj,
+      });
+
+      toast({ title: "✅ Availability slots created in MongoDB!" });
+      fetchSlots(); // refresh UI
+    } catch (err) {
+      toast({ title: "Failed to create slots", variant: "destructive" });
+    }
+  };
+
+  const handleUpdateStatus = async (appointmentId: string, status: string) => {
+    try {
+      await axios.put(`/appointments/${appointmentId}`, { status });
+      toast({ title: `Appointment status set to ${status}!` });
+      loadVetData();
+    } catch (err) {
+      toast({ title: "Failed to update appointment", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 text-gray-900 dark:text-gray-100 flex flex-col font-sans">
+      
+      {/* NAVBAR */}
+      <header className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 py-4 px-6 shadow-sm flex items-center justify-between z-10">
+        <div className="flex items-center gap-3">
+          <img
+            src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png"
+            alt="OSCPETS"
+            className="h-10 object-contain"
+          />
+          <span className="h-5 w-px bg-gray-300 dark:bg-gray-700 inline-block" />
+          <span className="text-sm font-bold bg-gradient-to-r from-osc-blue to-osc-cyan bg-clip-text text-transparent flex items-center gap-1.5 font-sora">
+            <Stethoscope size={16} /> Vet Portal
+          </span>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="text-right hidden md:block">
+            <div className="font-bold text-sm text-gray-800 dark:text-gray-200">{vet?.name}</div>
+            <div className="text-xs text-gray-500">{vet?.mobile}</div>
+          </div>
+          <button
+            onClick={() => {
+              localStorage.removeItem("vet");
+              window.location.href = "/login";
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/20 dark:hover:bg-red-950/45 text-red-600 rounded-xl transition text-xs font-bold"
+          >
+            <LogOut size={14} /> Logout
+          </button>
+        </div>
+      </header>
+
+      {/* DASHBOARD HERO */}
+      <main className="flex-grow p-6 md:p-8 space-y-8 max-w-7xl mx-auto w-full">
+        <div>
+          <h1 className="text-3xl font-bold font-sora text-osc-slate dark:text-white">Veterinarian Workspace</h1>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
+            Manage your daily slot availability, check scheduled checkups, and review earnings.
+          </p>
+        </div>
+
+        {/* STATS */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
+            <div>
+              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Appointments</h3>
+              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{stats.totalAppointments}</p>
+            </div>
+            <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
+              <Activity size={24} />
+            </div>
+          </div>
+
+          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
+            <div>
+              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Scheduled</h3>
+              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{stats.scheduled}</p>
+            </div>
+            <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
+              <Calendar size={24} />
+            </div>
+          </div>
+
+          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
+            <div>
+              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Completed</h3>
+              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{stats.completed}</p>
+            </div>
+            <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
+              <Award size={24} />
+            </div>
+          </div>
+
+          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
+            <div>
+              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Revenue</h3>
+              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">₹{stats.totalRevenue.toLocaleString()}</p>
+            </div>
+            <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
+              <TrendingUp size={24} />
+            </div>
+          </div>
+        </div>
+
+        {/* CORE WORKSPACE */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
+          {/* SLOT MANAGER */}
+          <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4 h-fit">
+            <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+              <Clock className="text-osc-blue" size={20} /> Availability Creator
+            </h2>
+            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">
+              Set available time slots for booking by choosing a date. Slots are created in Realtime DB.
+            </p>
+
+            <div className="space-y-3">
+              <input
+                type="date"
+                min={new Date().toISOString().split("T")[0]}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-osc-blue/20 outline-none"
+              />
+
+              <button
+                onClick={createSlots}
+                className="btn-primary w-full flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10"
+              >
+                Open Slots for Date
+              </button>
+            </div>
+
+            {createdSlots && (
+              <div className="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-2">
+                <div className="text-xs font-semibold text-gray-400">Current Slots status for {date}:</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {Object.keys(createdSlots).map((time) => (
+                    <div
+                      key={time}
+                      className={`px-3 py-2 text-xs font-bold rounded-xl border text-center ${
+                        createdSlots[time]
+                          ? "bg-red-50 border-red-200 text-red-600 dark:bg-red-950/20 dark:text-red-400"
+                          : "bg-green-50 border-green-200 text-green-600 dark:bg-green-950/20 dark:text-green-400"
+                      }`}
+                    >
+                      {time} ({createdSlots[time] ? "Booked" : "Available"})
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pt-4 border-t border-gray-100 dark:border-gray-700">
+              <div className="text-xs font-semibold text-gray-400 mb-2">Default Active Time Slots:</div>
+              <div className="flex flex-wrap gap-1.5">
+                {timeSlots.map((ts) => (
+                  <span key={ts} className="px-2.5 py-1 bg-gray-100 dark:bg-gray-900 text-[10px] font-bold rounded-lg text-gray-500">
+                    {ts}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* APPOINTMENTS PANEL */}
+          <div className="lg:col-span-2 glass-card overflow-hidden flex flex-col border border-white/40 dark:border-gray-700/20">
+            <div className="p-6 border-b border-gray-100 dark:border-gray-750">
+              <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                <Video className="text-osc-blue" size={20} /> Client Consultations
+              </h2>
+            </div>
+            
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
+                    <th className="p-4 font-bold text-gray-500 text-xs">Pet & Owner</th>
+                    <th className="p-4 font-bold text-gray-500 text-xs">Date & Time</th>
+                    <th className="p-4 font-bold text-gray-500 text-xs">Reason / Mode</th>
+                    <th className="p-4 font-bold text-gray-500 text-xs">Status</th>
+                    <th className="p-4 font-bold text-gray-500 text-xs text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appointments.map((a) => (
+                    <tr key={a._id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
+                      <td className="p-4">
+                        <div className="font-semibold text-sm">{a.petName || "Pet Checkup"}</div>
+                        <div className="text-xs text-gray-400">{a.ownerName || "Unspecified Owner"} ({a.phone || "—"})</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="text-sm font-semibold">{a.date ? new Date(a.date).toLocaleDateString() : "—"}</div>
+                        <div className="text-xs text-gray-400 font-medium flex items-center gap-1 mt-0.5">
+                          <Clock size={11} /> {a.time}
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <div className="text-xs font-semibold">{a.reason || "General Checkup"}</div>
+                        <div className="text-[10px] text-indigo-500 dark:text-indigo-400 font-bold capitalize">{a.type || "Online"}</div>
+                      </td>
+                      <td className="p-4">
+                        <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border capitalize ${
+                          a.status === "completed"
+                            ? "bg-green-50 border-green-200 text-green-600 dark:bg-green-950/20"
+                            : a.status === "cancelled"
+                            ? "bg-red-50 border-red-200 text-red-600 dark:bg-red-950/20"
+                            : "bg-blue-50 border-blue-200 text-blue-600 dark:bg-blue-950/20"
+                        }`}>
+                          {a.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right flex justify-end gap-1">
+                        <button
+                          onClick={() => handleUpdateStatus(a._id, "completed")}
+                          className="p-1.5 bg-green-50 hover:bg-green-100 text-green-600 rounded-lg dark:bg-green-950/20"
+                          title="Complete Session"
+                        >
+                          <CheckCircle size={14} />
+                        </button>
+                        <button
+                          onClick={() => handleUpdateStatus(a._id, "cancelled")}
+                          className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg dark:bg-red-950/20"
+                          title="Cancel Session"
+                        >
+                          <XCircle size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {appointments.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="p-8 text-center text-gray-500">No scheduled sessions found.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+
+    </div>
+  );
+};
+
+export default VetDashboard;

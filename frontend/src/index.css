@@ -1,0 +1,261 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+@import "locomotive-scroll/dist/locomotive-scroll.css";
+
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+
+    --primary: 210 100% 59%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+
+    --radius: 1rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased overflow-x-hidden font-sans bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 min-h-screen;
+  }
+}
+
+@layer components {
+  .container-custom {
+    @apply max-w-[1400px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12;
+  }
+  
+  .section-padding {
+    @apply py-12 sm:py-16 md:py-20 lg:py-24;
+  }
+  
+  .glass-card {
+    @apply bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl border border-white/30 dark:border-gray-700/20 rounded-[24px] shadow-[0_8px_32px_0_rgba(59,130,246,0.03)];
+  }
+  
+  .glass-card-hover {
+    @apply transition-all duration-300 hover:bg-white/85 dark:hover:bg-gray-800/85 hover:shadow-[0_12px_40px_0_rgba(59,130,246,0.06)] hover:-translate-y-0.5;
+  }
+
+  .btn-primary {
+    @apply bg-gradient-to-r from-osc-blue to-osc-cyan text-white px-5 sm:px-6 py-2.5 sm:py-3.5 rounded-full font-bold
+           shadow-md shadow-blue-500/10 transition-all duration-300 hover:shadow-lg hover:shadow-blue-500/15 hover:opacity-95
+           focus:outline-none focus:ring-2 focus:ring-osc-blue focus:ring-opacity-50;
+  }
+
+  .btn-secondary {
+    @apply bg-white dark:bg-gray-800 text-osc-blue border border-osc-blue/20 dark:border-gray-700/50 px-5 sm:px-6 py-2.5 sm:py-3.5 rounded-full font-bold
+           shadow-sm transition-all duration-300 hover:shadow-md hover:bg-osc-pale-blue/30 dark:hover:bg-gray-700/30
+           focus:outline-none focus:ring-2 focus:ring-osc-blue focus:ring-opacity-50;
+  }
+
+  .heading-xl {
+    @apply text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-sora font-bold tracking-tight text-osc-slate dark:text-white;
+  }
+
+  .heading-lg {
+    @apply text-2xl sm:text-3xl md:text-4xl font-sora font-bold tracking-tight text-osc-slate dark:text-white;
+  }
+
+  .heading-md {
+    @apply text-xl sm:text-2xl md:text-3xl font-sora font-bold tracking-tight text-osc-slate dark:text-white;
+  }
+
+  .animated-element {
+    @apply opacity-0;
+  }
+
+  .section-label {
+    @apply inline-block px-3 py-1 text-xs font-medium bg-osc-pale-blue text-osc-blue rounded-full mb-4;
+  }
+
+  .feature-card {
+    @apply glass-card glass-card-hover p-4 sm:p-6 h-full flex flex-col items-center text-center;
+  }
+
+  .feature-icon-container {
+    @apply flex items-center justify-center w-12 h-12 sm:w-16 sm:h-16 rounded-full mb-4 bg-osc-pale-blue text-osc-blue;
+  }
+
+  /* ... keep existing code (timeline, testimonial, and faq related classes) */
+  .timeline {
+    @apply relative;
+  }
+
+  .timeline::before {
+    content: '';
+    @apply absolute left-1/2 transform -translate-x-1/2 bg-gray-300 w-[2px] h-full;
+  }
+
+  .timeline-item {
+    @apply mb-8 relative;
+  }
+
+  .timeline-item::before {
+    content: '';
+    @apply absolute w-3 h-3 bg-osc-blue rounded-full mt-1.5 z-10;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 2px solid white;
+  }
+
+  .timeline-card {
+    @apply glass-card p-4 sm:p-6;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  @screen sm {
+    .timeline-card {
+      margin-left: 5rem;
+      margin-right: 2rem;
+    }
+
+    .timeline-item:nth-child(odd) .timeline-card {
+      margin-left: 2rem;
+      margin-right: 5rem;
+    }
+  }
+
+  .testimonial-card {
+    @apply glass-card p-4 sm:p-6 text-center;
+  }
+
+  .testimonial-avatar {
+    @apply w-20 h-20 rounded-full mx-auto mb-4;
+  }
+
+  .faq-item {
+    @apply mb-4 border-b border-gray-200 pb-4;
+  }
+
+  .faq-question {
+    @apply flex items-center justify-between text-lg font-medium cursor-pointer;
+  }
+
+  .faq-answer {
+    @apply mt-2 text-gray-600;
+  }
+
+  .parallax-container {
+    @apply relative overflow-hidden;
+  }
+  
+  /* Animation for slide up effect */
+  .animate-slide-up {
+    animation: slideUp 0.6s ease-out forwards;
+  }
+
+  /* Animation for fade in effect */
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  
+  /* Define bg-osc-gray class if not already defined */
+  .bg-osc-gray {
+    background-color: #f8f9fa;
+  }
+
+  /* Chat interface specific styles */
+  .chat-message {
+    @apply max-w-[85%] md:max-w-[75%] p-3 rounded-lg;
+  }
+
+  .chat-message-user {
+    @apply bg-osc-blue text-white ml-auto rounded-tr-none;
+  }
+
+  .chat-message-ai {
+    @apply bg-white border border-gray-200 shadow-sm rounded-tl-none;
+  }
+
+  .chat-avatar {
+    @apply p-2 rounded-full shrink-0;
+  }
+
+  .chat-avatar-ai {
+    @apply bg-osc-pale-blue text-osc-blue;
+  }
+
+  .chat-avatar-user {
+    @apply bg-gray-300 text-gray-700;
+  }
+}
+
+/* Responsive utilities */
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .responsive-padding {
+    @apply px-4 sm:px-6 md:px-8;
+  }
+  
+  .responsive-container {
+    @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+}
