@@ -34,11 +34,11 @@ const VetsOnly = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col font-sans">
       <Header />
       
       <main className="flex-grow pt-28 pb-16 px-4 max-w-7xl mx-auto w-full">
-        <h1 className="text-3xl font-bold text-center mb-8 text-blue-700 font-sora">
+        <h1 className="text-3xl font-bold text-center mb-8 text-blue-700 dark:text-blue-400 font-sora">
           Book Veterinary Doctor
         </h1>
 
@@ -54,35 +54,35 @@ const VetsOnly = () => {
           {vets.map((vet) => (
             <div
               key={vet.id}
-              className="bg-white rounded-xl shadow-lg p-4 hover:shadow-xl transition flex flex-col justify-between"
+              className="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-xl shadow-lg p-4 hover:shadow-xl transition flex flex-col justify-between"
             >
               <div>
                 <img
                   src={vet.image}
                   alt={vet.name}
-                  className="w-full h-48 object-cover rounded-xl border border-gray-100"
+                  className="w-full h-48 object-cover rounded-xl border border-gray-100 dark:border-gray-800"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = "/placeholder.svg";
                   }}
                 />
 
-                <h2 className="text-xl font-bold mt-4 font-sora text-gray-800">Dr. {vet.name}</h2>
-                <p className="text-sm text-gray-500 font-semibold uppercase tracking-wider mt-1">
+                <h2 className="text-xl font-bold mt-4 font-sora text-gray-800 dark:text-white">Dr. {vet.name}</h2>
+                <p className="text-sm text-gray-550 dark:text-gray-400 font-semibold uppercase tracking-wider mt-1">
                   {vet.specialization}
                 </p>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                   {vet.location}
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                <span className="text-green-600 font-bold text-lg">
+              <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                <span className="text-green-600 dark:text-green-400 font-bold text-lg">
                   ₹{vet.fee}
                 </span>
 
                 <button
                   onClick={() => navigate(`/book/${vet.id}`)}
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-bold transition text-xs"
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-750 font-bold transition text-xs"
                 >
                   Book Appointment
                 </button>

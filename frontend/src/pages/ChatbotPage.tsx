@@ -45,17 +45,18 @@ const ChatbotPage = () => {
   };
   
   return (
-
-    
     <>
-    <Header/><br /><br /><br /><br />
       <Helmet>
-        
         <title>Chat with OSCPETS AI | OSCPETS</title>
-
       </Helmet>
       
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+        {!selectedTopic && (
+          <>
+            <Header />
+            <div className="pt-28"></div>
+          </>
+        )}
         {selectedTopic ? (
           <ChatInterface 
             topicId={selectedTopic} 

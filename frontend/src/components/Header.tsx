@@ -155,7 +155,7 @@ const Header = () => {
 
         {/* Mobile Menu Button */}
         <button
-          className="md:hidden relative z-10 p-2"
+          className="md:hidden relative z-50 p-2 text-gray-750 dark:text-gray-200 hover:text-osc-blue dark:hover:text-osc-blue transition-colors focus:outline-none"
           onClick={toggleMobileMenu}
           aria-label="Toggle menu"
         >
@@ -165,47 +165,107 @@ const Header = () => {
         {/* Mobile Menu */}
         <div
           className={cn(
-            "fixed inset-0 bg-white z-40 flex flex-col items-center justify-center space-y-8 transition-transform duration-300 ease-in-out",
+            "fixed inset-0 bg-white dark:bg-gray-900 z-40 flex flex-col items-center justify-center space-y-5 transition-transform duration-300 ease-in-out px-6 overflow-y-auto py-24 md:hidden",
             mobileMenuOpen ? "translate-x-0" : "translate-x-full"
           )}
         >
+          {user && (
+            <div className="text-center mb-2">
+              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1">Signed In As</span>
+              <a
+                href="/userprofile"
+                className="text-base font-extrabold text-osc-blue dark:text-blue-400 hover:underline"
+                onClick={toggleMobileMenu}
+              >
+                Welcome, {user.firstName}!
+              </a>
+            </div>
+          )}
+
           <a
-            href="#features"
-            className="text-xl font-medium"
+            href="/store"
+            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
             onClick={toggleMobileMenu}
           >
-            Why OSCPETS?
+            Products
           </a>
           <a
-            href="#how-it-works"
-            className="text-xl font-medium"
+            href="/vets"
+            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
             onClick={toggleMobileMenu}
           >
-            How It Works
+            Vets
           </a>
           <a
-            href="#testimonials"
-            className="text-xl font-medium"
+            href="/chat"
+            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
             onClick={toggleMobileMenu}
           >
-            Testimonials
+            AI Assistant
           </a>
           <a
-            href="#faq"
-            className="text-xl font-medium"
+            href="/myorders"
+            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
             onClick={toggleMobileMenu}
           >
-            FAQ
+            My Orders
           </a>
+
+          <div className="w-full max-w-[240px] h-px bg-gray-100 dark:bg-gray-800 my-2" />
+
           <a
             href="https://docs.google.com/forms/d/e/1FAIpQLSfvJgfxXnMjH989BrdP_4Hcbn6Af1yO152U5yPQZnFACDc57g/viewform?usp=dialog"
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary mt-6"
+            className="btn-primary w-full max-w-[240px] text-center text-sm"
             onClick={toggleMobileMenu}
           >
             Join Community
           </a>
+
+          {hasPets ? (
+            <button
+              className="btn-secondary w-full max-w-[240px] text-sm"
+              onClick={() => {
+                toggleMobileMenu();
+                window.location.href = "/createpetprofile";
+              }}
+            >
+              My Pets
+            </button>
+          ) : (
+            <button
+              className="btn-primary w-full max-w-[240px] text-sm"
+              onClick={() => {
+                toggleMobileMenu();
+                window.location.href = "/createpetprofile";
+              }}
+            >
+              Create Pet Profile
+            </button>
+          )}
+
+          {user ? (
+            <button
+              onClick={() => {
+                toggleMobileMenu();
+                handleLogout();
+              }}
+              className="w-full max-w-[240px] py-2.5 rounded-xl border border-red-200 dark:border-red-900/30 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 text-sm font-bold transition-all mt-4"
+            >
+              Logout Account
+            </button>
+          ) : (
+            <button
+              className="btn-primary w-full max-w-[240px] text-sm"
+              onClick={() => {
+                toggleMobileMenu();
+                window.location.href = "/login";
+              }}
+            >
+              Login
+            </button>
+          )}
         </div>
       </div>
     </header>

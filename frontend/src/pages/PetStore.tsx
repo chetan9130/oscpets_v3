@@ -94,9 +94,8 @@ const PetStore = () => {
   /* ================= UI ================= */
 
   return (
-    <div className="p-8 space-y-6">
-      
-      <Header /><br /><br />
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4 md:px-8 space-y-6 max-w-7xl mx-auto w-full">
+      <Header />
       {/* HEADER */}
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">🐾 Pet Store</h1>

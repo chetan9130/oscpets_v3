@@ -46,8 +46,8 @@ const UserAppointments = () => {
   }
 
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-6">
-      <Header /><br /><br />
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4 max-w-4xl mx-auto w-full space-y-6">
+      <Header />
 
       <h1 className="text-3xl font-bold">🐶 My Appointments</h1>
 

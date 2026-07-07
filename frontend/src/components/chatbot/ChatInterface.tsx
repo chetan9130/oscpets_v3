@@ -192,7 +192,7 @@ const ChatInterface = ({ topicId, onBackToTopics, apiKey, model, onUpdateSetting
   };
   
   return (
-    <div className="flex flex-col h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 font-sans">
+    <div className="flex flex-col h-[100dvh] bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 font-sans">
       
       <div className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 p-4 flex items-center z-10 shadow-sm">
         <div className="flex items-center justify-between w-full">

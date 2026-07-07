@@ -240,21 +240,19 @@ export default function BookTherapist() {
   };
 
   return (
-     
-
-    <div className="min-h-screen py-12">
-      <Header /> <br /><br /><br />
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4">
+      <Header />
       <div className="container mx-auto max-w-6xl">
 
         {/* ---------- STEPS ---------- */}
-        <div className="flex mb-10">
+        <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center mb-10 gap-2 px-2">
           {steps.map((step, i) => (
-            <div key={i} className="flex-1 text-center">
+            <div key={i} className="flex-1 min-w-[60px] text-center flex flex-col items-center">
               <div
-                className={`mx-auto w-10 h-10 flex items-center justify-center rounded-full border ${
+                className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all ${
                   currentStep >= step.number
-                    ? "bg-primary text-white"
-                    : "text-muted-foreground"
+                    ? "bg-primary border-primary text-white shadow-md shadow-primary/20"
+                    : "border-gray-200 dark:border-gray-800 text-muted-foreground bg-white dark:bg-gray-900"
                 }`}
               >
                 {currentStep > step.number ? (
@@ -263,7 +261,9 @@ export default function BookTherapist() {
                   <step.icon size={18} />
                 )}
               </div>
-              <p className="text-xs mt-2">{step.title}</p>
+              <p className={`text-[10px] md:text-xs mt-2 font-semibold line-clamp-1 max-w-[80px] md:max-w-none ${
+                currentStep === step.number ? "text-primary font-bold" : "text-gray-400 dark:text-gray-500"
+              }`}>{step.title}</p>
             </div>
           ))}
         </div>
@@ -291,19 +291,19 @@ export default function BookTherapist() {
                         }`}
                         onClick={() => setSelectedTherapist(t)}
                       >
-                        <CardContent className="flex gap-4 p-4">
+                        <CardContent className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 p-4">
                           <img
                             src={t.image}
-                            className="w-20 h-20 rounded-full object-cover"
+                            className="w-20 h-20 rounded-full object-cover shrink-0"
                           />
                           <div>
-                            <h3 className="font-semibold">{t.name}</h3>
-                            <p className="text-sm text-muted-foreground">
+                            <h3 className="font-semibold text-lg">{t.name}</h3>
+                            <p className="text-sm text-muted-foreground font-semibold">
                               {t.experience} yrs experience
                             </p>
-                            <div className="flex gap-2 mt-2">
+                            <div className="flex flex-wrap justify-center sm:justify-start gap-1.5 mt-2.5">
                               {t.specialties.map((s: string) => (
-                                <Badge key={s}>{s}</Badge>
+                                <Badge key={s} className="text-[10px] font-bold">{s}</Badge>
                               ))}
                             </div>
                           </div>
@@ -355,7 +355,7 @@ export default function BookTherapist() {
                 <div>
                   <h4 className="text-sm font-semibold mb-3">Available Slots</h4>
                   {hasSlots ? (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {Object.keys(dbSlots).map((time) => (
                         <Button
                           key={time}

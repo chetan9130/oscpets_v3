@@ -57,8 +57,8 @@ const ProductDetails = () => {
   if (!product) return null;
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-          <Header /><br /><br />
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4 max-w-5xl mx-auto w-full">
+      <Header />
       <Button variant="ghost" onClick={() => navigate(-1)}>
         <ArrowLeft className="w-4 h-4 mr-1" /> Back
       </Button>
