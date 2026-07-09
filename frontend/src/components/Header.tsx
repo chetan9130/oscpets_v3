@@ -1,33 +1,20 @@
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const Header = () => {
+  const navigate = useNavigate();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<{ _id?: string; firstName: string } | null>(null);
-  const [hasPets, setHasPets] = useState(false);
 
   // Safely get user from localStorage
   useEffect(() => {
     try {
       const stored = localStorage.getItem("user");
       if (stored && stored !== "undefined") {
-        const parsedUser = JSON.parse(stored);
-        setUser(parsedUser);
-        
-        // Check if user has registered pets
-        if (parsedUser._id) {
-          const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-          fetch(`${API}/pets/owner/${parsedUser._id}`)
-            .then(res => res.json())
-            .then(pets => {
-              if (Array.isArray(pets) && pets.length > 0) {
-                setHasPets(true);
-              }
-            })
-            .catch(err => console.error("Error fetching user pets in Header:", err));
-        }
+        setUser(JSON.parse(stored));
       }
     } catch (e) {
       console.error("Failed to parse user data:", e);
@@ -55,202 +42,151 @@ const Header = () => {
     <header
       className={cn(
         "fixed top-4 left-0 right-0 z-50 transition-all duration-300 max-w-7xl mx-auto px-4 md:px-8 w-full",
-        isScrolled ? "translate-y-0" : "translate-y-2"
+        isScrolled ? "translate-y-0" : "translate-y-1"
       )}
     >
       <div
         className={cn(
-          "w-full transition-all duration-300 rounded-[24px] px-6 py-3.5 md:px-8 flex items-center justify-between",
-          isScrolled
-            ? "bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl border border-white/30 dark:border-gray-700/20 shadow-lg shadow-blue-500/5"
-            : "bg-white/40 dark:bg-gray-800/40 backdrop-blur-md border border-white/20 dark:border-gray-700/10 shadow-sm"
+          "w-full transition-all duration-300 rounded-[8px] px-6 py-3 flex items-center justify-between border shadow-sm backdrop-blur-md",
+          "bg-white/90 border-gray-150 text-gray-800",
+          "dark:bg-gray-900/90 dark:border-gray-800 dark:text-gray-100"
         )}
       >
-        {/* Logo */}
+        {/* Left Side: Brand Logo Image */}
         <div className="relative z-10">
-          <a href="/" className="flex items-center">
+          <a href="/" className="flex items-center hover:opacity-90 transition-opacity">
             <img
               src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png"
               alt="OSCPETS Logo"
-              className="h-10 md:h-12"
+              className="h-10 md:h-12 object-contain dark:brightness-110"
             />
           </a>
         </div>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center space-x-8">
+        {/* Right Side: Clean Nav Links Group (replicates layout of image but matches theme) */}
+        <nav className="hidden md:flex items-center space-x-6 lg:space-x-8 font-sans">
           <a
             href="/store"
-            className="text-sm font-medium text-gray-700 hover:text-osc-blue transition-colors"
+            className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
           >
             Products
           </a>
           <a
             href="/vets"
-            className="text-sm font-medium text-gray-700 hover:text-osc-blue transition-colors"
+            className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
           >
             Vets
           </a>
           <a
             href="/chat"
-            className="text-sm font-medium text-gray-700 hover:text-osc-blue transition-colors"
+            className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
           >
             AI Assistant
           </a>
-
           <a
             href="/myorders"
-            className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors"
+            className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
           >
-            My Orders
+            Orders
           </a>
           <a
             href="/my-appointments"
-            className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors"
+            className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
           >
-            My Appointments
+            Appointments
           </a>
-          <a
-            href="https://docs.google.com/forms/d/e/1FAIpQLSfvJgfxXnMjH989BrdP_4Hcbn6Af1yO152U5yPQZnFACDc57g/viewform?usp=dialog"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary"
-          >
-            Join Community
-          </a>
-          {hasPets ? (
-            <button
-              className="btn-secondary"
-              onClick={() => (window.location.href = "/createpetprofile")}
-            >
-              My Pets
-            </button>
-          ) : (
-            <button
-              className="btn-primary"
-              onClick={() => (window.location.href = "/createpetprofile")}
-            >
-              Create Pet Profile
-            </button>
-          )}
-          {user ? (
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-medium text-gray-700">
-                <a href="/userprofile">
-                  Welcome, {user.firstName}!
-                </a>
-              </span>
 
+          {user ? (
+            <div className="flex items-center gap-4 border-l border-gray-200 dark:border-gray-800 pl-4">
+              <a
+                href="/userprofile"
+                className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
+              >
+                Profile ({user.firstName})
+              </a>
+              <button
+                onClick={handleLogout}
+                className="text-xs font-bold text-red-650 hover:text-red-500 transition-colors tracking-wide uppercase"
+              >
+                Logout
+              </button>
             </div>
           ) : (
-            <button
-              className="btn-primary"
-              onClick={() => (window.location.href = "/login")}
+            <a
+              href="/login"
+              className="text-xs font-bold text-gray-750 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
             >
-              Login
-            </button>
-
+              Contact
+            </a>
           )}
         </nav>
 
-        {/* Mobile Menu Button */}
+        {/* Mobile Menu Hamburger Button */}
         <button
-          className="md:hidden relative z-50 p-2 text-gray-750 dark:text-gray-200 hover:text-osc-blue dark:hover:text-osc-blue transition-colors focus:outline-none"
+          className="md:hidden relative z-50 p-2 text-gray-700 dark:text-gray-200 hover:text-osc-blue transition-colors focus:outline-none"
           onClick={toggleMobileMenu}
           aria-label="Toggle menu"
         >
-          {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
 
-        {/* Mobile Menu */}
+        {/* Mobile menu overlay */}
         <div
           className={cn(
-            "fixed inset-0 bg-white dark:bg-gray-900 z-40 flex flex-col items-center justify-start space-y-5 transition-transform duration-300 ease-in-out px-6 overflow-y-auto pt-28 pb-12 md:hidden",
+            "fixed inset-0 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl z-40 flex flex-col items-center justify-start space-y-6 transition-transform duration-300 ease-in-out px-6 overflow-y-auto pt-28 pb-12 md:hidden",
             mobileMenuOpen ? "translate-x-0" : "translate-x-full"
           )}
         >
           {user && (
             <div className="text-center mb-2">
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1">Signed In As</span>
+              <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider block mb-1">Signed In</span>
               <a
                 href="/userprofile"
-                className="text-base font-extrabold text-osc-blue dark:text-blue-400 hover:underline"
+                className="text-base font-extrabold text-gray-900 dark:text-white hover:underline"
                 onClick={toggleMobileMenu}
               >
-                Welcome, {user.firstName}!
+                {user.firstName}
               </a>
             </div>
           )}
 
           <a
             href="/store"
-            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
+            className="text-lg font-bold tracking-tight text-gray-800 dark:text-gray-200 hover:text-osc-blue"
             onClick={toggleMobileMenu}
           >
-            Products
+            Work (Store)
           </a>
           <a
             href="/vets"
-            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
+            className="text-lg font-bold tracking-tight text-gray-800 dark:text-gray-200 hover:text-osc-blue"
             onClick={toggleMobileMenu}
           >
             Vets
           </a>
           <a
             href="/chat"
-            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
+            className="text-lg font-bold tracking-tight text-gray-800 dark:text-gray-200 hover:text-osc-blue"
             onClick={toggleMobileMenu}
           >
             AI Assistant
           </a>
           <a
             href="/myorders"
-            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
+            className="text-lg font-bold tracking-tight text-gray-800 dark:text-gray-200 hover:text-osc-blue"
             onClick={toggleMobileMenu}
           >
-            My Orders
+            Orders
           </a>
           <a
             href="/my-appointments"
-            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
+            className="text-lg font-bold tracking-tight text-gray-800 dark:text-gray-200 hover:text-osc-blue"
             onClick={toggleMobileMenu}
           >
-            My Appointments
+            Appointments
           </a>
 
-          <div className="w-full max-w-[240px] h-px bg-gray-100 dark:bg-gray-800 my-2" />
-
-          <a
-            href="https://docs.google.com/forms/d/e/1FAIpQLSfvJgfxXnMjH989BrdP_4Hcbn6Af1yO152U5yPQZnFACDc57g/viewform?usp=dialog"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary w-full max-w-[240px] text-center text-sm"
-            onClick={toggleMobileMenu}
-          >
-            Join Community
-          </a>
-
-          {hasPets ? (
-            <button
-              className="btn-secondary w-full max-w-[240px] text-sm"
-              onClick={() => {
-                toggleMobileMenu();
-                window.location.href = "/createpetprofile";
-              }}
-            >
-              My Pets
-            </button>
-          ) : (
-            <button
-              className="btn-primary w-full max-w-[240px] text-sm"
-              onClick={() => {
-                toggleMobileMenu();
-                window.location.href = "/createpetprofile";
-              }}
-            >
-              Create Pet Profile
-            </button>
-          )}
+          <div className="w-full max-w-[200px] h-px bg-gray-200 dark:bg-gray-800 my-2" />
 
           {user ? (
             <button
@@ -258,20 +194,18 @@ const Header = () => {
                 toggleMobileMenu();
                 handleLogout();
               }}
-              className="w-full max-w-[240px] py-2.5 rounded-xl border border-red-200 dark:border-red-900/30 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 text-sm font-bold transition-all mt-4"
+              className="w-full max-w-[200px] py-2.5 rounded border border-red-500/25 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 text-xs font-bold transition-all"
             >
               Logout Account
             </button>
           ) : (
-            <button
-              className="btn-primary w-full max-w-[240px] text-sm"
-              onClick={() => {
-                toggleMobileMenu();
-                window.location.href = "/login";
-              }}
+            <a
+              href="/login"
+              className="w-full max-w-[200px] py-2.5 rounded bg-gray-900 text-white dark:bg-white dark:text-gray-950 text-center text-xs font-bold transition-all"
+              onClick={toggleMobileMenu}
             >
-              Login
-            </button>
+              Contact (Login)
+            </a>
           )}
         </div>
       </div>
