@@ -165,7 +165,7 @@ const Header = () => {
         {/* Mobile Menu */}
         <div
           className={cn(
-            "fixed inset-0 bg-white dark:bg-gray-900 z-40 flex flex-col items-center justify-center space-y-5 transition-transform duration-300 ease-in-out px-6 overflow-y-auto py-24 md:hidden",
+            "fixed inset-0 bg-white dark:bg-gray-900 z-40 flex flex-col items-center justify-start space-y-5 transition-transform duration-300 ease-in-out px-6 overflow-y-auto pt-28 pb-12 md:hidden",
             mobileMenuOpen ? "translate-x-0" : "translate-x-full"
           )}
         >
