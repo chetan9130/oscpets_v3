@@ -97,4 +97,34 @@ router.get("/products/:id", async (req, res) => {
   }
 });
 
+// Add review to a product
+router.post("/products/:id/reviews", async (req, res) => {
+  try {
+    const { userId, userName, rating, comment } = req.body;
+    if (!userId || !userName || !rating) {
+      return res.status(400).json({ error: "Missing required fields: userId, userName, and rating are required." });
+    }
+
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ error: "Product not found" });
+    }
+
+    const review = {
+      userId,
+      userName,
+      rating: Number(rating),
+      comment: comment || "",
+    };
+
+    product.reviews.push(review);
+    await product.save();
+
+    res.status(201).json(product);
+  } catch (err) {
+    console.error("Add Review Error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;
