@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "../../lib/axios";
 
 const AdminAddVet = () => {
@@ -40,6 +41,9 @@ const AdminAddVet = () => {
 
   return (
     <div className="p-6 max-w-xl mx-auto bg-white shadow rounded-xl">
+      <Helmet>
+        <title>Add Veterinarian | Admin Tools | OSCPETS</title>
+      </Helmet>
       <h2 className="text-2xl font-bold mb-4">Add Vet</h2>
 
       <div className="space-y-3 mb-4">

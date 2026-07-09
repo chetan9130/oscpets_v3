@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import axios from "../../lib/axios";
 import { API_URL } from "@/lib/utils";
@@ -36,6 +37,9 @@ const VetsOnly = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col font-sans">
+      <Helmet>
+        <title>Find a Vet | Veterinary Doctors | OSCPETS</title>
+      </Helmet>
       <Header />
       
       <main className="flex-grow pt-28 pb-16 px-4 max-w-7xl mx-auto w-full">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "axios";
 import {
   Check,
@@ -239,6 +240,9 @@ export default function BookTherapist() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4">
+      <Helmet>
+        <title>Book a Veterinarian | Vet Appointment | OSCPETS</title>
+      </Helmet>
       <Header />
       <div className="container mx-auto max-w-6xl">
 
