@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ShoppingCart, ArrowLeft, Zap, Package, Star, MessageSquare } from "lucide-react";
+import { ShoppingCart, ArrowLeft, Zap, Package, Star, MessageSquare, ShieldCheck, Heart } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import { API_URL as API, formatImageUrl } from "@/lib/utils";
+
 interface Review {
   _id: string;
   userId: string;
@@ -115,7 +116,13 @@ const ProductDetails = () => {
     }
   };
 
-  if (loading) return <p className="p-8">Loading...</p>;
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <p className="text-gray-500 font-medium">Fetching product details...</p>
+      </div>
+    );
+  }
   if (!product) return null;
 
   const reviews = product.reviews || [];
@@ -131,7 +138,7 @@ const ProductDetails = () => {
           <Star
             key={s}
             size={size}
-            className={s <= ratingNum ? "text-amber-500 fill-amber-500" : "text-gray-300 dark:text-gray-600"}
+            className={s <= ratingNum ? "text-amber-500 fill-amber-500" : "text-gray-300 dark:text-gray-650"}
           />
         ))}
       </div>
@@ -139,212 +146,282 @@ const ProductDetails = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-955 pt-28 pb-16 px-4 max-w-5xl mx-auto w-full">
+    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-955 dark:via-gray-900 dark:to-blue-955/20 flex flex-col font-sans">
       <Header />
-      
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
-        <ArrowLeft className="w-4 h-4 mr-1" /> Back
-      </Button>
 
-      <div className="grid md:grid-cols-2 gap-8 mt-2">
-        {/* IMAGE */}
-        <div className="bg-muted rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-gray-800">
-          {product.imageUrl ? (
-            <img
-              src={formatImageUrl(product.imageUrl, API)}
-              className="w-full h-96 object-cover"
-              alt={product.name}
-            />
-          ) : (
-            <div className="h-96 flex items-center justify-center bg-gray-100 dark:bg-gray-900">
-              <Package className="w-12 h-12 text-muted-foreground" />
-            </div>
-          )}
-        </div>
-
-        {/* DETAILS */}
-        <div className="space-y-4 flex flex-col justify-between">
-          <div className="space-y-4">
-            <div className="flex justify-between items-start">
-              <h1 className="text-3xl font-bold font-sora">{product.name}</h1>
-              <Badge>{product.category}</Badge>
-            </div>
-
-            {totalReviews > 0 && (
-              <div className="flex items-center gap-2">
-                {renderStars(Math.round(Number(avgRating)), 16)}
-                <span className="text-sm font-bold">{avgRating}</span>
-                <span className="text-xs text-gray-400">({totalReviews} reviews)</span>
-              </div>
-            )}
-
-            <p className="text-muted-foreground text-sm leading-relaxed">{product.description}</p>
-
-            <p className="text-3xl font-extrabold text-osc-slate dark:text-white">₹{product.price}</p>
-
-            <p className="text-xs text-gray-400 font-semibold">
-              Availability: {product.stock > 0 ? (
-                <span className="text-green-600 dark:text-green-400 font-bold">In Stock ({product.stock} left)</span>
-              ) : (
-                <span className="text-red-500 font-bold">Out of Stock</span>
-              )}
-            </p>
-          </div>
-
-          <div className="flex gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <Button variant="outline" onClick={addToCart} className="flex-1">
-              <ShoppingCart className="w-4 h-4 mr-1" />
-              Add to Cart
-            </Button>
-
-            <Button onClick={() => navigate("/cart")} className="flex-1">
-              <Zap className="w-4 h-4 mr-1" />
-              Buy Now
-            </Button>
-          </div>
-        </div>
+      {/* Decorative Blur Blobs */}
+      <div className="absolute inset-0 overflow-hidden -z-10 pointer-events-none">
+        <div className="absolute top-[15%] right-[10%] w-[30rem] h-[30rem] rounded-full bg-blue-100/30 dark:bg-blue-900/10 blur-3xl" />
+        <div className="absolute bottom-[20%] left-[5%] w-[25rem] h-[25rem] rounded-full bg-cyan-50/20 dark:bg-cyan-955/10 blur-3xl" />
       </div>
 
-      {/* REVIEWS SECTION */}
-      <hr className="my-12 border-gray-200 dark:border-gray-800" />
+      <main className="flex-grow pt-28 pb-16 px-4 max-w-6xl mx-auto w-full space-y-6">
+        
+        {/* Navigation / Back Button */}
+        <button
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-gray-500 hover:text-osc-blue bg-white/40 dark:bg-gray-850 hover:bg-white dark:hover:bg-gray-800 border border-gray-100/50 dark:border-gray-800 rounded-full transition-all duration-200"
+        >
+          <ArrowLeft size={14} /> Back to Catalog
+        </button>
 
-      <div className="space-y-8">
-        <h2 className="text-2xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
-          <MessageSquare className="text-osc-blue" size={22} /> Customer Reviews ({totalReviews})
-        </h2>
+        {/* DETAILS GRID */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          
+          {/* LEFT: Product Image Card */}
+          <div className="md:col-span-6 relative overflow-hidden bg-white/45 dark:bg-gray-850 rounded-[32px] border border-white/40 dark:border-gray-800 shadow-sm p-4">
+            <div className="w-full h-[400px] md:h-[450px] rounded-[24px] overflow-hidden bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+              {product.imageUrl ? (
+                <img
+                  src={formatImageUrl(product.imageUrl, API)}
+                  className="w-full h-full object-cover hover:scale-102 transition-transform duration-300"
+                  alt={product.name}
+                />
+              ) : (
+                <Package className="w-16 h-16 text-gray-300 dark:text-gray-700" />
+              )}
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* LEFT: Stats & Review Form */}
-          <div className="lg:col-span-4 space-y-6">
-            {/* Average Rating Card */}
-            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 text-center space-y-3">
-              <span className="text-gray-450 dark:text-gray-400 text-xs font-bold uppercase tracking-wider block">Average Rating</span>
-              <div className="text-5xl font-extrabold text-osc-slate dark:text-white font-sora">
-                {avgRating}
+          {/* RIGHT: Product Specs & Actions */}
+          <div className="md:col-span-6 space-y-6">
+            
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-1 text-[10px] font-bold bg-blue-50/80 dark:bg-blue-950/30 text-osc-blue border border-blue-150/40 rounded-full uppercase tracking-wider">
+                  {product.category}
+                </span>
+                
+                {/* Stock Indicator dot */}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/60 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-800 text-[10px] font-bold">
+                  <span className={`w-2 h-2 rounded-full ${product.stock > 0 ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+                  {product.stock > 0 ? `${product.stock} In Stock` : 'Out of Stock'}
+                </span>
               </div>
-              <div className="flex justify-center">
-                {renderStars(Math.round(Number(avgRating)), 18)}
-              </div>
-              <span className="text-xs text-gray-450 dark:text-gray-500 font-semibold block">Based on {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}</span>
+
+              <h1 className="text-3xl md:text-4xl font-extrabold font-sora text-osc-slate dark:text-white leading-tight">
+                {product.name}
+              </h1>
+
+              {totalReviews > 0 ? (
+                <div className="flex items-center gap-2">
+                  {renderStars(Math.round(Number(avgRating)), 16)}
+                  <span className="text-sm font-black text-osc-slate dark:text-white">{avgRating}</span>
+                  <span className="text-xs text-gray-400 font-semibold">({totalReviews} customer reviews)</span>
+                </div>
+              ) : (
+                <span className="text-xs text-gray-400 font-semibold block">No customer ratings yet</span>
+              )}
             </div>
 
-            {/* Write a Review Card */}
-            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
-              <h3 className="font-bold text-base text-osc-slate dark:text-white border-b border-gray-100 dark:border-gray-800 pb-2">
-                Write a Review
-              </h3>
+            {/* Price section */}
+            <div className="p-6 rounded-[24px] bg-white/40 dark:bg-gray-850 border border-white/40 dark:border-gray-800 shadow-sm space-y-4">
+              <div className="space-y-1">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Best Purchase Price</span>
+                <span className="text-4xl font-black text-osc-slate dark:text-white font-sora">
+                  ₹{product.price.toLocaleString()}
+                </span>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={addToCart}
+                  disabled={product.stock <= 0}
+                  className="flex-1 py-3.5 rounded-2xl border border-gray-200/80 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-750 dark:text-gray-300 text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  <ShoppingCart size={16} className="text-osc-blue" /> Add to Cart
+                </button>
+
+                <button
+                  onClick={() => {
+                    addToCart();
+                    navigate("/cart");
+                  }}
+                  disabled={product.stock <= 0}
+                  className="flex-1 py-3.5 rounded-2xl bg-gradient-to-tr from-osc-blue to-osc-cyan text-white text-sm font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity disabled:opacity-50 shadow-md shadow-blue-500/10"
+                >
+                  <Zap size={16} /> Buy Now
+                </button>
+              </div>
+            </div>
+
+            {/* Description & Attributes */}
+            <div className="space-y-4">
+              <h3 className="font-extrabold text-osc-slate dark:text-white text-base">Product Highlights</h3>
+              <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed font-medium">
+                {product.description || "Detailed specifications not provided. Please consult manufacturer catalog details."}
+              </p>
               
-              {user ? (
-                <form onSubmit={handleAddReview} className="space-y-4">
-                  {/* Rating Selector */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-gray-450 dark:text-gray-500 uppercase tracking-wider">
-                      Your Rating
-                    </label>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setNewRating(s)}
-                          className="p-0.5 hover:scale-110 transition-transform focus:outline-none"
-                        >
-                          <Star
-                            size={24}
-                            className={s <= newRating ? "text-amber-500 fill-amber-500" : "text-gray-300 dark:text-gray-600"}
-                          />
-                        </button>
-                      ))}
+              <div className="grid grid-cols-2 gap-4 pt-2">
+                <div className="p-4 rounded-2xl bg-white/30 dark:bg-gray-900/30 border border-gray-100/50 dark:border-gray-800 flex items-center gap-3">
+                  <ShieldCheck size={20} className="text-osc-blue shrink-0" />
+                  <div>
+                    <h5 className="font-bold text-xs text-osc-slate dark:text-white">100% Genuine</h5>
+                    <p className="text-[10px] text-gray-450">Official vendor sourced</p>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white/30 dark:bg-gray-900/30 border border-gray-100/50 dark:border-gray-800 flex items-center gap-3">
+                  <Heart size={20} className="text-red-500 shrink-0" />
+                  <div>
+                    <h5 className="font-bold text-xs text-osc-slate dark:text-white">Pet Friendly</h5>
+                    <p className="text-[10px] text-gray-455">Nutritionist approved</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* REVIEWS BLOCK */}
+        <hr className="my-12 border-gray-100 dark:border-gray-800" />
+
+        <div className="space-y-8">
+          <h2 className="text-2xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+            <MessageSquare className="text-osc-blue" size={22} /> Customer Reviews ({totalReviews})
+          </h2>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            {/* LEFT: Review Stats & Review Form */}
+            <div className="lg:col-span-4 space-y-6">
+              
+              {/* Rating Summary Card */}
+              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 text-center space-y-3">
+                <span className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider block">Average Rating</span>
+                <div className="text-5xl font-extrabold text-osc-slate dark:text-white font-sora">
+                  {avgRating}
+                </div>
+                <div className="flex justify-center">
+                  {renderStars(Math.round(Number(avgRating)), 18)}
+                </div>
+                <span className="text-xs text-gray-450 dark:text-gray-500 font-semibold block">Based on {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}</span>
+              </div>
+
+              {/* Add review form */}
+              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
+                <h3 className="font-bold text-base text-osc-slate dark:text-white border-b border-gray-100 dark:border-gray-800 pb-2">
+                  Write a Review
+                </h3>
+                
+                {user ? (
+                  <form onSubmit={handleAddReview} className="space-y-4">
+                    {/* Rating Selection */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                        Your Rating
+                      </label>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setNewRating(s)}
+                            className="p-0.5 hover:scale-110 transition-transform focus:outline-none"
+                          >
+                            <Star
+                              size={24}
+                              className={s <= newRating ? "text-amber-500 fill-amber-500" : "text-gray-300 dark:text-gray-700"}
+                            />
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Comment Textarea */}
-                  <div className="space-y-1.5">
-                    <label htmlFor="comment" className="block text-[10px] font-bold text-gray-450 dark:text-gray-500 uppercase tracking-wider">
-                      Comments
-                    </label>
-                    <textarea
-                      id="comment"
-                      placeholder="What did you think of this product?"
-                      value={newComment}
-                      onChange={(e) => setNewComment(e.target.value)}
-                      rows={3}
-                      className="w-full px-4 py-3 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200 text-xs font-semibold"
-                      required
-                    />
-                  </div>
+                    {/* Comment text area */}
+                    <div className="space-y-1.5">
+                      <label htmlFor="comment" className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                        Comments
+                      </label>
+                      <textarea
+                        id="comment"
+                        placeholder="What did you think of this product? Share your experience..."
+                        value={newComment}
+                        onChange={(e) => setNewComment(e.target.value)}
+                        rows={3}
+                        className="w-full px-4 py-3 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-450 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200 text-xs font-semibold h-24 resize-none"
+                        required
+                      />
+                    </div>
 
-                  <Button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="w-full flex items-center justify-center gap-1.5 text-xs font-bold"
-                  >
-                    {submittingReview ? "Submitting..." : "Submit Review"}
-                  </Button>
-                </form>
+                    <Button
+                      type="submit"
+                      disabled={submittingReview}
+                      className="w-full flex items-center justify-center gap-1.5 text-xs font-bold py-3.5 rounded-[16px] transform hover:scale-[1.01] transition-transform shadow-lg shadow-blue-500/10"
+                    >
+                      {submittingReview ? "Submitting..." : "Submit Review"}
+                    </Button>
+                  </form>
+                ) : (
+                  <div className="text-center py-4 space-y-3">
+                    <p className="text-xs text-gray-500">Sign in to share your feedback for this product.</p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate("/login")}
+                      className="text-xs font-bold rounded-xl"
+                    >
+                      Login Now
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* RIGHT: User Reviews Card List */}
+            <div className="lg:col-span-8 space-y-4">
+              {reviews.length === 0 ? (
+                <div className="glass-card p-12 text-center border border-white/40 dark:border-gray-700/20 text-gray-400 dark:text-gray-500 text-sm">
+                  <Star size={32} className="mx-auto mb-3 opacity-30" />
+                  No reviews yet. Be the first to share your thoughts!
+                </div>
               ) : (
-                <div className="text-center py-4 space-y-3">
-                  <p className="text-xs text-gray-500">Sign in to share your feedback for this product.</p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate("/login")}
-                    className="text-xs font-bold"
-                  >
-                    Login Now
-                  </Button>
+                <div className="space-y-4 max-h-[520px] overflow-y-auto pr-1">
+                  {reviews.map((rev) => {
+                    const initials = rev.userName
+                      ? rev.userName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
+                      : "?";
+                    return (
+                      <div 
+                        key={rev._id} 
+                        className="glass-card p-5 border border-white/40 dark:border-gray-700/20 flex gap-4 items-start hover:shadow-md transition-shadow duration-200"
+                      >
+                        {/* Avatar */}
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-osc-blue/10 to-osc-cyan/10 border border-osc-blue/10 flex items-center justify-center text-xs font-extrabold text-osc-blue shrink-0">
+                          {initials}
+                        </div>
+
+                        <div className="space-y-1.5 flex-grow min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                            <span className="font-bold text-sm text-osc-slate dark:text-white truncate">
+                              {rev.userName}
+                            </span>
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase">
+                              {new Date(rev.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                            </span>
+                          </div>
+                          
+                          <div>{renderStars(rev.rating)}</div>
+                          
+                          <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed font-medium mt-1">
+                            {rev.comment}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          </div>
 
-          {/* RIGHT: Reviews list */}
-          <div className="lg:col-span-8 space-y-4">
-            {reviews.length === 0 ? (
-              <div className="glass-card p-12 text-center border border-white/40 dark:border-gray-700/20 text-gray-400 dark:text-gray-500 text-sm">
-                <Star size={32} className="mx-auto mb-3 opacity-30" />
-                No reviews yet. Be the first to share your thoughts!
-              </div>
-            ) : (
-              <div className="space-y-4 max-h-[520px] overflow-y-auto pr-1">
-                {reviews.map((rev) => {
-                  const initials = rev.userName
-                    ? rev.userName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
-                    : "?";
-                  return (
-                    <div 
-                      key={rev._id} 
-                      className="glass-card p-5 border border-white/40 dark:border-gray-700/20 flex gap-4 items-start hover:shadow-md transition-shadow"
-                    >
-                      {/* Avatar */}
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-osc-blue/10 to-osc-cyan/10 border border-osc-blue/10 flex items-center justify-center text-xs font-extrabold text-osc-blue shrink-0">
-                        {initials}
-                      </div>
-
-                      <div className="space-y-1.5 flex-grow min-w-0">
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                          <span className="font-bold text-sm text-osc-slate dark:text-white truncate">
-                            {rev.userName}
-                          </span>
-                          <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase">
-                            {new Date(rev.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
-                          </span>
-                        </div>
-                        
-                        <div>{renderStars(rev.rating)}</div>
-                        
-                        <p className="text-xs text-gray-550 dark:text-gray-400 leading-relaxed font-medium mt-1">
-                          {rev.comment}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </div>
-      </div>
+
+      </main>
+
+      <Footer />
     </div>
   );
 };
