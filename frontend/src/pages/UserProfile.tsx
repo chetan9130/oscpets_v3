@@ -16,7 +16,8 @@ import {
   Plus,
   Trash2,
   CheckCircle,
-  Briefcase
+  Briefcase,
+  PawPrint
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -244,6 +245,13 @@ const UserProfile = () => {
                 <ShoppingBag size={18} /> Quick Portal Actions
               </button>
 
+              <button
+                onClick={() => window.location.href = "/createpetprofile"}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-[16px] text-sm font-bold text-gray-500 hover:text-osc-blue hover:bg-white/40 dark:hover:bg-gray-700/20 transition-all"
+              >
+                <PawPrint size={18} /> Create Pet Profile
+              </button>
+
               <div className="pt-2 border-t border-gray-100 dark:border-gray-750/50">
                 <button
                   onClick={handleLogout}
@@ -448,7 +456,7 @@ const UserProfile = () => {
                   Quick Actions Panel
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <a
                     href="/myorders"
                     className="p-5 rounded-[20px] bg-white/40 dark:bg-gray-900/35 border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4 hover:scale-[1.02] hover:bg-blue-50/20 transition-all duration-300"
@@ -472,6 +480,19 @@ const UserProfile = () => {
                     <div>
                       <h4 className="font-bold text-osc-slate dark:text-white text-base">My Vet Consultations</h4>
                       <p className="text-xs text-gray-400 mt-0.5">Check dates, times, and prescription notes.</p>
+                    </div>
+                  </a>
+
+                  <a
+                    href="/createpetprofile"
+                    className="p-5 rounded-[20px] bg-white/40 dark:bg-gray-900/35 border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4 hover:scale-[1.02] hover:bg-blue-50/20 transition-all duration-300"
+                  >
+                    <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue shrink-0">
+                      <PawPrint size={24} />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-osc-slate dark:text-white text-base">Create Pet Profile</h4>
+                      <p className="text-xs text-gray-400 mt-0.5">Register pet details, age, weight, and history.</p>
                     </div>
                   </a>
                 </div>
