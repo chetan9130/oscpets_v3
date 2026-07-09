@@ -103,12 +103,17 @@ const PetStore = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {products.map(product => (
-            <Card key={product._id} className="overflow-hidden">
+            <Card 
+              key={product._id} 
+              className="overflow-hidden cursor-pointer hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all border border-gray-100 dark:border-gray-800"
+              onClick={() => navigate(`/product/${product._id}`)}
+            >
               <div className="h-40 bg-muted flex items-center justify-center">
                 {product.imageUrl ? (
                   <img
                     src={`${API}/${product.imageUrl}`}
                     className="w-full h-full object-cover"
+                    alt={product.name}
                   />
                 ) : (
                   <Package className="w-10 h-10 text-muted-foreground" />
@@ -135,7 +140,10 @@ const PetStore = () => {
                     size="sm"
                     variant="outline"
                     className="flex-1"
-                    onClick={() => addToCart(product)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      addToCart(product);
+                    }}
                   >
                     <ShoppingCart className="w-4 h-4 mr-1" />
                     Add
@@ -144,7 +152,10 @@ const PetStore = () => {
                   <Button
                     size="sm"
                     className="flex-1"
-                    onClick={() => buyNow(product)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      buyNow(product);
+                    }}
                   >
                     <Zap className="w-4 h-4 mr-1" />
                     Buy
