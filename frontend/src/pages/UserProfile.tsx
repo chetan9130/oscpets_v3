@@ -20,6 +20,7 @@ import {
   PawPrint
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { API_URL, formatImageUrl } from "@/lib/utils";
 
 interface User {
   _id: string;
@@ -39,7 +40,9 @@ const UserProfile = () => {
   const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [activeSubTab, setActiveSubTab] = useState<"info" | "addresses" | "quick">("info");
+  const [pets, setPets] = useState<any[]>([]);
+  const [loadingPets, setLoadingPets] = useState(true);
+  const [activeSubTab, setActiveSubTab] = useState<"info" | "addresses" | "quick" | "pets">("info");
   
   // Edit mode details
   const [isEditing, setIsEditing] = useState(false);
@@ -84,9 +87,35 @@ const UserProfile = () => {
     }
   };
 
+  // Fetch pet profiles
+  const loadPets = async () => {
+    if (!user?._id) return;
+    setLoadingPets(true);
+    try {
+      const res = await axios.get(`/pets/owner/${user._id}`);
+      setPets(res.data);
+    } catch (err) {
+      console.error("Failed to load user pets", err);
+    } finally {
+      setLoadingPets(false);
+    }
+  };
+
+  const handleDeletePet = async (petId: string) => {
+    if (!confirm("Are you sure you want to delete this pet profile?")) return;
+    try {
+      await axios.delete(`/pets/${petId}`);
+      toast({ title: "Pet profile deleted successfully!" });
+      loadPets();
+    } catch (err) {
+      toast({ title: "Failed to delete pet profile", variant: "destructive" });
+    }
+  };
+
   useEffect(() => {
     if (user?._id) {
       loadAddresses();
+      loadPets();
     }
   }, [user]);
 
@@ -246,10 +275,14 @@ const UserProfile = () => {
               </button>
 
               <button
-                onClick={() => window.location.href = "/createpetprofile"}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-[16px] text-sm font-bold text-gray-500 hover:text-osc-blue hover:bg-white/40 dark:hover:bg-gray-700/20 transition-all"
+                onClick={() => setActiveSubTab("pets")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-[16px] text-sm font-bold transition-all ${
+                  activeSubTab === "pets"
+                    ? "bg-white dark:bg-gray-800 text-osc-blue shadow-sm border border-gray-100/60 dark:border-gray-700/50"
+                    : "text-gray-500 hover:text-osc-blue hover:bg-white/40 dark:hover:bg-gray-700/20"
+                }`}
               >
-                <PawPrint size={18} /> Create Pet Profile
+                <PawPrint size={18} /> {pets.length > 0 ? `My Pets (${pets.length})` : "Create Pet Profile"}
               </button>
 
               <div className="pt-2 border-t border-gray-100 dark:border-gray-750/50">
@@ -483,19 +516,108 @@ const UserProfile = () => {
                     </div>
                   </a>
 
-                  <a
-                    href="/createpetprofile"
-                    className="p-5 rounded-[20px] bg-white/40 dark:bg-gray-900/35 border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4 hover:scale-[1.02] hover:bg-blue-50/20 transition-all duration-300"
+                  <button
+                    onClick={() => setActiveSubTab("pets")}
+                    className="p-5 rounded-[20px] bg-white/40 dark:bg-gray-900/35 border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4 hover:scale-[1.02] hover:bg-blue-50/20 transition-all duration-300 text-left w-full focus:outline-none"
                   >
                     <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue shrink-0">
                       <PawPrint size={24} />
                     </div>
                     <div>
-                      <h4 className="font-bold text-osc-slate dark:text-white text-base">Create Pet Profile</h4>
-                      <p className="text-xs text-gray-400 mt-0.5">Register pet details, age, weight, and history.</p>
+                      <h4 className="font-bold text-osc-slate dark:text-white text-base">
+                        {pets.length > 0 ? "My Pet Profiles" : "Create Pet Profile"}
+                      </h4>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {pets.length > 0 ? `Manage your ${pets.length} registered pets.` : "Register pet details, age, weight, and history."}
+                      </p>
                     </div>
-                  </a>
+                  </button>
                 </div>
+              </div>
+            )}
+
+            {/* SUBTAB: MY PETS */}
+            {activeSubTab === "pets" && (
+              <div className="glass-card p-6 md:p-8 border border-white/40 dark:border-gray-700/20 space-y-6">
+                <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-750 pb-4">
+                  <h3 className="text-xl font-bold font-sora text-osc-slate dark:text-white">Registered Pets</h3>
+                  <button
+                    onClick={() => window.location.href = "/createpetprofile"}
+                    className="flex items-center gap-1.5 text-xs font-bold text-osc-blue border border-osc-blue/20 px-3 py-1.5 rounded-full hover:bg-osc-pale-blue/30 transition-all"
+                  >
+                    <Plus size={14} /> Add Pet Profile
+                  </button>
+                </div>
+
+                {loadingPets ? (
+                  <div className="text-center py-12 text-gray-400">Loading pet profiles...</div>
+                ) : pets.length === 0 ? (
+                  <div className="text-center py-12 space-y-4">
+                    <PawPrint size={48} className="mx-auto text-gray-300 dark:text-gray-750 animate-pulse" />
+                    <div className="space-y-1">
+                      <h4 className="text-base font-bold text-osc-slate dark:text-white">No Registered Pets</h4>
+                      <p className="text-sm text-gray-500">Create a pet profile to manage their health record, track vaccinations, and book vet visits.</p>
+                    </div>
+                    <button
+                      onClick={() => window.location.href = "/createpetprofile"}
+                      className="btn-primary py-2 px-5 text-xs"
+                    >
+                      Register Pet Profile
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {pets.map((pet) => (
+                      <div
+                        key={pet._id}
+                        className="p-5 rounded-[24px] bg-white/40 dark:bg-gray-900/35 border border-white/40 dark:border-gray-800 shadow-sm flex gap-4 hover:scale-[1.01] transition-transform duration-300 relative group"
+                      >
+                        {/* Pet Photo */}
+                        <div className="w-16 h-16 rounded-full overflow-hidden border border-gray-100 dark:border-gray-800 bg-muted shrink-0 flex items-center justify-center">
+                          {pet.photo ? (
+                            <img
+                              src={formatImageUrl(pet.photo, API_URL)}
+                              className="w-full h-full object-cover"
+                              alt={pet.name}
+                            />
+                          ) : (
+                            <PawPrint className="w-8 h-8 text-gray-300" />
+                          )}
+                        </div>
+
+                        {/* Pet Details */}
+                        <div className="space-y-1">
+                          <h4 className="font-extrabold text-osc-slate dark:text-white text-base">{pet.name}</h4>
+                          <p className="text-xs text-gray-400 font-semibold uppercase">{pet.type} &bull; {pet.breed || "Mixed Breed"}</p>
+                          <p className="text-xs text-gray-500 font-medium">Age: {pet.age} &bull; Gender: {pet.gender}</p>
+                          
+                          {/* Badges */}
+                          <div className="flex gap-1.5 pt-1.5">
+                            {pet.vaccinated && (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400 border border-green-150/30">
+                                Vaccinated
+                              </span>
+                            )}
+                            {pet.dewormed && (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 border border-blue-150/30">
+                                Dewormed
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Delete action */}
+                        <button
+                          onClick={() => handleDeletePet(pet._id)}
+                          className="absolute top-4 right-4 p-2 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                          title="Delete pet profile"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
