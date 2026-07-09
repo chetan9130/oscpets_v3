@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
 import axios from "../lib/axios";
 
@@ -37,6 +38,9 @@ const AdminLogin: React.FC = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-white via-blue-50/30 to-sky-100/20 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 relative overflow-hidden px-4 font-sans">
+      <Helmet>
+        <title>Admin Console Login | OSCPETS</title>
+      </Helmet>
       <motion.div
         className="relative z-10 w-full max-w-lg"
         initial={{ opacity: 0, y: 60 }}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "../lib/axios";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -97,7 +98,10 @@ const Checkout = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 flex flex-col font-sans">
+    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-955 dark:via-gray-900 dark:to-blue-955/20 flex flex-col font-sans">
+      <Helmet>
+        <title>Checkout | Order Placement | OSCPETS</title>
+      </Helmet>
       <Header />
       
       {/* Background blobs */}

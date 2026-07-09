@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
 import axios from "../lib/axios";
 import {
@@ -132,6 +133,9 @@ const Login: React.FC = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-white via-blue-50/30 to-sky-100/20 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 px-4 py-8 relative overflow-hidden font-sans">
+      <Helmet>
+        <title>Login | Sign In | OSCPETS</title>
+      </Helmet>
       
       {/* Visual Background Elements */}
       <div className="absolute top-[-10%] left-[-10%] w-[40rem] h-[40rem] rounded-full bg-blue-100/40 dark:bg-blue-900/10 blur-3xl -z-10 animate-float" />

@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
+import { Helmet } from "react-helmet-async";
 
 const pets = [
   {
@@ -30,6 +31,9 @@ const AdoptionMarketplace = () => {
 
   return (
     <div className="p-10">
+      <Helmet>
+        <title>Pet Adoption Marketplace | Adopt & Buy Pets | OSCPETS</title>
+      </Helmet>
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}

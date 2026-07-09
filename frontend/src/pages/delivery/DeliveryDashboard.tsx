@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "../../lib/axios";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -173,6 +174,9 @@ const DeliveryDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col font-sans">
+      <Helmet>
+        <title>Delivery Dashboard | Logistics Hub | OSCPETS</title>
+      </Helmet>
       
       {/* NAVBAR */}
       <header className="fixed top-4 left-0 right-0 z-50 max-w-7xl mx-auto px-4 md:px-8 w-full">

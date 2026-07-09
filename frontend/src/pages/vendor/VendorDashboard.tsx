@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "../../lib/axios";
 import {
   Store,
@@ -155,7 +156,10 @@ const VendorDashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 text-gray-900 dark:text-gray-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-955 dark:via-gray-900 dark:to-blue-955/20 text-gray-900 dark:text-gray-100 flex flex-col font-sans">
+      <Helmet>
+        <title>Vendor Dashboard | Seller Partner Panel | OSCPETS</title>
+      </Helmet>
       
       {/* NAVBAR */}
       <header className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 py-4 px-6 shadow-sm flex items-center justify-between z-10">

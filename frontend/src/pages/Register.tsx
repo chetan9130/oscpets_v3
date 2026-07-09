@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "../lib/axios";
 import { motion } from "framer-motion";
 
@@ -81,6 +82,9 @@ const Register: React.FC = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-white via-blue-50/30 to-sky-100/20 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 px-4 font-sans">
+      <Helmet>
+        <title>Create Account | Register | OSCPETS</title>
+      </Helmet>
       <motion.div
         className="w-full max-w-lg"
         initial={{ opacity: 0, y: 60 }}

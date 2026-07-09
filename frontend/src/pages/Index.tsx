@@ -1,5 +1,6 @@
 
 import { useEffect } from 'react';
+import { Helmet } from 'react-helmet-async';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 import Features from '@/components/Features';
@@ -41,6 +42,9 @@ const Index = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <Helmet>
+        <title>OSCPETS - India's First AI-Powered Pet Marketplace</title>
+      </Helmet>
       <Header />
       <main className="flex-grow">
         <Hero />

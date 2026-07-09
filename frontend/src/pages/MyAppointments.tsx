@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "axios";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +67,10 @@ const UserAppointments = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 transition-colors duration-300">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-955 pt-28 pb-16 transition-colors duration-300">
+      <Helmet>
+        <title>My Appointments | Vet Consultations | OSCPETS</title>
+      </Helmet>
       <Header />
 
       {/* Decorative Blob */}

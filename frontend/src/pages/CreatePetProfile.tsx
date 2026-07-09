@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -265,6 +266,9 @@ export default function CreatePetProfile() {
 
   return (
     <>
+      <Helmet>
+        <title>Register Pet Profile | Health Records | OSCPETS</title>
+      </Helmet>
       <Header />
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-24 pb-16 px-4 sm:px-6 md:px-8">
         <div className="max-w-5xl mx-auto">

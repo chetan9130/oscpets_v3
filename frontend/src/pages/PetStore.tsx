@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Helmet } from "react-helmet-async";
 import axios from "axios";
 import { ShoppingCart, Package, Zap, Search, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -110,7 +111,10 @@ const PetStore = () => {
     });
 
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-955/20 flex flex-col font-sans">
+    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-955 dark:via-gray-900 dark:to-blue-955/20 flex flex-col font-sans">
+      <Helmet>
+        <title>Pet Store | Buy Premium Food & Accessories | OSCPETS</title>
+      </Helmet>
       <Header />
 
       {/* Decorative Blur Blobs */}
