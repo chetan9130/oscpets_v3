@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, ArrowLeft, Zap, Package, Star, MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
-import { API_URL as API } from "@/lib/utils";
+import { API_URL as API, formatImageUrl } from "@/lib/utils";
 interface Review {
   _id: string;
   userId: string;
@@ -28,7 +28,7 @@ interface Product {
 }
 
 const ProductDetails = () => {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -151,7 +151,7 @@ const ProductDetails = () => {
         <div className="bg-muted rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-gray-800">
           {product.imageUrl ? (
             <img
-              src={`${API}/${product.imageUrl}`}
+              src={formatImageUrl(product.imageUrl, API)}
               className="w-full h-96 object-cover"
               alt={product.name}
             />

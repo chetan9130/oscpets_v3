@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
-import { API_URL as API } from "@/lib/utils";
+import { API_URL as API, formatImageUrl } from "@/lib/utils";
 interface Product {
   _id: string;
   vendorId: string;
@@ -122,7 +122,7 @@ const PetStore = () => {
               <div className="h-40 bg-muted flex items-center justify-center">
                 {product.imageUrl ? (
                   <img
-                    src={`${API}/${product.imageUrl}`}
+                    src={formatImageUrl(product.imageUrl, API)}
                     className="w-full h-full object-cover"
                   />
                 ) : (

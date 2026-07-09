@@ -19,7 +19,7 @@ router.post("/products", upload.single("image"), async (req, res) => {
       category,
       price: Number(price),
       stock: Number(stock),
-      imageUrl: req.file ? req.file.path.replace(/\\/g, "/") : "",
+      imageUrl: req.file ? upload.getBase64(req.file) : "",
     });
 
     res.status(201).json(product);
@@ -54,7 +54,7 @@ router.put("/products/:id", upload.single("image"), async (req, res) => {
     // remove undefined keys
     Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
 
-    if (req.file) updateData.imageUrl = req.file.path.replace(/\\/g, "/");
+    if (req.file) updateData.imageUrl = upload.getBase64(req.file);
 
     const updated = await Product.findByIdAndUpdate(req.params.id, updateData, { new: true });
     res.json(updated);

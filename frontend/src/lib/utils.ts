@@ -20,3 +20,13 @@ export function getApiUrl() {
 }
 
 export const API_URL = getApiUrl();
+
+export function formatImageUrl(url: string, apiBase: string) {
+  if (!url) return "";
+  if (url.startsWith("data:") || url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+  // Prepend API base and clean relative path
+  const cleanUrl = url.replace(/^\//, "");
+  return `${apiBase}/${cleanUrl}`;
+}

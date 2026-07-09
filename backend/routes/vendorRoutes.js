@@ -52,10 +52,10 @@ router.post("/vendors", upload.fields([
       shopSince: shopSince ? new Date(shopSince) : new Date(),
       submitBy: submitBy || "admin",
       agentId: agentId || null,
-      idProof: req.files?.idProof?.[0]?.path || "",
-      license: req.files?.license?.[0]?.path || "",
-      shopDocs: req.files?.shopDocs?.[0]?.path || "",
-      photo: req.files?.photo?.[0]?.path || "",
+      idProof: req.files?.idProof?.[0] ? upload.getBase64(req.files.idProof[0]) : "",
+      license: req.files?.license?.[0] ? upload.getBase64(req.files.license[0]) : "",
+      shopDocs: req.files?.shopDocs?.[0] ? upload.getBase64(req.files.shopDocs[0]) : "",
+      photo: req.files?.photo?.[0] ? upload.getBase64(req.files.photo[0]) : "",
     };
 
     const vendor = new Vendor(vendorData);
@@ -94,10 +94,10 @@ router.put("/vendors/:id", upload.fields([
     // remove undefined keys
     Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
 
-    if (req.files?.idProof) updateData.idProof = req.files.idProof[0].path;
-    if (req.files?.license) updateData.license = req.files.license[0].path;
-    if (req.files?.shopDocs) updateData.shopDocs = req.files.shopDocs[0].path;
-    if (req.files?.photo) updateData.photo = req.files.photo[0].path;
+    if (req.files?.idProof?.[0]) updateData.idProof = upload.getBase64(req.files.idProof[0]);
+    if (req.files?.license?.[0]) updateData.license = upload.getBase64(req.files.license[0]);
+    if (req.files?.shopDocs?.[0]) updateData.shopDocs = upload.getBase64(req.files.shopDocs[0]);
+    if (req.files?.photo?.[0]) updateData.photo = upload.getBase64(req.files.photo[0]);
 
     const vendor = await Vendor.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (req.app.get("io")) {

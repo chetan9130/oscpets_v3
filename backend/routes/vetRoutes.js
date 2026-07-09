@@ -30,9 +30,9 @@ router.post("/vets", upload.fields([
       email,
       mobile,
       experience: Number(experience || 0),
-      idProof: req.files?.idProof?.[0]?.path || "",
-      license: req.files?.license?.[0]?.path || "",
-      photo: req.files?.photo?.[0]?.path || "",
+      idProof: req.files?.idProof?.[0] ? upload.getBase64(req.files.idProof[0]) : "",
+      license: req.files?.license?.[0] ? upload.getBase64(req.files.license[0]) : "",
+      photo: req.files?.photo?.[0] ? upload.getBase64(req.files.photo[0]) : "",
       agentId: req.body.agentId || null,
       status: req.body.status || "inactive",
     });
@@ -71,9 +71,9 @@ router.put("/vets/:id", upload.fields([
       experience: req.body.experience ? Number(req.body.experience) : undefined,
     };
 
-    if (req.files?.idProof) updateData.idProof = req.files.idProof[0].path;
-    if (req.files?.license) updateData.license = req.files.license[0].path;
-    if (req.files?.photo) updateData.photo = req.files.photo[0].path;
+    if (req.files?.idProof?.[0]) updateData.idProof = upload.getBase64(req.files.idProof[0]);
+    if (req.files?.license?.[0]) updateData.license = upload.getBase64(req.files.license[0]);
+    if (req.files?.photo?.[0]) updateData.photo = upload.getBase64(req.files.photo[0]);
 
     const vet = await Vet.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (req.app.get("io")) {

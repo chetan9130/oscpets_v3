@@ -1,13 +1,13 @@
 const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
 
-if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
+// Use memory storage so we don't save files locally
+const storage = multer.memoryStorage();
+const upload = multer({ storage });
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, "uploads/"),
-  filename: (req, file, cb) =>
-    cb(null, Date.now() + "-" + Math.random().toString(36).slice(2, 8) + path.extname(file.originalname)),
-});
+// Attach getBase64 conversion helper directly to the upload function
+upload.getBase64 = function (file) {
+  if (!file || !file.buffer) return "";
+  return `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
+};
 
-module.exports = multer({ storage });
+module.exports = upload;

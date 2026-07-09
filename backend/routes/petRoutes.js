@@ -8,7 +8,7 @@ router.post("/pets", upload.single("photo"), async (req, res) => {
   try {
     const petData = {
       ...req.body,
-      photo: req.file ? req.file.path.replace(/\\/g, "/") : "",
+      photo: req.file ? upload.getBase64(req.file) : "",
       vaccinated: req.body.vaccinated === "true" || req.body.vaccinated === true,
       dewormed: req.body.dewormed === "true" || req.body.dewormed === true,
     };
@@ -56,7 +56,7 @@ router.put("/pets/:id", upload.single("photo"), async (req, res) => {
     };
 
     if (req.file) {
-      updatedData.photo = req.file.path.replace(/\\/g, "/");
+      updatedData.photo = upload.getBase64(req.file);
     }
 
     if (req.body.vaccinated !== undefined) {

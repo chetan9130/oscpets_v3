@@ -17,7 +17,7 @@ import {
   PackageCheck
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { API_URL as API_BASE } from "@/lib/utils";
+import { API_URL as API_BASE, formatImageUrl } from "@/lib/utils";
 const VendorDashboard: React.FC = () => {
   const { toast } = useToast();
   const [vendor, setVendor] = useState<any>(null);
@@ -292,7 +292,7 @@ const VendorDashboard: React.FC = () => {
               <div key={p._id} className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden flex flex-col justify-between">
                 <div>
                   <img
-                    src={p.imageUrl ? `${API_BASE}/${p.imageUrl}` : "https://via.placeholder.com/300x180?text=Product+Image"}
+                    src={p.imageUrl ? formatImageUrl(p.imageUrl, API_BASE) : "https://via.placeholder.com/300x180?text=Product+Image"}
                     alt={p.name}
                     className="w-full h-44 object-cover border-b"
                   />
