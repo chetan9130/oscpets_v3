@@ -100,16 +100,16 @@ const Header = () => {
 
           <a
             href="/myorders"
-            className="text-sm font-medium text-gray-700 hover:text-osc-blue transition-colors"
+            className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors"
           >
             My Orders
           </a>
-           {/* <a
+          <a
             href="/my-appointments"
-            className="text-sm font-medium text-gray-700 hover:text-osc-blue transition-colors"
+            className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors"
           >
             My Appointments
-          </a> */}
+          </a>
           <a
             href="https://docs.google.com/forms/d/e/1FAIpQLSfvJgfxXnMjH989BrdP_4Hcbn6Af1yO152U5yPQZnFACDc57g/viewform?usp=dialog"
             target="_blank"
@@ -209,6 +209,13 @@ const Header = () => {
             onClick={toggleMobileMenu}
           >
             My Orders
+          </a>
+          <a
+            href="/my-appointments"
+            className="text-lg font-bold text-gray-800 dark:text-gray-200 hover:text-osc-blue transition-colors"
+            onClick={toggleMobileMenu}
+          >
+            My Appointments
           </a>
 
           <div className="w-full max-w-[240px] h-px bg-gray-100 dark:bg-gray-800 my-2" />
