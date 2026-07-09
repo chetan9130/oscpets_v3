@@ -6,9 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 interface Product {
   _id: string;
   vendorId: string;

@@ -4,3 +4,19 @@ import { twMerge } from "tailwind-merge"
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
+
+export function getApiUrl() {
+  const envVal = import.meta.env.VITE_API_URL;
+  // If the envVal is explicitly pointing to a remote host (not localhost), use it
+  if (envVal && !envVal.includes("localhost") && !envVal.includes("127.0.0.1")) {
+    return envVal;
+  }
+  // Fallback: Dynamically resolve host using the current browser location
+  if (typeof window !== "undefined") {
+    const { hostname, protocol } = window.location;
+    return `${protocol}//${hostname}:3001`;
+  }
+  return envVal || "http://localhost:3001";
+}
+
+export const API_URL = getApiUrl();

@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, ArrowLeft, Zap, Package, Star, MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 interface Review {
   _id: string;
   userId: string;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "../../lib/axios";
+import { API_URL } from "@/lib/utils";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
@@ -21,7 +22,7 @@ const VetsOnly = () => {
           specialization: vet.specialties?.[0] || "General Veterinary Care",
           location: "In-Clinic / Telehealth",
           fee: 500, // standard consultation fee
-          image: vet.photo ? `${import.meta.env.VITE_API_URL || "http://localhost:3001"}/${vet.photo}` : "/placeholder.svg",
+          image: vet.photo ? `${API_URL}/${vet.photo}` : "/placeholder.svg",
         }));
         setVets(list);
       })

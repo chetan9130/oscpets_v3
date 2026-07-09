@@ -8,9 +8,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 interface PetType {
   _id: string;
   name: string;

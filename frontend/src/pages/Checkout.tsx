@@ -6,9 +6,7 @@ import { IndianRupee, Loader2, ArrowLeft, ShieldCheck, MapPin, User, Phone, Chec
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 const Checkout = () => {
   const navigate = useNavigate();
   const { toast } = useToast();

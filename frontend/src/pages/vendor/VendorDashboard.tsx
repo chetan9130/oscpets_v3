@@ -17,9 +17,7 @@ import {
   PackageCheck
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API_BASE } from "@/lib/utils";
 const VendorDashboard: React.FC = () => {
   const { toast } = useToast();
   const [vendor, setVendor] = useState<any>(null);

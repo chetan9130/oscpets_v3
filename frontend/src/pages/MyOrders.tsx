@@ -6,9 +6,7 @@ import Footer from "@/components/Footer";
 import { ShoppingBag, ArrowRight, Loader2, MapPin, Phone, User, Calendar, CheckCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 interface Order {
   _id: string;
   customer: {

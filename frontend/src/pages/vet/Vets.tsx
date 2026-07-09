@@ -25,9 +25,7 @@ import { format } from "date-fns";
 import { useParams } from "react-router-dom";
 
 import Header from "@/components/Header";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 /* ---------- TIME SLOTS ---------- */
 const generateTimeSlots = () => {
   const slots = [];

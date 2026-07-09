@@ -1,5 +1,6 @@
 import axios from "axios";
+import { API_URL } from "./utils";
 
 export default axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:3001",
+  baseURL: API_URL,
 });

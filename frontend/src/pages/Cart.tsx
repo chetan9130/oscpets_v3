@@ -8,9 +8,7 @@ import { Minus, Plus, Trash2, ShoppingBag, MapPin, PlusCircle, ArrowRight, User 
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
+import { API_URL as API } from "@/lib/utils";
 interface CartItem {
   _id: string;
   vendorId: string;
