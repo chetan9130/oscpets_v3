@@ -27,6 +27,7 @@ const PetStore = () => {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   
   // Filter and Search states
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,6 +48,7 @@ const PetStore = () => {
 
   /* ================= FETCH PRODUCTS ================= */
   useEffect(() => {
+    setLoading(true);
     axios
       .get(`${API}/products`)
       .then((res) => setProducts(res.data))
@@ -55,7 +57,8 @@ const PetStore = () => {
           title: "Failed to load products",
           variant: "destructive",
         })
-      );
+      )
+      .finally(() => setLoading(false));
   }, []);
 
   /* ================= ADD TO CART ================= */
@@ -199,7 +202,31 @@ const PetStore = () => {
         </div>
 
         {/* PRODUCTS CATALOG GRID */}
-        {filteredProducts.length === 0 ? (
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {[...Array(8)].map((_, idx) => (
+              <div
+                key={idx}
+                className="bg-white dark:bg-gray-850 rounded-[28px] border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col justify-between p-5 space-y-4 animate-pulse"
+              >
+                <div className="h-48 bg-gray-100 dark:bg-gray-900 rounded-2xl w-full" />
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-250 dark:bg-gray-800 rounded w-2/3" />
+                  <div className="h-3 bg-gray-250 dark:bg-gray-800 rounded w-full" />
+                  <div className="h-3 bg-gray-250 dark:bg-gray-800 rounded w-5/6" />
+                </div>
+                <div className="flex justify-between items-center pt-2">
+                  <div className="h-6 bg-gray-250 dark:bg-gray-800 rounded w-1/3" />
+                  <div className="h-3 bg-gray-250 dark:bg-gray-800 rounded w-1/4" />
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <div className="h-9 bg-gray-250 dark:bg-gray-800 rounded-xl flex-1" />
+                  <div className="h-9 bg-gray-250 dark:bg-gray-800 rounded-xl flex-1" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredProducts.length === 0 ? (
           <div className="glass-card p-16 text-center border border-white/40 dark:border-gray-700/20 max-w-lg mx-auto space-y-4">
             <Package className="w-16 h-16 mx-auto text-gray-300 dark:text-gray-700 animate-pulse" />
             <div className="space-y-1">
