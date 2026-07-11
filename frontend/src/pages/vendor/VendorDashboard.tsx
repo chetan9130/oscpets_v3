@@ -41,7 +41,9 @@ const VendorDashboard: React.FC = () => {
 
   // Form Fields
   const [productForm, setProductForm] = useState({ name: "", price: "", stock: "", category: "Food", description: "" });
-  const [productImage, setProductImage] = useState<File | null>(null);
+  const [productImages, setProductImages] = useState<File[]>([]);
+  const [existingImages, setExistingImages] = useState<{ url: string; public_id: string }[]>([]);
+  const [deletedImageIds, setDeletedImageIds] = useState<string[]>([]);
 
   useEffect(() => {
     try {
@@ -92,14 +94,17 @@ const VendorDashboard: React.FC = () => {
     data.append("stock", productForm.stock);
     data.append("category", productForm.category);
     data.append("description", productForm.description);
-    if (productImage) data.append("image", productImage);
+    
+    productImages.forEach((file) => {
+      data.append("images", file);
+    });
 
     try {
       await axios.post("/products", data);
       toast({ title: "Product added successfully!" });
       setShowAddProduct(false);
       setProductForm({ name: "", price: "", stock: "", category: "Food", description: "" });
-      setProductImage(null);
+      setProductImages([]);
       loadVendorData();
     } catch (err) {
       toast({ title: "Failed to add product", variant: "destructive" });
@@ -118,14 +123,20 @@ const VendorDashboard: React.FC = () => {
     data.append("stock", productForm.stock);
     data.append("category", productForm.category);
     data.append("description", productForm.description);
-    if (productImage) data.append("image", productImage);
+    data.append("deletedImageIds", JSON.stringify(deletedImageIds));
+    
+    productImages.forEach((file) => {
+      data.append("images", file);
+    });
 
     try {
       await axios.put(`/products/${editProduct._id}`, data);
       toast({ title: "Product updated successfully!" });
       setEditProduct(null);
       setProductForm({ name: "", price: "", stock: "", category: "Food", description: "" });
-      setProductImage(null);
+      setProductImages([]);
+      setExistingImages([]);
+      setDeletedImageIds([]);
       loadVendorData();
     } catch (err) {
       toast({ title: "Failed to update product", variant: "destructive" });
@@ -212,7 +223,7 @@ const VendorDashboard: React.FC = () => {
             <button
               onClick={() => {
                 setProductForm({ name: "", price: "", stock: "", category: "Food", description: "" });
-                setProductImage(null);
+                setProductImages([]);
                 setShowAddProduct(true);
               }}
               className="btn-primary flex items-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10"
@@ -328,7 +339,9 @@ const VendorDashboard: React.FC = () => {
                           category: p.category,
                           description: p.description || ""
                         });
-                        setProductImage(null);
+                        setExistingImages(p.images || []);
+                        setProductImages([]);
+                        setDeletedImageIds([]);
                       }}
                       className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 rounded-xl"
                     >
@@ -529,14 +542,67 @@ const VendorDashboard: React.FC = () => {
                 onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
               />
 
+              {/* Existing Images for Edit */}
+              {editProduct && existingImages.length > 0 && (
+                <div>
+                  <label className="block text-xs text-gray-400 mb-2">Current Images</label>
+                  <div className="flex flex-wrap gap-2">
+                    {existingImages.map((img) => (
+                      <div key={img.public_id} className="relative w-16 h-16 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 group">
+                        <img src={formatImageUrl(img.url, API_BASE)} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeletedImageIds((prev) => [...prev, img.public_id]);
+                            setExistingImages((prev) => prev.filter((item) => item.public_id !== img.public_id));
+                          }}
+                          className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity rounded-xl"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Upload Images */}
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Product Image</label>
+                <label className="block text-xs text-gray-450 mb-1">Upload Product Images (Max 5)</label>
                 <input
                   type="file"
+                  multiple
+                  accept="image/*"
                   className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700 dark:file:bg-orange-900/30 dark:file:text-orange-400"
-                  onChange={(e) => setProductImage(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    if (e.target.files) {
+                      const filesArray = Array.from(e.target.files);
+                      setProductImages((prev) => [...prev, ...filesArray].slice(0, 5));
+                    }
+                  }}
                 />
               </div>
+
+              {/* Selected Files Preview List */}
+              {productImages.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="block text-[10px] text-gray-400 font-bold uppercase">Files to upload ({productImages.length})</span>
+                  <div className="flex flex-wrap gap-2">
+                    {productImages.map((file, idx) => (
+                      <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 group">
+                        <img src={URL.createObjectURL(file)} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setProductImages((prev) => prev.filter((_, i) => i !== idx))}
+                          className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity rounded-xl"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <button
                 type="submit"

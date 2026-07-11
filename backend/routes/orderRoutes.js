@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const Order = require("../models/Order");
+const Product = require("../models/Product");
 
 // Create Order (Checkout)
 router.post("/orders/checkout", async (req, res) => {
@@ -17,10 +18,24 @@ router.post("/orders/checkout", async (req, res) => {
 
     // Split orders by vendor ID
     const vendorMap = {};
-    cart.forEach((item) => {
-      if (!vendorMap[item.vendorId]) vendorMap[item.vendorId] = [];
-      vendorMap[item.vendorId].push(item);
-    });
+    for (const item of cart) {
+      let vId = item.vendorId;
+      
+      // Self-healing: if vendorId is missing or "undefined" string, look it up in the database
+      if (!vId || vId === "undefined" || vId === "null") {
+        const prod = await Product.findById(item._id || item.productId).select("vendorId").lean();
+        if (prod && prod.vendorId) {
+          vId = prod.vendorId.toString();
+        }
+      }
+
+      if (!vId || vId === "undefined" || vId === "null") {
+        return res.status(400).json({ error: `Could not resolve vendor for product: ${item.name}` });
+      }
+
+      if (!vendorMap[vId]) vendorMap[vId] = [];
+      vendorMap[vId].push(item);
+    }
 
     const orders = [];
 

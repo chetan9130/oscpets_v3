@@ -2,14 +2,24 @@ const express = require("express");
 const router = express.Router();
 const Product = require("../models/Product");
 const upload = require("../middleware/upload");
+const { uploadToCloudinary, deleteFromCloudinary } = require("../config/cloudinary");
 
 // Create product (vendor/seller endpoint)
-router.post("/products", upload.single("image"), async (req, res) => {
+router.post("/products", upload.any(), async (req, res) => {
   try {
     const { vendorId, name, description, category, price, stock } = req.body;
 
     if (!vendorId || !name || !category || price === undefined || stock === undefined) {
       return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    // Upload files to Cloudinary
+    const images = [];
+    if (req.files && req.files.length > 0) {
+      for (const file of req.files) {
+        const uploadResult = await uploadToCloudinary(file.buffer);
+        images.push(uploadResult);
+      }
     }
 
     const product = await Product.create({
@@ -19,7 +29,7 @@ router.post("/products", upload.single("image"), async (req, res) => {
       category,
       price: Number(price),
       stock: Number(stock),
-      imageUrl: req.file ? upload.getBase64(req.file) : "",
+      images,
     });
 
     res.status(201).json(product);
@@ -32,7 +42,10 @@ router.post("/products", upload.single("image"), async (req, res) => {
 // Get products for a specific vendor
 router.get("/products/vendor/:vendorId", async (req, res) => {
   try {
-    const products = await Product.find({ vendorId: req.params.vendorId }).sort({ createdAt: -1 });
+    const products = await Product.find({ vendorId: req.params.vendorId })
+      .select("name price images imageUrl category stock createdAt description vendorId")
+      .sort({ createdAt: -1 })
+      .lean();
     res.json(products);
   } catch (err) {
     console.error("Fetch Products Error:", err);
@@ -41,23 +54,53 @@ router.get("/products/vendor/:vendorId", async (req, res) => {
 });
 
 // Update product
-router.put("/products/:id", upload.single("image"), async (req, res) => {
+router.put("/products/:id", upload.any(), async (req, res) => {
   try {
-    const updateData = {
-      name: req.body.name,
-      description: req.body.description || "",
-      category: req.body.category,
-      price: req.body.price !== undefined ? Number(req.body.price) : undefined,
-      stock: req.body.stock !== undefined ? Number(req.body.stock) : undefined,
-    };
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ error: "Product not found" });
+    }
 
-    // remove undefined keys
-    Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
+    // Update basic fields
+    if (req.body.name !== undefined) product.name = req.body.name;
+    if (req.body.description !== undefined) product.description = req.body.description;
+    if (req.body.category !== undefined) product.category = req.body.category;
+    if (req.body.price !== undefined) product.price = Number(req.body.price);
+    if (req.body.stock !== undefined) product.stock = Number(req.body.stock);
 
-    if (req.file) updateData.imageUrl = upload.getBase64(req.file);
+    // Handle deleting images
+    let deletedImageIds = [];
+    if (req.body.deletedImageIds) {
+      try {
+        deletedImageIds = typeof req.body.deletedImageIds === "string"
+          ? JSON.parse(req.body.deletedImageIds)
+          : req.body.deletedImageIds;
+      } catch (e) {
+        deletedImageIds = Array.isArray(req.body.deletedImageIds)
+          ? req.body.deletedImageIds
+          : [req.body.deletedImageIds];
+      }
+    }
 
-    const updated = await Product.findByIdAndUpdate(req.params.id, updateData, { new: true });
-    res.json(updated);
+    if (deletedImageIds.length > 0) {
+      for (const publicId of deletedImageIds) {
+        if (publicId) {
+          await deleteFromCloudinary(publicId);
+          product.images = product.images.filter((img) => img.public_id !== publicId);
+        }
+      }
+    }
+
+    // Handle adding new images
+    if (req.files && req.files.length > 0) {
+      for (const file of req.files) {
+        const uploadResult = await uploadToCloudinary(file.buffer);
+        product.images.push(uploadResult);
+      }
+    }
+
+    await product.save();
+    res.json(product);
   } catch (err) {
     console.error("Update Product Error:", err);
     res.status(500).json({ error: err.message });
@@ -67,6 +110,20 @@ router.put("/products/:id", upload.single("image"), async (req, res) => {
 // Delete product
 router.delete("/products/:id", async (req, res) => {
   try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ error: "Product not found" });
+    }
+
+    // Delete all images from Cloudinary first
+    if (product.images && product.images.length > 0) {
+      for (const img of product.images) {
+        if (img.public_id) {
+          await deleteFromCloudinary(img.public_id);
+        }
+      }
+    }
+
     await Product.findByIdAndDelete(req.params.id);
     res.json({ message: "Product deleted" });
   } catch (err) {
@@ -75,10 +132,25 @@ router.delete("/products/:id", async (req, res) => {
   }
 });
 
-// Get all products (public)
+// Get all products (public) with pagination and optimization
 router.get("/products", async (req, res) => {
   try {
-    const products = await Product.find().sort({ createdAt: -1 });
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 20;
+    const skip = (page - 1) * limit;
+
+    const filter = { isActive: { $ne: false } };
+    if (req.query.category && req.query.category !== "All") {
+      filter.category = req.query.category;
+    }
+
+    const products = await Product.find(filter)
+      .select("name price images imageUrl category stock createdAt description vendorId")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
     res.json(products);
   } catch (err) {
     console.error("Fetch All Products Error:", err);
@@ -89,7 +161,7 @@ router.get("/products", async (req, res) => {
 // Get single product
 router.get("/products/:id", async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await Product.findById(req.params.id).lean();
     if (!product) return res.status(404).json({ error: "Product not found" });
     res.json(product);
   } catch (err) {

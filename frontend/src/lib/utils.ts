@@ -23,6 +23,12 @@ export const API_URL = getApiUrl();
 
 export function formatImageUrl(url: string, apiBase: string) {
   if (!url) return "";
+  if (url.includes("res.cloudinary.com")) {
+    if (!url.includes("/upload/f_auto")) {
+      return url.replace("/upload/", "/upload/f_auto,q_auto,w_800/");
+    }
+    return url;
+  }
   if (url.startsWith("data:") || url.startsWith("http://") || url.startsWith("https://")) {
     return url;
   }
