@@ -20,7 +20,8 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   CheckCircle,
-  HelpCircle
+  HelpCircle,
+  X
 } from "lucide-react";
 
 interface ChatMessage {
@@ -59,6 +60,7 @@ const VideoConsultation: React.FC = () => {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [messageText, setMessageText] = useState("");
   const [callDuration, setCallDuration] = useState(0);
+  const [activeTab, setActiveTab] = useState<"chat" | "prescription">("chat");
 
   // Prescription states (Vet writes, User views in real-time)
   const [diagnosis, setDiagnosis] = useState("");
@@ -351,105 +353,77 @@ const VideoConsultation: React.FC = () => {
     const m = Math.floor(secs / 60).toString().padStart(2, "0");
     const s = (secs % 60).toString().padStart(2, "0");
     return `${m}:${s}`;
-  };
-
-  return (
-    <div className="min-h-screen bg-gray-955 text-white flex flex-col font-sans overflow-hidden">
+  };  return (
+    <div className="h-screen w-screen bg-[#111] text-white flex flex-col font-sans overflow-hidden select-none">
       <Helmet>
         <title>Live Video Consultation | OSCPETS</title>
       </Helmet>
 
-      {/* Top Header */}
-      <header className="h-16 bg-gray-900 border-b border-gray-800 px-6 flex items-center justify-between z-10">
-        <div className="flex items-center gap-3">
-          <div className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
-          <span className="text-sm font-bold tracking-wider font-sora">
-            LIVE TELE-CONSULTATION
-          </span>
-          <span className="text-xs text-gray-400 font-mono bg-gray-800 px-2 py-0.5 rounded-md">
-            {formatTime(callDuration)}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs font-semibold">
-          {appointment && (
-            <div className="hidden md:flex items-center gap-2">
-              <span className="text-gray-400">Pet:</span>
-              <span className="text-osc-cyan font-bold">{appointment.petName}</span>
-              <span className="text-gray-600">|</span>
-              <span className="text-gray-400">Owner:</span>
-              <span className="text-white">{appointment.ownerName}</span>
-            </div>
-          )}
-          {isSimulated && (
-            <span className="px-2 py-0.5 bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 rounded-full flex items-center gap-1">
-              <AlertTriangle size={12} /> Simulation Active
-            </span>
-          )}
-        </div>
-      </header>
-
-      {/* Main Section */}
-      <div className="flex-grow flex relative overflow-hidden">
-        {/* Left Side: Video Streams */}
-        <div className="flex-grow relative flex items-center justify-center p-4 bg-gray-950">
+      {/* Main Workspace Area (Video and Side Panel) */}
+      <div className="flex-grow flex relative overflow-hidden h-[calc(100vh-80px)]">
+        
+        {/* Left Section: Camera Feeds Area */}
+        <div className="flex-grow relative flex items-center justify-center p-4 bg-[#111]">
           
-          {/* Main Display: Remote Stream */}
-          <div className="w-full h-full rounded-[24px] overflow-hidden bg-gray-900 border border-gray-800 relative flex items-center justify-center shadow-inner">
+          {/* Large Video Display (Remote Feed / Sim) */}
+          <div className="w-full h-full rounded-2xl overflow-hidden bg-[#202124] border border-white/5 relative flex items-center justify-center shadow-lg transition-all duration-300">
             
             {isSimulated ? (
               // SIMULATED REMOTE FEED (Vet sees User, User sees Vet)
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-gray-900 via-slate-900 to-gray-950 relative">
-                {/* Simulated canvas or graphics */}
-                <div className="absolute top-8 left-8 flex items-center gap-3 bg-black/40 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/5">
-                  <Activity className="text-emerald-400 animate-pulse" size={16} />
-                  <span className="text-xs font-mono text-emerald-400 font-bold tracking-widest uppercase">Stream: Active (Encrypted)</span>
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#020617] relative">
+                
+                {/* Encrypted stream label */}
+                <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/5 shadow-sm">
+                  <Activity className="text-emerald-400 animate-pulse" size={14} />
+                  <span className="text-[10px] font-mono text-emerald-400 font-bold tracking-widest uppercase">Stream: Active (Encrypted)</span>
                 </div>
 
-                <div className="w-40 h-40 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg relative">
-                  <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
-                  <User size={64} className="text-white" />
+                {/* Simulated Profile Avatar */}
+                <div className="w-32 h-32 md:w-36 md:h-36 rounded-full bg-gradient-to-tr from-osc-blue/10 to-osc-cyan/20 border border-osc-blue/30 flex items-center justify-center shadow-md relative">
+                  <div className="absolute inset-0 rounded-full bg-osc-blue/10 animate-ping duration-[2000ms]" />
+                  <User size={54} className="text-osc-cyan" />
                 </div>
 
-                <h3 className="text-xl font-bold mt-6 font-sora">
+                {/* Participant Details */}
+                <h3 className="text-lg md:text-xl font-extrabold mt-5 font-sora text-white">
                   {role === "vet" 
                     ? `Pet Client: ${appointment?.ownerName || "Pet Parent"}` 
                     : `Consulting: Dr. ${appointment?.vetId?.name || "Veterinarian"}`}
                 </h3>
-                <p className="text-gray-400 text-sm mt-1">
-                  Connecting live telemetry & pet status
+                <p className="text-gray-400 text-xs mt-1 font-semibold">
+                  Connecting live telemetry & pet status...
                 </p>
 
                 {/* Animated soundwaves */}
-                <div className="flex gap-1.5 mt-8 items-end h-8">
+                <div className="flex gap-1 mt-5 items-end h-6">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1].map((h, i) => (
                     <span 
                       key={i} 
                       style={{ 
-                        height: `${h * 4}px`,
+                        height: `${h * 3.5}px`,
                         animationDelay: `${i * 0.05}s`
                       }} 
-                      className="w-1 bg-gradient-to-t from-blue-600 to-cyan-400 rounded-full animate-bounce" 
+                      className="w-1 bg-gradient-to-t from-osc-blue to-osc-cyan rounded-full animate-bounce" 
                     />
                   ))}
                 </div>
 
-                {/* Live Pet Vitals Panel (Immersion Layer) */}
-                <div className="mt-8 bg-black/40 backdrop-blur-md p-4 rounded-2xl border border-white/5 w-full max-w-sm grid grid-cols-3 gap-4 text-center">
+                {/* Live Pet Vitals Panel (Floating Stream Deck) */}
+                <div className="mt-8 bg-black/40 backdrop-blur-md p-4 rounded-2xl border border-white/5 w-full max-w-sm grid grid-cols-3 gap-4 text-center shadow-md">
                   <div className="space-y-1">
                     <Heart className="mx-auto text-red-500 animate-pulse" size={16} />
-                    <div className="text-[10px] text-gray-400 font-bold uppercase">Heartbeat</div>
-                    <div className="text-sm font-bold text-white font-mono">82 BPM</div>
+                    <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Heartbeat</div>
+                    <div className="text-xs font-bold text-white font-mono">82 BPM</div>
                   </div>
-                  <div className="space-y-1 border-x border-gray-800">
+                  <div className="space-y-1 border-x border-white/5">
                     <Activity className="mx-auto text-sky-400" size={16} />
-                    <div className="text-[10px] text-gray-400 font-bold uppercase">Breathing</div>
-                    <div className="text-sm font-bold text-white font-mono">Stable</div>
+                    <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Breathing</div>
+                    <div className="text-xs font-bold text-white font-mono">Stable</div>
                   </div>
                   <div className="space-y-1">
-                    <FileSpreadsheet className="mx-auto text-yellow-400" size={16} />
-                    <div className="text-[10px] text-gray-400 font-bold uppercase">Pet Temp</div>
-                    <div className="text-sm font-bold text-white font-mono">101.4°F</div>
+                    <FileSpreadsheet className="mx-auto text-amber-500" size={16} />
+                    <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Pet Temp</div>
+                    <div className="text-xs font-bold text-white font-mono">101.4°F</div>
                   </div>
                 </div>
               </div>
@@ -463,12 +437,12 @@ const VideoConsultation: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
                 {!isPeerConnected && (
-                  <div className="absolute inset-0 bg-gray-900/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-4">
-                    <div className="w-12 h-12 rounded-full border-4 border-t-transparent border-osc-blue animate-spin" />
+                  <div className="absolute inset-0 bg-[#202124]/98 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                    <div className="w-10 h-10 rounded-full border-4 border-t-transparent border-osc-blue animate-spin" />
                     <div>
-                      <h4 className="font-bold text-lg">Waiting for partner to connect...</h4>
-                      <p className="text-xs text-gray-400 max-w-xs mt-1">
-                        Send the patient the link or wait here. The session will automatically start when they join.
+                      <h4 className="font-bold text-sm text-gray-200">Waiting for partner to connect...</h4>
+                      <p className="text-[10px] text-gray-500 max-w-xs mt-1">
+                        The session will automatically start when they join the link.
                       </p>
                     </div>
                   </div>
@@ -476,11 +450,21 @@ const VideoConsultation: React.FC = () => {
               </>
             )}
 
-            {/* Local Stream (Picture-in-Picture) */}
-            <div className="absolute bottom-6 right-6 w-32 md:w-48 aspect-video rounded-2xl overflow-hidden bg-black border-2 border-gray-700 shadow-2xl z-10">
+            {/* Custom Participant Name Overlay (Bottom Left) */}
+            <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-sm px-3.5 py-1.5 rounded-lg border border-white/5 flex items-center gap-2 text-xs font-semibold">
+              <User size={12} className="text-osc-cyan" />
+              <span>
+                {role === "vet" 
+                  ? `${appointment?.ownerName || "Pet Parent"}` 
+                  : `Dr. ${appointment?.vetId?.name || "Veterinarian"}`}
+              </span>
+            </div>
+
+            {/* Local Stream (PiP Corner Window) */}
+            <div className="absolute bottom-4 right-4 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden bg-black border border-white/10 shadow-2xl z-10 transition-all duration-300 hover:scale-[1.02]">
               {isSimulated || isVideoOff ? (
-                <div className="w-full h-full flex items-center justify-center bg-gray-800">
-                  <User size={24} className="text-gray-400" />
+                <div className="w-full h-full flex items-center justify-center bg-[#202124]">
+                  <User size={20} className="text-gray-500" />
                 </div>
               ) : (
                 <video
@@ -491,212 +475,288 @@ const VideoConsultation: React.FC = () => {
                   className="w-full h-full object-cover transform -scale-x-100"
                 />
               )}
-              <div className="absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 rounded text-[10px] font-bold">
-                You ({role === "vet" ? "Dr." : ""} {userName.split(" ")[0]})
+              <div className="absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 rounded text-[9px] font-bold text-white">
+                You
               </div>
             </div>
 
-            {/* Video Controls Bar */}
-            <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex items-center gap-3 bg-black/60 backdrop-blur-md px-6 py-3 rounded-full border border-white/10 z-10">
-              <button
-                onClick={toggleMute}
-                className={`p-3 rounded-full transition-all ${
-                  isMuted 
-                    ? "bg-red-500 text-white" 
-                    : "bg-gray-800 text-gray-300 hover:bg-gray-750"
-                }`}
-                title={isMuted ? "Unmute Mic" : "Mute Mic"}
-              >
-                {isMuted ? <MicOff size={18} /> : <Mic size={18} />}
-              </button>
-
-              <button
-                onClick={toggleVideo}
-                className={`p-3 rounded-full transition-all ${
-                  isVideoOff 
-                    ? "bg-red-500 text-white" 
-                    : "bg-gray-800 text-gray-300 hover:bg-gray-750"
-                }`}
-                title={isVideoOff ? "Turn Video On" : "Turn Video Off"}
-              >
-                {isVideoOff ? <VideoOff size={18} /> : <VideoIcon size={18} />}
-              </button>
-
-              <button
-                onClick={() => setShowChat(!showChat)}
-                className={`p-3 rounded-full transition-all ${
-                  showChat 
-                    ? "bg-blue-600 text-white" 
-                    : "bg-gray-800 text-gray-300 hover:bg-gray-750"
-                }`}
-                title="Toggle Chat"
-              >
-                <MessageSquare size={18} />
-              </button>
-
-              <button
-                onClick={exitCall}
-                className="p-3 bg-red-600 hover:bg-red-700 text-white rounded-full transition-all"
-                title="Leave Session"
-              >
-                <PhoneOff size={18} />
-              </button>
-            </div>
           </div>
         </div>
 
-        {/* Right Side: Chat & Prescription Panel */}
+        {/* Right Section: Chat & Prescription Panel (Collapsible Google Meet Sidebar) */}
         {showChat && (
-          <aside className="w-80 md:w-96 bg-gray-900 border-l border-gray-800 flex flex-col shrink-0">
+          <aside className="absolute lg:relative top-0 right-0 bottom-0 z-20 w-full sm:w-96 lg:w-[400px] h-full bg-[#1E2022] border-l border-white/5 flex flex-col shrink-0 shadow-2xl lg:shadow-none animate-fade-in-right">
             <div className="flex-grow flex flex-col overflow-hidden">
               
-              {/* CHAT SECTION */}
-              <div className="h-1/2 flex flex-col border-b border-gray-800 overflow-hidden">
-                <div className="p-4 bg-gray-900 border-b border-gray-850 flex items-center gap-2">
-                  <MessageSquare size={16} className="text-osc-cyan" />
-                  <span className="font-bold text-xs font-sora">CONSULTATION CHAT</span>
-                </div>
-                
-                {/* Chat Message List */}
-                <div className="flex-grow overflow-y-auto p-4 space-y-3">
-                  {chatMessages.map((m, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex flex-col max-w-[85%] ${
-                        m.senderRole === role 
-                          ? "ml-auto items-end" 
-                          : m.senderRole === "system"
-                          ? "mx-auto items-center text-center w-full max-w-full"
-                          : "items-start"
-                      }`}
-                    >
-                      {m.senderRole !== "system" && (
-                        <span className="text-[9px] text-gray-500 font-bold mb-0.5">
-                          {m.senderName} ({m.senderRole})
-                        </span>
-                      )}
-                      <div
-                        className={`px-3 py-2 text-xs rounded-2xl ${
-                          m.senderRole === "system"
-                            ? "bg-transparent text-gray-500 italic font-medium"
-                            : m.senderRole === role
-                            ? "bg-blue-600 text-white rounded-tr-none"
-                            : "bg-gray-800 text-gray-200 rounded-tl-none"
-                        }`}
-                      >
-                        {m.text}
-                      </div>
-                      {m.senderRole !== "system" && (
-                        <span className="text-[8px] text-gray-600 mt-0.5">{m.timestamp}</span>
-                      )}
-                    </div>
-                  ))}
-                  {chatMessages.length === 0 && (
-                    <div className="h-full flex flex-col items-center justify-center text-center p-4 text-gray-600 font-medium">
-                      <HelpCircle size={24} className="mb-1" />
-                      <p className="text-[10px]">No messages yet.</p>
-                      <p className="text-[9px]">Chat with your doctor/patient here.</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Chat Input */}
-                <div className="p-3 bg-gray-900 border-t border-gray-800 flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Type advice or message..."
-                    value={messageText}
-                    onChange={(e) => setMessageText(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                    className="flex-grow px-3 py-2 rounded-xl bg-gray-800 border border-gray-700 text-xs focus:ring-1 focus:ring-blue-500 outline-none text-white placeholder-gray-550"
-                  />
-                  <button
-                    onClick={sendMessage}
-                    className="p-2 bg-blue-600 hover:bg-blue-700 rounded-xl text-white transition"
-                  >
-                    <Send size={14} />
-                  </button>
-                </div>
+              {/* Tab Header Selector */}
+              <div className="flex border-b border-white/5 bg-[#17181A] px-2 pt-2">
+                <button
+                  onClick={() => setActiveTab("chat")}
+                  className={`flex-1 py-3.5 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-2 transition-all ${
+                    activeTab === "chat"
+                      ? "border-osc-cyan text-osc-cyan font-extrabold"
+                      : "border-transparent text-gray-400 hover:text-white"
+                  }`}
+                >
+                  <MessageSquare size={13} />
+                  Chat
+                </button>
+                <button
+                  onClick={() => setActiveTab("prescription")}
+                  className={`flex-1 py-3.5 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-2 transition-all ${
+                    activeTab === "prescription"
+                      ? "border-osc-cyan text-osc-cyan font-extrabold"
+                      : "border-transparent text-gray-400 hover:text-white"
+                  }`}
+                >
+                  <FileText size={13} />
+                  Prescription
+                </button>
+                <button
+                  onClick={() => setShowChat(false)}
+                  className="px-3 text-gray-450 hover:text-white border-l border-white/5 flex items-center justify-center transition-all"
+                  title="Close Workspace"
+                >
+                  <X size={15} />
+                </button>
               </div>
 
-              {/* PRESCRIPTION SECTION */}
-              <div className="h-1/2 flex flex-col overflow-hidden bg-gray-900/50">
-                <div className="p-4 bg-gray-900 border-b border-gray-850 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <FileText size={16} className="text-yellow-500" />
-                    <span className="font-bold text-xs font-sora">
-                      {role === "vet" ? "PRESCRIPTION WORKSPACE" : "LIVE PRESCRIPTION BOARD"}
-                    </span>
-                  </div>
-                  {role === "user" && (
-                    <span className="text-[9px] bg-yellow-500/10 text-yellow-400 font-bold border border-yellow-500/20 px-2 py-0.5 rounded-full animate-pulse">
-                      Live Syncing
-                    </span>
-                  )}
-                </div>
+              {/* Tab Contents */}
+              <div className="flex-grow flex flex-col overflow-hidden bg-[#1E2022]">
+                
+                {/* CHAT TAB */}
+                {activeTab === "chat" && (
+                  <div className="flex-grow flex flex-col overflow-hidden">
+                    {/* Chat Message List */}
+                    <div className="flex-grow overflow-y-auto p-4 space-y-3.5 bg-black/10 no-scrollbar">
+                      {chatMessages.map((m, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex flex-col max-w-[85%] ${
+                            m.senderRole === role 
+                              ? "ml-auto items-end" 
+                              : m.senderRole === "system"
+                              ? "mx-auto items-center text-center w-full max-w-full"
+                              : "items-start"
+                          }`}
+                        >
+                          {m.senderRole !== "system" && (
+                            <span className="text-[9px] text-gray-500 font-bold mb-0.5 px-1">
+                              {m.senderName} ({m.senderRole === "vet" ? "Doctor" : "Client"})
+                            </span>
+                          )}
+                          <div
+                            className={`px-3.5 py-2.5 text-xs rounded-[16px] shadow-sm leading-relaxed ${
+                              m.senderRole === "system"
+                                ? "bg-transparent text-gray-500 italic font-medium text-center"
+                                : m.senderRole === role
+                                ? "bg-osc-blue text-white rounded-tr-none"
+                                : "bg-[#303134] text-gray-100 border border-white/5 rounded-tl-none"
+                            }`}
+                          >
+                            {m.text}
+                          </div>
+                          {m.senderRole !== "system" && (
+                            <span className="text-[8px] text-gray-500 mt-0.5 px-1">{m.timestamp}</span>
+                          )}
+                        </div>
+                      ))}
+                      {chatMessages.length === 0 && (
+                        <div className="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500">
+                          <HelpCircle size={28} className="mb-2 text-gray-600" />
+                          <p className="text-xs font-bold font-sora text-gray-400">No messages yet</p>
+                          <p className="text-[10px] mt-0.5 text-gray-500">Chat with the call participants here.</p>
+                        </div>
+                      )}
+                    </div>
 
-                {role === "vet" ? (
-                  // VET: Writable inputs
-                  <div className="flex-grow overflow-y-auto p-4 space-y-4">
-                    <div className="space-y-1">
-                      <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Clinical Notes / Diagnosis</label>
-                      <textarea
-                        value={diagnosis}
-                        onChange={(e) => setDiagnosis(e.target.value)}
-                        placeholder="e.g. Mild ear infection with swelling..."
-                        className="w-full px-3 py-2 rounded-xl bg-gray-850 border border-gray-700 text-xs text-white focus:ring-1 focus:ring-blue-500 outline-none"
-                        rows={2}
+                    {/* Chat Input */}
+                    <div className="p-3 bg-[#17181A] border-t border-white/5 flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Type advice or message..."
+                        value={messageText}
+                        onChange={(e) => setMessageText(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                        className="flex-grow px-4 py-2.5 rounded-full bg-[#303134] border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-osc-cyan transition"
                       />
+                      <button
+                        onClick={sendMessage}
+                        className="p-2.5 bg-osc-blue hover:bg-blue-600 text-white rounded-full transition shadow-md flex items-center justify-center"
+                      >
+                        <Send size={13} />
+                      </button>
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Prescribed Medicines & Dosage</label>
-                      <textarea
-                        value={medicines}
-                        onChange={(e) => setMedicines(e.target.value)}
-                        placeholder="e.g. Otomax Ear Drops - 2 drops daily for 7 days"
-                        className="w-full px-3 py-2 rounded-xl bg-gray-850 border border-gray-700 text-xs text-white focus:ring-1 focus:ring-blue-500 outline-none"
-                        rows={3}
-                      />
-                    </div>
-
-                    <button
-                      onClick={submitPrescription}
-                      className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-95 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
-                    >
-                      <CheckCircle size={14} /> Submit & Complete Consultation
-                    </button>
-                  </div>
-                ) : (
-                  // USER: Read-only live display
-                  <div className="flex-grow overflow-y-auto p-4 space-y-4">
-                    <div className="bg-yellow-500/5 border border-yellow-500/10 rounded-xl p-3.5 space-y-3">
-                      <div>
-                        <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Diagnosis Notes</span>
-                        <p className="text-xs text-gray-200 font-medium whitespace-pre-wrap">
-                          {diagnosis || <span className="text-gray-600 italic">Doctor is diagnosing...</span>}
-                        </p>
-                      </div>
-
-                      <div className="border-t border-gray-800/80 pt-3">
-                        <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Medication Details</span>
-                        <p className="text-xs text-gray-200 font-semibold whitespace-pre-wrap">
-                          {medicines || <span className="text-gray-600 italic">No medication added yet...</span>}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <p className="text-[10px] text-gray-500 italic text-center">
-                      * This prescription updates dynamically as the doctor types. It will be saved permanently to your dashboard when complete.
-                    </p>
                   </div>
                 )}
+
+                {/* PRESCRIPTION TAB */}
+                {activeTab === "prescription" && (
+                  <div className="flex-grow flex flex-col overflow-hidden bg-black/10">
+                    <div className="p-4 border-b border-white/5 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <FileText size={15} className="text-amber-400" />
+                        <span className="font-extrabold text-xs font-sora tracking-wide text-gray-300">
+                          {role === "vet" ? "PRESCRIPTION WORKSPACE" : "LIVE PRESCRIPTION BOARD"}
+                        </span>
+                      </div>
+                      {role === "user" && (
+                        <span className="text-[9px] bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold px-2 py-0.5 rounded-full animate-pulse shadow-sm">
+                          Live Syncing
+                        </span>
+                      )}
+                    </div>
+
+                    {role === "vet" ? (
+                      // VET: Writable inputs
+                      <div className="flex-grow overflow-y-auto p-4 space-y-4 flex flex-col justify-between">
+                        <div className="space-y-4">
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Clinical Notes / Diagnosis</label>
+                            <textarea
+                              value={diagnosis}
+                              onChange={(e) => setDiagnosis(e.target.value)}
+                              placeholder="e.g. Mild ear infection with swelling..."
+                              className="w-full px-4 py-3 rounded-xl bg-[#303134] border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-osc-cyan transition"
+                              rows={4}
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Prescribed Medicines & Dosage</label>
+                            <textarea
+                              value={medicines}
+                              onChange={(e) => setMedicines(e.target.value)}
+                              placeholder="e.g. Otomax Ear Drops - 2 drops daily for 7 days"
+                              className="w-full px-4 py-3 rounded-xl bg-[#303134] border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-osc-cyan transition"
+                              rows={6}
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={submitPrescription}
+                          className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-95 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5 mt-4"
+                        >
+                          <CheckCircle size={14} /> Submit & Complete Consultation
+                        </button>
+                      </div>
+                    ) : (
+                      // USER: Read-only live display
+                      <div className="flex-grow overflow-y-auto p-4 space-y-4">
+                        <div className="bg-[#303134]/40 border border-white/5 rounded-2xl p-4 space-y-4 shadow-sm">
+                          <div>
+                            <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Diagnosis Notes</span>
+                            <p className="text-xs text-gray-205 font-medium whitespace-pre-wrap leading-relaxed">
+                              {diagnosis || <span className="text-gray-500 italic">Doctor is diagnosing...</span>}
+                            </p>
+                          </div>
+
+                          <div className="border-t border-white/5 pt-4">
+                            <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Medication Details</span>
+                            <p className="text-xs text-gray-205 font-semibold whitespace-pre-wrap leading-relaxed">
+                              {medicines || <span className="text-gray-500 italic">No medication added yet...</span>}
+                            </p>
+                          </div>
+                        </div>
+                        
+                        <p className="text-[10px] text-gray-550 italic text-center px-4 leading-normal">
+                          * This prescription updates dynamically as the doctor types. It will be saved permanently to your dashboard when complete.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
               </div>
 
             </div>
           </aside>
         )}
       </div>
+
+      {/* Google Meet Bottom Controls Bar */}
+      <footer className="h-20 bg-[#111] border-t border-white/5 px-6 flex items-center justify-between z-10 shrink-0 select-none">
+        
+        {/* Left Side: Call Info & Timer */}
+        <div className="hidden sm:flex items-center gap-3 text-xs md:text-sm text-gray-300 font-semibold">
+          <span className="font-sora tracking-wide text-white">OSCPETS Telehealth</span>
+          <span className="text-gray-700">|</span>
+          <span className="font-mono bg-white/5 border border-white/10 px-2 py-0.5 rounded text-xs text-osc-cyan shadow-sm">
+            {formatTime(callDuration)}
+          </span>
+          {appointment && (
+            <>
+              <span className="text-gray-700">|</span>
+              <span className="text-gray-400 truncate max-w-[140px] md:max-w-[200px]">
+                {appointment.petName} ({appointment.ownerName})
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Center Side: Active Action Toggles */}
+        <div className="flex items-center gap-3.5 mx-auto sm:mx-0">
+          
+          {/* Mute Button */}
+          <button
+            onClick={toggleMute}
+            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
+              isMuted 
+                ? "bg-red-500 border-red-500 text-white shadow-red-500/25" 
+                : "bg-[#3c4043] border-transparent text-white hover:bg-[#4d5154]"
+            }`}
+            title={isMuted ? "Unmute Mic" : "Mute Mic"}
+          >
+            {isMuted ? <MicOff size={18} /> : <Mic size={18} />}
+          </button>
+
+          {/* Camera Button */}
+          <button
+            onClick={toggleVideo}
+            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
+              isVideoOff 
+                ? "bg-red-500 border-red-500 text-white shadow-red-500/25" 
+                : "bg-[#3c4043] border-transparent text-white hover:bg-[#4d5154]"
+            }`}
+            title={isVideoOff ? "Turn Video On" : "Turn Video Off"}
+          >
+            {isVideoOff ? <VideoOff size={18} /> : <VideoIcon size={18} />}
+          </button>
+
+          {/* Leave Button */}
+          <button
+            onClick={exitCall}
+            className="w-14 h-12 bg-red-600 hover:bg-red-700 text-white rounded-[24px] flex items-center justify-center shadow-lg shadow-red-600/25 hover:scale-[1.05] active:scale-[0.98] transition-all"
+            title="Leave Session"
+          >
+            <PhoneOff size={20} />
+          </button>
+        </div>
+
+        {/* Right Side: Toggle Sidebar & Status */}
+        <div className="flex items-center gap-3">
+          {isSimulated && (
+            <span className="hidden md:flex items-center gap-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider shadow-sm">
+              <AlertTriangle size={11} /> Sim Mode
+            </span>
+          )}
+          
+          {/* Chat / Sidebar toggle */}
+          <button
+            onClick={() => setShowChat(!showChat)}
+            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 border ${
+              showChat 
+                ? "bg-osc-blue border-osc-blue text-white shadow-md shadow-blue-500/25 animate-pulse" 
+                : "bg-[#3c4043] border-transparent text-white hover:bg-[#4d5154]"
+            }`}
+            title="Toggle Sidebar Workspace"
+          >
+            <MessageSquare size={18} />
+          </button>
+        </div>
+
+      </footer>
     </div>
   );
 };

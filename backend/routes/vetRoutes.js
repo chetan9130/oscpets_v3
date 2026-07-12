@@ -30,6 +30,7 @@ router.post("/vets", upload.fields([
       email,
       mobile,
       experience: Number(experience || 0),
+      fee: req.body.fee ? Number(req.body.fee) : 500,
       idProof: req.files?.idProof?.[0] ? upload.getBase64(req.files.idProof[0]) : "",
       license: req.files?.license?.[0] ? upload.getBase64(req.files.license[0]) : "",
       photo: req.files?.photo?.[0] ? upload.getBase64(req.files.photo[0]) : "",
@@ -69,6 +70,7 @@ router.put("/vets/:id", upload.fields([
       email: req.body.email,
       mobile: req.body.mobile,
       experience: req.body.experience ? Number(req.body.experience) : undefined,
+      fee: req.body.fee !== undefined ? Number(req.body.fee) : undefined,
     };
 
     if (req.files?.idProof?.[0]) updateData.idProof = upload.getBase64(req.files.idProof[0]);

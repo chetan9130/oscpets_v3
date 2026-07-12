@@ -22,7 +22,7 @@ const VetsOnly = () => {
           name: vet.name,
           specialization: vet.specialties?.[0] || "General Veterinary Care",
           location: "In-Clinic / Telehealth",
-          fee: 500, // standard consultation fee
+          fee: vet.fee || 500, // standard consultation fee
           image: vet.photo ? `${API_URL}/${vet.photo}` : "/placeholder.svg",
         }));
         setVets(list);

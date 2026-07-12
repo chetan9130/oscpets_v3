@@ -15,6 +15,7 @@ const VetBooking = () => {
   const navigate = useNavigate();
 
   const [vetName, setVetName] = useState("Veterinarian");
+  const [vetFee, setVetFee] = useState(500);
   const [date, setDate] = useState("");
   const [slots, setSlots] = useState<Record<string, boolean>>({});
   const [hasSlots, setHasSlots] = useState(false);
@@ -34,6 +35,9 @@ const VetBooking = () => {
       .get(`/vets/${vetId}`)
       .then((res) => {
         setVetName(res.data.name);
+        if (res.data.fee) {
+          setVetFee(res.data.fee);
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -94,7 +98,7 @@ const VetBooking = () => {
         date: date, // timezone safe string
         time,
         intakeForm: { reason },
-        amount: 500, // default fee
+        amount: vetFee, // custom vet fee
       });
 
       // 2. Mark the slot as booked in MongoDB slots database
@@ -133,9 +137,15 @@ const VetBooking = () => {
             <h3 className="text-2xl font-bold font-sora text-osc-slate dark:text-white">
               {loadingVet ? "Loading Vet..." : `Book Dr. ${vetName}`}
             </h3>
-            <p className="text-xs text-gray-400 mt-1 font-semibold uppercase tracking-wider">
-              Veterinary Telehealth Booking
-            </p>
+            <div className="flex justify-center gap-2 items-center mt-1 text-xs">
+              <span className="text-gray-400 font-semibold uppercase tracking-wider">
+                Veterinary Telehealth Booking
+              </span>
+              <span className="text-gray-300 dark:text-gray-700">|</span>
+              <span className="text-green-600 dark:text-green-400 font-bold">
+                Fee: ₹{vetFee}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

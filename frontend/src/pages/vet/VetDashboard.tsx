@@ -12,7 +12,9 @@ import {
   Activity,
   Award,
   Video,
-  UserCheck
+  UserCheck,
+  CreditCard,
+  Loader2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -38,6 +40,10 @@ const VetDashboard = () => {
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleSlots, setRescheduleSlots] = useState<Record<string, boolean>>({});
   const [hasRescheduleSlots, setHasRescheduleSlots] = useState(false);
+
+  // Consultation charges state
+  const [consultationFee, setConsultationFee] = useState<number | string>(500);
+  const [updatingFee, setUpdatingFee] = useState(false);
 
   useEffect(() => {
     if (!vet?._id || !rescheduleDate) {
@@ -136,6 +142,43 @@ const VetDashboard = () => {
       loadVetData();
     }
   }, [vet]);
+
+  useEffect(() => {
+    if (!vet?._id) return;
+    axios.get(`/vets/${vet._id}`)
+      .then((res) => {
+        const updatedVet = { ...vet, ...res.data };
+        setVet(updatedVet);
+        localStorage.setItem("vet", JSON.stringify(updatedVet));
+        setConsultationFee(res.data.fee || 500);
+      })
+      .catch((err) => {
+        console.error("Failed to load live vet profile:", err);
+      });
+  }, [vet?._id]);
+
+  const handleUpdateFee = async () => {
+    if (!vet?._id) return;
+    const feeNum = Number(consultationFee);
+    if (isNaN(feeNum) || feeNum <= 0) {
+      toast({ title: "Please enter a valid fee amount", variant: "destructive" });
+      return;
+    }
+
+    try {
+      setUpdatingFee(true);
+      const res = await axios.put(`/vets/${vet._id}`, { fee: feeNum });
+      const updatedVet = { ...vet, fee: res.data.fee };
+      setVet(updatedVet);
+      localStorage.setItem("vet", JSON.stringify(updatedVet));
+      toast({ title: `✅ Consultation fee updated to ₹${res.data.fee}!` });
+    } catch (err) {
+      console.error("Failed to update consultation fee:", err);
+      toast({ title: "Failed to update consultation fee", variant: "destructive" });
+    } finally {
+      setUpdatingFee(false);
+    }
+  };
 
   const createSlots = async () => {
     if (!date) {
@@ -261,59 +304,96 @@ const VetDashboard = () => {
         {/* CORE WORKSPACE */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
-          {/* SLOT MANAGER */}
-          <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4 h-fit">
-            <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
-              <Clock className="text-osc-blue" size={20} /> Availability Creator
-            </h2>
-            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">
-              Set available time slots for booking by choosing a date. Slots are created in Realtime DB.
-            </p>
+          <div className="flex flex-col gap-6 h-fit">
+            {/* SLOT MANAGER */}
+            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4 h-fit">
+              <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                <Clock className="text-osc-blue" size={20} /> Availability Creator
+              </h2>
+              <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">
+                Set available time slots for booking by choosing a date. Slots are created in Realtime DB.
+              </p>
 
-            <div className="space-y-3">
-              <input
-                type="date"
-                min={new Date().toISOString().split("T")[0]}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-osc-blue/20 outline-none"
-              />
+              <div className="space-y-3">
+                <input
+                  type="date"
+                  min={new Date().toISOString().split("T")[0]}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-4 py-3 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-osc-blue/20 outline-none"
+                />
 
-              <button
-                onClick={createSlots}
-                className="btn-primary w-full flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10"
-              >
-                Open Slots for Date
-              </button>
-            </div>
+                <button
+                  onClick={createSlots}
+                  className="btn-primary w-full flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10"
+                >
+                  Open Slots for Date
+                </button>
+              </div>
 
-            {createdSlots && (
-              <div className="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-2">
-                <div className="text-xs font-semibold text-gray-400">Current Slots status for {date}:</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {Object.keys(createdSlots).map((time) => (
-                    <div
-                      key={time}
-                      className={`px-3 py-2 text-xs font-bold rounded-xl border text-center ${
-                        createdSlots[time]
-                          ? "bg-red-50 border-red-200 text-red-600 dark:bg-red-950/20 dark:text-red-400"
-                          : "bg-green-50 border-green-200 text-green-600 dark:bg-green-950/20 dark:text-green-400"
-                      }`}
-                    >
-                      {time} ({createdSlots[time] ? "Booked" : "Available"})
-                    </div>
+              {createdSlots && (
+                <div className="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-2">
+                  <div className="text-xs font-semibold text-gray-400">Current Slots status for {date}:</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {Object.keys(createdSlots).map((time) => (
+                      <div
+                        key={time}
+                        className={`px-3 py-2 text-xs font-bold rounded-xl border text-center ${
+                          createdSlots[time]
+                            ? "bg-red-50 border-red-200 text-red-600 dark:bg-red-950/20 dark:text-red-400"
+                            : "bg-green-50 border-green-200 text-green-600 dark:bg-green-950/20 dark:text-green-400"
+                        }`}
+                      >
+                        {time} ({createdSlots[time] ? "Booked" : "Available"})
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-4 border-t border-gray-100 dark:border-gray-700">
+                <div className="text-xs font-semibold text-gray-400 mb-2">Default Active Time Slots:</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {timeSlots.map((ts) => (
+                    <span key={ts} className="px-2.5 py-1 bg-gray-100 dark:bg-gray-900 text-[10px] font-bold rounded-lg text-gray-500">
+                      {ts}
+                    </span>
                   ))}
                 </div>
               </div>
-            )}
+            </div>
 
-            <div className="pt-4 border-t border-gray-100 dark:border-gray-700">
-              <div className="text-xs font-semibold text-gray-400 mb-2">Default Active Time Slots:</div>
-              <div className="flex flex-wrap gap-1.5">
-                {timeSlots.map((ts) => (
-                  <span key={ts} className="px-2.5 py-1 bg-gray-100 dark:bg-gray-900 text-[10px] font-bold rounded-lg text-gray-500">
-                    {ts}
-                  </span>
-                ))}
+            {/* CONSULTANCY FEE MANAGER */}
+            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4 h-fit">
+              <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                <CreditCard className="text-osc-blue" size={20} /> Consultation Charges
+              </h2>
+              <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">
+                Update your per-session consultation fee. This charge will be shown to clients when booking appointments.
+              </p>
+              <div className="space-y-3">
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 font-bold text-sm">₹</span>
+                  <input
+                    type="number"
+                    placeholder="e.g. 500"
+                    value={consultationFee}
+                    onChange={(e) => setConsultationFee(e.target.value)}
+                    className="w-full pl-8 pr-4 py-3 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-osc-blue/20 outline-none text-sm"
+                  />
+                </div>
+                <button
+                  onClick={handleUpdateFee}
+                  disabled={updatingFee}
+                  className="btn-primary w-full flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10"
+                >
+                  {updatingFee ? (
+                    <>
+                      <Loader2 className="animate-spin animate-infinite" size={14} /> Updating...
+                    </>
+                  ) : (
+                    "Update Charge"
+                  )}
+                </button>
               </div>
             </div>
           </div>

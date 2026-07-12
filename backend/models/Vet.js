@@ -13,6 +13,10 @@ const VetSchema = new Schema({
       type: String,
       enum: ["active", "inactive"],
       default: "inactive"
+    },
+    fee: {
+      type: Number,
+      default: 500
     }
 }, { timestamps: true });
 const Vet = mongoose.model('Vet', VetSchema);
