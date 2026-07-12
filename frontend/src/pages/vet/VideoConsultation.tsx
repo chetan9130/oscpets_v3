@@ -21,7 +21,8 @@ import {
   FileSpreadsheet,
   CheckCircle,
   HelpCircle,
-  X
+  X,
+  ScreenShare
 } from "lucide-react";
 
 interface ChatMessage {
@@ -61,6 +62,8 @@ const VideoConsultation: React.FC = () => {
   const [messageText, setMessageText] = useState("");
   const [callDuration, setCallDuration] = useState(0);
   const [activeTab, setActiveTab] = useState<"chat" | "prescription">("chat");
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const screenStreamRef = useRef<MediaStream | null>(null);
 
   // Prescription states (Vet writes, User views in real-time)
   const [diagnosis, setDiagnosis] = useState("");
@@ -331,18 +334,88 @@ const VideoConsultation: React.FC = () => {
     }
   };
 
+  const toggleScreenShare = async () => {
+    if (isSimulated) {
+      setIsScreenSharing(!isScreenSharing);
+      toast({
+        title: !isScreenSharing ? "Screen Sharing Active" : "Screen Sharing Stopped",
+        description: !isScreenSharing ? "You are now sharing your screen (Simulated)." : "Screen sharing ended."
+      });
+      return;
+    }
+
+    if (!isScreenSharing) {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        screenStreamRef.current = stream;
+        const screenTrack = stream.getVideoTracks()[0];
+
+        // Replace track in RTCPeerConnection
+        if (peerConnectionRef.current) {
+          const senders = peerConnectionRef.current.getSenders();
+          const videoSender = senders.find((s) => s.track && s.track.kind === "video");
+          if (videoSender) {
+            await videoSender.replaceTrack(screenTrack);
+          }
+        }
+
+        // Show locally in the local stream PiP
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+
+        // Handle browser's "Stop Sharing" click
+        screenTrack.onended = () => {
+          stopScreenShare();
+        };
+
+        setIsScreenSharing(true);
+        toast({ title: "Screen sharing started" });
+      } catch (err) {
+        console.error("Screen Share Error:", err);
+        toast({ title: "Could not share screen", variant: "destructive" });
+      }
+    } else {
+      await stopScreenShare();
+    }
+  };
+
+  const stopScreenShare = async () => {
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((track) => track.stop());
+      screenStreamRef.current = null;
+    }
+
+    // Restore camera video track
+    if (localStreamRef.current && peerConnectionRef.current) {
+      const cameraTrack = localStreamRef.current.getVideoTracks()[0];
+      const senders = peerConnectionRef.current.getSenders();
+      const videoSender = senders.find((s) => s.track && s.track.kind === "video");
+      if (videoSender && cameraTrack) {
+        await videoSender.replaceTrack(cameraTrack);
+      }
+    }
+
+    // Restore local video element back to local stream
+    if (localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+    }
+
+    setIsScreenSharing(false);
+    toast({ title: "Screen sharing stopped" });
+  };
+
   const exitCall = () => {
     cleanupStreams();
-    if (role === "vet") {
-      navigate("/vet/dashboard");
-    } else {
-      navigate("/my-appointments");
-    }
+    navigate("/my-appointments");
   };
 
   const cleanupStreams = () => {
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
+    }
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((track) => track.stop());
     }
     if (peerConnectionRef.current) {
       peerConnectionRef.current.close();
@@ -722,6 +795,19 @@ const VideoConsultation: React.FC = () => {
             title={isVideoOff ? "Turn Video On" : "Turn Video Off"}
           >
             {isVideoOff ? <VideoOff size={18} /> : <VideoIcon size={18} />}
+          </button>
+
+          {/* Screen Share Button */}
+          <button
+            onClick={toggleScreenShare}
+            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
+              isScreenSharing 
+                ? "bg-osc-cyan border-osc-cyan text-white shadow-osc-cyan/25" 
+                : "bg-[#3c4043] border-transparent text-white hover:bg-[#4d5154]"
+            }`}
+            title={isScreenSharing ? "Stop Sharing Screen" : "Share Screen"}
+          >
+            <ScreenShare size={18} />
           </button>
 
           {/* Leave Button */}
