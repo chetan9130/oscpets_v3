@@ -33,6 +33,46 @@ const VetDashboard = () => {
 
   const [createdSlots, setCreatedSlots] = useState<Record<string, boolean> | null>(null);
 
+  // Reschedule state
+  const [rescheduleAppt, setRescheduleAppt] = useState<any>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleSlots, setRescheduleSlots] = useState<Record<string, boolean>>({});
+  const [hasRescheduleSlots, setHasRescheduleSlots] = useState(false);
+
+  useEffect(() => {
+    if (!vet?._id || !rescheduleDate) {
+      setRescheduleSlots({});
+      setHasRescheduleSlots(false);
+      return;
+    }
+    axios
+      .get(`/vets/${vet._id}/slots/${rescheduleDate}`)
+      .then((res) => {
+        setRescheduleSlots(res.data.slots || {});
+        setHasRescheduleSlots(true);
+      })
+      .catch(() => {
+        setRescheduleSlots({});
+        setHasRescheduleSlots(false);
+      });
+  }, [rescheduleDate, vet]);
+
+  const handleReschedule = async (time: string) => {
+    if (!rescheduleAppt || !rescheduleDate) return;
+    try {
+      await axios.post(`/appointments/${rescheduleAppt._id}/reschedule`, {
+        newDate: rescheduleDate,
+        newTime: time
+      });
+      toast({ title: "✅ Consultation Rescheduled Successfully!" });
+      setRescheduleAppt(null);
+      setRescheduleDate("");
+      loadVetData();
+    } catch (err) {
+      toast({ title: "Failed to reschedule appointment", variant: "destructive" });
+    }
+  };
+
   const fetchSlots = async () => {
     if (!vet?._id || !date) {
       setCreatedSlots(null);
@@ -314,6 +354,24 @@ const VetDashboard = () => {
                         </span>
                       </td>
                       <td className="p-4 text-right flex justify-end gap-1">
+                        {(a.status === "scheduled" || a.status === "in-progress") && (
+                          <a
+                            href={`/video-consultation/${a._id}`}
+                            className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg dark:bg-blue-950/20 flex items-center justify-center"
+                            title="Join Video Call"
+                          >
+                            <Video size={14} />
+                          </a>
+                        )}
+                        {a.status === "scheduled" && (
+                          <button
+                            onClick={() => setRescheduleAppt(a)}
+                            className="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-lg dark:bg-amber-950/20"
+                            title="Reschedule Session"
+                          >
+                            <Clock size={14} />
+                          </button>
+                        )}
                         <button
                           onClick={() => handleUpdateStatus(a._id, "completed")}
                           className="p-1.5 bg-green-50 hover:bg-green-100 text-green-600 rounded-lg dark:bg-green-950/20"
@@ -344,6 +402,70 @@ const VetDashboard = () => {
         </div>
 
       </main>
+
+      {rescheduleAppt && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-150 dark:border-gray-700 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100 dark:border-gray-700">
+              <h3 className="text-lg font-bold font-sora text-gray-900 dark:text-white">Reschedule Appointment</h3>
+              <button 
+                onClick={() => { setRescheduleAppt(null); setRescheduleDate(""); }}
+                className="text-gray-400 hover:text-gray-650 dark:hover:text-white font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Patient Details</span>
+                <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">{rescheduleAppt.petName} ({rescheduleAppt.ownerName})</div>
+                <div className="text-xs text-gray-500">Current Slot: {new Date(rescheduleAppt.date).toLocaleDateString()} at {rescheduleAppt.time}</div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Select New Date</label>
+                <input
+                  type="date"
+                  min={new Date().toISOString().split("T")[0]}
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-[12px] border border-gray-200/80 dark:border-gray-700 bg-transparent text-sm focus:ring-2 focus:ring-osc-blue/20 outline-none text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Available Slots</label>
+                {!rescheduleDate ? (
+                  <p className="text-xs text-gray-400 text-center py-4 border border-dashed rounded-xl">Please choose a date first</p>
+                ) : hasRescheduleSlots ? (
+                  <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                    {Object.keys(rescheduleSlots).map((time) => (
+                      <button
+                        key={time}
+                        disabled={rescheduleSlots[time]}
+                        onClick={() => handleReschedule(time)}
+                        className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
+                          rescheduleSlots[time]
+                            ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-850"
+                            : "bg-blue-50 border-blue-200 hover:bg-blue-600 hover:text-white text-blue-600 hover:scale-[1.02] dark:bg-blue-950/20"
+                        }`}
+                      >
+                        {time} {rescheduleSlots[time] ? "(Booked)" : ""}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-4 border border-dashed rounded-xl text-center text-gray-400">
+                    <p className="text-xs font-bold">No slots opened</p>
+                    <p className="text-[10px]">No availability slots opened by you for this date.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

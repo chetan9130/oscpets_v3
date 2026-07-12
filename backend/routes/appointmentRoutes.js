@@ -59,24 +59,34 @@ router.get("/appointments/user/:userId", async (req, res) => {
   }
 });
 
-// Update appointment status
+// Update appointment status (and optionally prescription / notes)
 router.put("/appointments/:id", async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, prescription, notes } = req.body;
 
-    if (!status) {
-      return res.status(400).json({ message: "Status is required" });
+    const appointment = await Appointment.findById(id);
+    if (!appointment) {
+      return res.status(404).json({ message: "Appointment not found" });
     }
 
-    const updatedAppointment = await Appointment.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true }
-    );
+    const oldStatus = appointment.status;
 
-    if (!updatedAppointment) {
-      return res.status(404).json({ message: "Appointment not found" });
+    if (status) appointment.status = status;
+    if (prescription !== undefined) appointment.prescription = prescription;
+    if (notes !== undefined) appointment.notes = notes;
+
+    const updatedAppointment = await appointment.save();
+
+    // If cancelled, release slot
+    if (status === "cancelled" && oldStatus !== "cancelled") {
+      if (updatedAppointment.vetId && updatedAppointment.date && updatedAppointment.time) {
+        const dateStr = new Date(updatedAppointment.date).toISOString().split("T")[0];
+        await VetSlot.findOneAndUpdate(
+          { vetId: updatedAppointment.vetId, date: dateStr },
+          { $set: { [`slots.${updatedAppointment.time}`]: false } }
+        );
+      }
     }
 
     if (req.app.get("io")) {
@@ -91,6 +101,63 @@ router.put("/appointments/:id", async (req, res) => {
   } catch (err) {
     console.error("Update Appointment Error:", err);
     res.status(500).json({ message: "Failed to update appointment" });
+  }
+});
+
+// Reschedule Appointment
+router.post("/appointments/:id/reschedule", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { newDate, newTime } = req.body;
+
+    if (!newDate || !newTime) {
+      return res.status(400).json({ message: "newDate and newTime are required" });
+    }
+
+    const appointment = await Appointment.findById(id);
+    if (!appointment) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
+
+    // 1. Release old slot
+    if (appointment.vetId && appointment.date && appointment.time) {
+      const oldDateStr = new Date(appointment.date).toISOString().split("T")[0];
+      await VetSlot.findOneAndUpdate(
+        { vetId: appointment.vetId, date: oldDateStr },
+        { $set: { [`slots.${appointment.time}`]: false } }
+      );
+    }
+
+    // 2. Book new slot
+    const newDateStr = new Date(newDate).toISOString().split("T")[0];
+    await VetSlot.findOneAndUpdate(
+      { vetId: appointment.vetId, date: newDateStr },
+      { $set: { [`slots.${newTime}`]: true } },
+      { upsert: true }
+    );
+
+    // 3. Update appointment
+    appointment.date = new Date(newDate);
+    appointment.time = newTime;
+    appointment.rescheduled = true;
+    if (appointment.status === "cancelled") {
+      appointment.status = "scheduled";
+    }
+    const updated = await appointment.save();
+
+    if (req.app.get("io")) {
+      req.app.get("io").emit("dashboard:update", { event: "appointment:updated", data: updated });
+      req.app.get("io").emit("vet:update", { vetId: appointment.vetId.toString() });
+    }
+
+    res.json({
+      success: true,
+      message: "Appointment rescheduled successfully",
+      appointment: updated,
+    });
+  } catch (err) {
+    console.error("Reschedule Error:", err);
+    res.status(500).json({ message: "Failed to reschedule appointment" });
   }
 });
 

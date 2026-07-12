@@ -30,6 +30,7 @@ import DeliveryDashboard from "./pages/delivery/DeliveryDashboard";
 import VendorDashboard from "./pages/vendor/VendorDashboard";
 import VetDashboard from "./pages/vet/VetDashboard";
 import VetBooking from "./pages/vet/VetBooking";
+import VideoConsultation from "./pages/vet/VideoConsultation";
 
 
 
@@ -76,6 +77,7 @@ const App = () => {
               <Route path="/delivery/dashboard" element={<DeliveryDashboard />} />
               <Route path="/vendor/dashboard" element={<VendorDashboard />} />
               <Route path="/vet/dashboard" element={<VetDashboard />} />
+              <Route path="/video-consultation/:appointmentId" element={<VideoConsultation />} />
               <Route path="addagent" element={<AddAgent />} />
               <Route path="adddelivery" element={<AddDelivery />} />
               <Route path="/cart" element={<Cart />} />

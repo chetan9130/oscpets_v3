@@ -31,6 +31,18 @@ const appointmentSchema = new mongoose.Schema(
       enum: ["scheduled", "in-progress", "completed", "cancelled"],
       default: "scheduled",
     },
+    prescription: {
+      type: String,
+      default: "",
+    },
+    notes: {
+      type: String,
+      default: "",
+    },
+    rescheduled: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

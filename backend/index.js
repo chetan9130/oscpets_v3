@@ -36,10 +36,36 @@ mongoose.connect(MONGO_URI)
 // Socket.io connection listener
 io.on("connection", (socket) => {
   console.log("Client connected to socket:", socket.id);
+
+  // Join video consultation room
+  socket.on("join-room", ({ appointmentId, role, userId }) => {
+    socket.join(appointmentId);
+    console.log(`Socket ${socket.id} (${role}) joined room: ${appointmentId}`);
+    
+    // Notify others in room that a peer joined
+    socket.to(appointmentId).emit("peer-joined", { socketId: socket.id, role, userId });
+  });
+
+  // Relay WebRTC signals (offer, answer, candidate)
+  socket.on("webrtc-signal", ({ appointmentId, signalData }) => {
+    socket.to(appointmentId).emit("webrtc-signal", { signalData, senderSocketId: socket.id });
+  });
+
+  // Relay chat messages
+  socket.on("chat-message", ({ appointmentId, message }) => {
+    socket.to(appointmentId).emit("chat-message", message);
+  });
+
+  // Live prescription typing updates
+  socket.on("prescription-draft", ({ appointmentId, prescription }) => {
+    socket.to(appointmentId).emit("prescription-draft", { prescription });
+  });
+
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
   });
 });
+
 
 // Route Imports
 const adminRoutes = require("./routes/adminRoutes");

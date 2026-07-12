@@ -4,7 +4,7 @@ import axios from "axios";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Clock, User, PawPrint, HeartPulse, ChevronRight } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, User, PawPrint, HeartPulse, ChevronRight, Video, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
 
@@ -24,10 +24,13 @@ interface Appointment {
   reason?: string;
   status: string;
   vetId?: {
+    _id: string;
     name: string;
   };
   createdAt: string;
   amount?: number;
+  prescription?: string;
+  notes?: string;
 }
 
 const statusColors: Record<string, string> = {
@@ -42,6 +45,50 @@ const UserAppointments = () => {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Reschedule & prescription view states
+  const [rescheduleAppt, setRescheduleAppt] = useState<Appointment | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleSlots, setRescheduleSlots] = useState<Record<string, boolean>>({});
+  const [hasRescheduleSlots, setHasRescheduleSlots] = useState(false);
+  const [viewPrescriptionAppt, setViewPrescriptionAppt] = useState<Appointment | null>(null);
+
+  useEffect(() => {
+    if (!rescheduleAppt?.vetId?._id || !rescheduleDate) {
+      setRescheduleSlots({});
+      setHasRescheduleSlots(false);
+      return;
+    }
+    axios
+      .get(`${API}/vets/${rescheduleAppt.vetId._id}/slots/${rescheduleDate}`)
+      .then((res) => {
+        setRescheduleSlots(res.data.slots || {});
+        setHasRescheduleSlots(true);
+      })
+      .catch(() => {
+        setRescheduleSlots({});
+        setHasRescheduleSlots(false);
+      });
+  }, [rescheduleDate, rescheduleAppt]);
+
+  const handleReschedule = async (time: string) => {
+    if (!rescheduleAppt || !rescheduleDate) return;
+    try {
+      await axios.post(`${API}/appointments/${rescheduleAppt._id}/reschedule`, {
+        newDate: rescheduleDate,
+        newTime: time
+      });
+      alert("Appointment rescheduled successfully!");
+      setRescheduleAppt(null);
+      setRescheduleDate("");
+      
+      // Reload appointments
+      const res = await axios.get(`${API}/appointments/user/${user._id}`);
+      setAppointments(res.data);
+    } catch (err) {
+      alert("Failed to reschedule appointment.");
+    }
+  };
 
   useEffect(() => {
     if (!user?._id) return;
@@ -183,6 +230,37 @@ const UserAppointments = () => {
                         {a.intakeForm?.reason || a.reason || "General Consultation"}
                       </p>
                     </div>
+
+                    {/* Interactive Action Buttons */}
+                    <div className="pt-3 border-t border-gray-100/60 dark:border-gray-800/40 flex flex-wrap gap-2">
+                      {(a.status === "scheduled" || a.status === "in-progress") && (
+                        <Button
+                          onClick={() => navigate(`/video-consultation/${a._id}`)}
+                          className="flex-1 font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-1.5 py-1.5 h-auto rounded-xl"
+                        >
+                          <Video size={13} /> Join Call
+                        </Button>
+                      )}
+                      
+                      {a.status === "scheduled" && (
+                        <Button
+                          onClick={() => setRescheduleAppt(a)}
+                          variant="outline"
+                          className="flex-1 font-bold text-xs border-amber-200 dark:border-amber-900/40 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1.5 py-1.5 h-auto rounded-xl"
+                        >
+                          <Clock size={13} /> Reschedule
+                        </Button>
+                      )}
+
+                      {a.status === "completed" && a.prescription && (
+                        <Button
+                          onClick={() => setViewPrescriptionAppt(a)}
+                          className="w-full font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 py-1.5 h-auto rounded-xl"
+                        >
+                          <FileText size={13} /> View Prescription
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -200,6 +278,124 @@ const UserAppointments = () => {
           </div>
         )}
       </div>
+
+      {/* View Prescription Modal */}
+      {viewPrescriptionAppt && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-150 dark:border-gray-700 max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100 dark:border-gray-700">
+              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                <FileText size={20} />
+                <h3 className="text-lg font-bold font-sora">Veterinary Prescription</h3>
+              </div>
+              <button 
+                onClick={() => setViewPrescriptionAppt(null)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-white font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4 font-sans text-gray-850 dark:text-gray-200">
+              <div className="grid grid-cols-2 gap-4 text-xs bg-gray-50 dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800">
+                <div>
+                  <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider">Veterinarian</span>
+                  <span className="font-bold text-sm text-gray-805 dark:text-gray-100">Dr. {viewPrescriptionAppt.vetId?.name || "Doctor"}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider">Patient Name</span>
+                  <span className="font-bold text-sm text-gray-805 dark:text-gray-100">{viewPrescriptionAppt.petName} {viewPrescriptionAppt.petType ? `(${viewPrescriptionAppt.petType})` : ""}</span>
+                </div>
+                <div className="col-span-2 border-t border-gray-200/50 dark:border-gray-800/50 pt-2">
+                  <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider">Consultation Date</span>
+                  <span className="font-semibold text-gray-750 dark:text-gray-300">
+                    {new Date(viewPrescriptionAppt.date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[10px] text-gray-450 dark:text-gray-400 font-bold uppercase tracking-wider mb-1">Clinical Diagnosis & Notes</span>
+                <p className="text-xs text-gray-750 dark:text-gray-300 bg-gray-100/40 dark:bg-gray-900/30 p-3 rounded-xl border border-gray-150/40 dark:border-gray-800/40 whitespace-pre-wrap leading-relaxed">
+                  {viewPrescriptionAppt.notes || "No diagnosis notes provided."}
+                </p>
+              </div>
+
+              <div>
+                <span className="block text-[10px] text-gray-455 dark:text-gray-400 font-bold uppercase tracking-wider mb-1">Prescribed Medicines & Dosage</span>
+                <p className="text-xs text-gray-800 dark:text-gray-100 bg-yellow-50/15 dark:bg-yellow-950/10 p-4 rounded-xl border border-yellow-100/30 dark:border-yellow-900/20 font-bold whitespace-pre-wrap leading-relaxed">
+                  {viewPrescriptionAppt.prescription || "No medicines prescribed."}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reschedule Modal */}
+      {rescheduleAppt && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-150 dark:border-gray-700 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100 dark:border-gray-700">
+              <h3 className="text-lg font-bold font-sora text-gray-900 dark:text-white">Reschedule Appointment</h3>
+              <button 
+                onClick={() => { setRescheduleAppt(null); setRescheduleDate(""); }}
+                className="text-gray-400 hover:text-gray-650 dark:hover:text-white font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Doctor</span>
+                <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">Dr. {rescheduleAppt.vetId?.name}</div>
+                <div className="text-xs text-gray-500">Current Slot: {new Date(rescheduleAppt.date).toLocaleDateString()} at {rescheduleAppt.time}</div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Select New Date</label>
+                <input
+                  type="date"
+                  min={new Date().toISOString().split("T")[0]}
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-[12px] border border-gray-200/80 dark:border-gray-700 bg-transparent text-sm focus:ring-2 focus:ring-osc-blue/20 outline-none text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Available Slots</label>
+                {!rescheduleDate ? (
+                  <p className="text-xs text-gray-400 text-center py-4 border border-dashed rounded-xl">Please choose a date first</p>
+                ) : hasRescheduleSlots ? (
+                  <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                    {Object.keys(rescheduleSlots).map((time) => (
+                      <button
+                        key={time}
+                        disabled={rescheduleSlots[time]}
+                        onClick={() => handleReschedule(time)}
+                        className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
+                          rescheduleSlots[time]
+                            ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-850"
+                            : "bg-blue-50 border-blue-200 hover:bg-blue-600 hover:text-white text-blue-600 hover:scale-[1.02] dark:bg-blue-950/20"
+                        }`}
+                      >
+                        {time} {rescheduleSlots[time] ? "(Booked)" : ""}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-4 border border-dashed rounded-xl text-center text-gray-400">
+                    <p className="text-xs font-bold">No slots opened</p>
+                    <p className="text-[10px]">No availability slots opened by this Vet for this date.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
