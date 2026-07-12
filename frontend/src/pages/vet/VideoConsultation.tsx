@@ -64,6 +64,7 @@ const VideoConsultation: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"chat" | "prescription">("chat");
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  const [isLocalStreamReady, setIsLocalStreamReady] = useState(false);
 
   // Prescription states (Vet writes, User views in real-time)
   const [diagnosis, setDiagnosis] = useState("");
@@ -124,7 +125,7 @@ const VideoConsultation: React.FC = () => {
 
   // Socket Connection and WebRTC Setup
   useEffect(() => {
-    if (!appointmentId || !role || !userId) return;
+    if (!isLocalStreamReady || !appointmentId || !role || !userId) return;
 
     // Connect socket
     const socket = io(API_URL);
@@ -176,14 +177,16 @@ const VideoConsultation: React.FC = () => {
       }
     });
 
-    // Start video stream
-    startLocalVideo();
-
     return () => {
       cleanupStreams();
       socket.disconnect();
     };
-  }, [appointmentId, role, userId]);
+  }, [appointmentId, role, userId, isLocalStreamReady]);
+
+  // Mount-only camera stream acquisition
+  useEffect(() => {
+    startLocalVideo();
+  }, []);
 
   // Sync Prescription Draft to Client
   useEffect(() => {
@@ -206,10 +209,12 @@ const VideoConsultation: React.FC = () => {
         localVideoRef.current.srcObject = stream;
       }
       setupPeerConnection();
+      setIsLocalStreamReady(true);
     } catch (err) {
       console.warn("Could not access media devices. Entering simulation mode.", err);
       setIsSimulated(true);
       setIsPeerConnected(true);
+      setIsLocalStreamReady(true);
       toast({
         title: "Simulation Mode Active",
         description: "No camera found or permission denied. Interactive dummy call active.",
