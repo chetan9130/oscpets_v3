@@ -232,14 +232,24 @@ const UserAppointments = () => {
                     </div>
 
                     {/* Interactive Action Buttons */}
-                    <div className="pt-3 border-t border-gray-100/60 dark:border-gray-800/40 flex flex-wrap gap-2">
-                      {(a.status === "scheduled" || a.status === "in-progress") && (
+                    <div className="pt-3 border-t border-gray-100/60 dark:border-gray-800/40 flex flex-col gap-2 w-full">
+                      {a.status === "in-progress" && (
                         <Button
                           onClick={() => navigate(`/video-consultation/${a._id}`)}
-                          className="flex-1 font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-1.5 py-1.5 h-auto rounded-xl"
+                          className="w-full font-bold text-xs bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-95 text-white flex items-center justify-center gap-1.5 py-2 h-auto rounded-xl animate-pulse shadow-md shadow-emerald-500/10"
                         >
-                          <Video size={13} /> Join Call
+                          <Video size={13} /> Join Video Consultation
                         </Button>
+                      )}
+                      
+                      {a.status === "scheduled" && (
+                        <div className="w-full text-center py-2 px-3 bg-gray-100 dark:bg-gray-900 border border-gray-150 dark:border-gray-800 rounded-xl text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider flex items-center justify-center gap-1.5">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                          </span>
+                          Waiting for Vet to start call...
+                        </div>
                       )}
                       
                       {a.status === "scheduled" && (

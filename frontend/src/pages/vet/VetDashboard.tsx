@@ -73,6 +73,18 @@ const VetDashboard = () => {
     }
   };
 
+  const handleStartCall = async (appt: any) => {
+    try {
+      if (appt.status === "scheduled") {
+        await axios.put(`/appointments/${appt._id}`, { status: "in-progress" });
+        toast({ title: "Room initiated! Client can join now." });
+      }
+      window.location.href = `/video-consultation/${appt._id}`;
+    } catch (err) {
+      toast({ title: "Failed to initiate call", variant: "destructive" });
+    }
+  };
+
   const fetchSlots = async () => {
     if (!vet?._id || !date) {
       setCreatedSlots(null);
@@ -353,15 +365,24 @@ const VetDashboard = () => {
                           {a.status}
                         </span>
                       </td>
-                      <td className="p-4 text-right flex justify-end gap-1">
-                        {(a.status === "scheduled" || a.status === "in-progress") && (
-                          <a
-                            href={`/video-consultation/${a._id}`}
-                            className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg dark:bg-blue-950/20 flex items-center justify-center"
-                            title="Join Video Call"
+                      <td className="p-4 text-right flex justify-end items-center gap-1.5">
+                        {a.status === "scheduled" && (
+                          <button
+                            onClick={() => handleStartCall(a)}
+                            className="px-2.5 py-1 text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center gap-1 transition"
+                            title="Start Call Room"
                           >
-                            <Video size={14} />
-                          </a>
+                            <Video size={12} /> Start Call
+                          </button>
+                        )}
+                        {a.status === "in-progress" && (
+                          <button
+                            onClick={() => handleStartCall(a)}
+                            className="px-2.5 py-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg flex items-center gap-1 transition dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/30"
+                            title="Rejoin Active Call Room"
+                          >
+                            <Video size={12} /> Rejoin
+                          </button>
                         )}
                         {a.status === "scheduled" && (
                           <button
