@@ -491,14 +491,14 @@ const VideoConsultation: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen bg-[#0B0F19] text-white flex flex-col font-sans overflow-hidden select-none relative">
+    <div className="h-screen w-screen bg-gradient-to-tr from-sky-50 via-white to-blue-50/50 text-slate-800 flex flex-col font-sans overflow-hidden select-none relative">
       <Helmet>
         <title>Live Video Consultation | OSCPETS</title>
       </Helmet>
 
       {/* SaaS Ambient Glows */}
-      <div className="absolute top-[-10%] left-[-10%] w-[50rem] h-[50rem] rounded-full bg-osc-blue/5 blur-3xl pointer-events-none -z-10" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[50rem] h-[50rem] rounded-full bg-osc-cyan/5 blur-3xl pointer-events-none -z-10" />
+      <div className="absolute top-[-10%] left-[-10%] w-[50rem] h-[50rem] rounded-full bg-sky-200/20 blur-3xl pointer-events-none -z-10" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[50rem] h-[50rem] rounded-full bg-blue-200/25 blur-3xl pointer-events-none -z-10" />
 
       {/* Main Workspace Area (Video and Side Panel) */}
       <div className="flex-grow flex relative overflow-hidden h-[calc(100vh-80px)]">
@@ -507,31 +507,31 @@ const VideoConsultation: React.FC = () => {
         <div className="flex-grow relative flex items-center justify-center p-4 bg-transparent">
           
           {/* Large Video Display (Remote Feed / Sim) */}
-          <div className="w-full h-full rounded-2xl overflow-hidden bg-slate-900/60 backdrop-blur-md border border-white/10 relative flex items-center justify-center shadow-2xl shadow-osc-blue/5 transition-all duration-300">
+          <div className="w-full h-full rounded-2xl overflow-hidden bg-white/80 backdrop-blur-md border border-sky-100/80 relative flex items-center justify-center shadow-xl shadow-sky-100/30 transition-all duration-300">
             
             {isSimulated ? (
               // SIMULATED REMOTE FEED (Vet sees User, User sees Vet)
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-slate-900/90 via-slate-950 to-black relative">
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-sky-50/60 via-white to-blue-50/50 relative">
                 
                 {/* Encrypted stream label */}
-                <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/5 shadow-sm">
-                  <Activity className="text-osc-cyan animate-pulse" size={14} />
-                  <span className="text-[10px] font-mono text-osc-cyan font-bold tracking-widest uppercase">Stream: Active (Encrypted)</span>
+                <div className="absolute top-6 left-6 flex items-center gap-2 bg-sky-50/80 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-sky-100/60 shadow-sm">
+                  <Activity className="text-sky-600 animate-pulse" size={14} />
+                  <span className="text-[10px] font-mono text-sky-600 font-bold tracking-widest uppercase">Stream: Active (Encrypted)</span>
                 </div>
 
                 {/* Simulated Profile Avatar */}
-                <div className="w-32 h-32 md:w-36 md:h-36 rounded-full bg-gradient-to-tr from-osc-blue/10 to-osc-cyan/20 border border-osc-blue/30 flex items-center justify-center shadow-md relative">
-                  <div className="absolute inset-0 rounded-full bg-osc-blue/10 animate-ping duration-[2000ms]" />
-                  <User size={54} className="text-osc-cyan" />
+                <div className="w-32 h-32 md:w-36 md:h-36 rounded-full bg-gradient-to-tr from-sky-100/80 to-blue-50/80 border border-sky-200/60 flex items-center justify-center shadow-md relative">
+                  <div className="absolute inset-0 rounded-full bg-sky-400/10 animate-ping duration-[2000ms]" />
+                  <User size={54} className="text-sky-500" />
                 </div>
 
                 {/* Participant Details */}
-                <h3 className="text-lg md:text-xl font-extrabold mt-5 font-sora text-white">
+                <h3 className="text-lg md:text-xl font-extrabold mt-5 font-sora text-sky-900">
                   {role === "vet" 
                     ? `Pet Client: ${appointment?.ownerName || "Pet Parent"}` 
                     : `Consulting: Dr. ${appointment?.vetId?.name || "Veterinarian"}`}
                 </h3>
-                <p className="text-gray-400 text-xs mt-1 font-semibold">
+                <p className="text-slate-500 text-xs mt-1 font-semibold">
                   Connecting live telemetry & pet status...
                 </p>
 
@@ -544,27 +544,27 @@ const VideoConsultation: React.FC = () => {
                         height: `${h * 3.5}px`,
                         animationDelay: `${i * 0.05}s`
                       }} 
-                      className="w-1 bg-gradient-to-t from-osc-blue to-osc-cyan rounded-full animate-bounce" 
+                      className="w-1 bg-gradient-to-t from-sky-400 to-blue-500 rounded-full animate-bounce" 
                     />
                   ))}
                 </div>
 
                 {/* Live Pet Vitals Panel (Floating Stream Deck) */}
-                <div className="mt-8 bg-slate-950/60 backdrop-blur-md p-4 rounded-2xl border border-white/10 w-full max-w-sm grid grid-cols-3 gap-4 text-center shadow-lg">
+                <div className="mt-8 bg-white/90 backdrop-blur-md p-4 rounded-2xl border border-sky-100 w-full max-w-sm grid grid-cols-3 gap-4 text-center shadow-lg shadow-sky-100/20">
                   <div className="space-y-1">
-                    <Heart className="mx-auto text-red-500 animate-pulse" size={16} />
-                    <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Heartbeat</div>
-                    <div className="text-xs font-bold text-white font-mono">82 BPM</div>
+                    <Heart className="mx-auto text-rose-500 animate-pulse" size={16} />
+                    <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Heartbeat</div>
+                    <div className="text-xs font-bold text-slate-800 font-mono">82 BPM</div>
                   </div>
-                  <div className="space-y-1 border-x border-white/5">
-                    <Activity className="mx-auto text-osc-cyan" size={16} />
-                    <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Breathing</div>
-                    <div className="text-xs font-bold text-white font-mono">Stable</div>
+                  <div className="space-y-1 border-x border-slate-100">
+                    <Activity className="mx-auto text-sky-500" size={16} />
+                    <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Breathing</div>
+                    <div className="text-xs font-bold text-slate-800 font-mono">Stable</div>
                   </div>
                   <div className="space-y-1">
                     <FileSpreadsheet className="mx-auto text-amber-500" size={16} />
-                    <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Pet Temp</div>
-                    <div className="text-xs font-bold text-white font-mono">101.4°F</div>
+                    <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Pet Temp</div>
+                    <div className="text-xs font-bold text-slate-800 font-mono">101.4°F</div>
                   </div>
                 </div>
               </div>
@@ -578,11 +578,11 @@ const VideoConsultation: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
                 {!isPeerConnected && (
-                  <div className="absolute inset-0 bg-slate-950/98 flex flex-col items-center justify-center p-6 text-center space-y-4">
-                    <div className="w-10 h-10 rounded-full border-4 border-t-transparent border-osc-blue animate-spin" />
+                  <div className="absolute inset-0 bg-white/95 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                    <div className="w-10 h-10 rounded-full border-4 border-t-transparent border-sky-500 animate-spin" />
                     <div>
-                      <h4 className="font-bold text-sm text-gray-200">Waiting for partner to connect...</h4>
-                      <p className="text-[10px] text-gray-500 max-w-xs mt-1">
+                      <h4 className="font-bold text-sm text-slate-800">Waiting for partner to connect...</h4>
+                      <p className="text-[10px] text-slate-500 max-w-xs mt-1">
                         The session will automatically start when they join the link.
                       </p>
                     </div>
@@ -592,8 +592,8 @@ const VideoConsultation: React.FC = () => {
             )}
 
             {/* Custom Participant Name Overlay (Bottom Left) */}
-            <div className="absolute bottom-4 left-4 bg-slate-900/80 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-white/10 flex items-center gap-2 text-xs font-semibold shadow-md">
-              <User size={12} className="text-osc-cyan" />
+            <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-sky-100/80 flex items-center gap-2 text-xs font-semibold text-slate-800 shadow-md shadow-sky-100/10">
+              <User size={12} className="text-sky-500" />
               <span>
                 {role === "vet" 
                   ? `${appointment?.ownerName || "Pet Parent"}` 
@@ -602,10 +602,10 @@ const VideoConsultation: React.FC = () => {
             </div>
 
             {/* Local Stream (PiP Corner Window) */}
-            <div className="absolute bottom-4 right-4 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden bg-slate-950 border border-white/15 shadow-2xl shadow-osc-blue/10 z-10 transition-all duration-300 hover:scale-[1.02]">
+            <div className="absolute bottom-4 right-4 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden bg-slate-100 border border-sky-200 shadow-xl shadow-sky-100/20 z-10 transition-all duration-300 hover:scale-[1.02]">
               {isSimulated || isVideoOff ? (
-                <div className="w-full h-full flex items-center justify-center bg-slate-900">
-                  <User size={20} className="text-slate-500" />
+                <div className="w-full h-full flex items-center justify-center bg-sky-50">
+                  <User size={20} className="text-sky-400" />
                 </div>
               ) : (
                 <video
@@ -616,7 +616,7 @@ const VideoConsultation: React.FC = () => {
                   className="w-full h-full object-cover transform -scale-x-100"
                 />
               )}
-              <div className="absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 rounded text-[9px] font-bold text-white">
+              <div className="absolute bottom-2 left-2 bg-sky-600/90 px-2 py-0.5 rounded text-[9px] font-bold text-white shadow-sm">
                 You
               </div>
             </div>
@@ -626,17 +626,17 @@ const VideoConsultation: React.FC = () => {
 
         {/* Right Section: Chat & Prescription Panel (Collapsible Google Meet Sidebar) */}
         {showChat && (
-          <aside className="absolute lg:relative top-0 right-0 bottom-0 z-20 w-full sm:w-96 lg:w-[400px] h-full bg-slate-900/95 backdrop-blur-xl border-l border-white/10 flex flex-col shrink-0 shadow-2xl lg:shadow-none animate-fade-in-right">
+          <aside className="absolute lg:relative top-0 right-0 bottom-0 z-20 w-full sm:w-96 lg:w-[400px] h-full bg-white/95 backdrop-blur-xl border-l border-sky-100/80 flex flex-col shrink-0 shadow-2xl lg:shadow-none animate-fade-in-right">
             <div className="flex-grow flex flex-col overflow-hidden">
               
               {/* Tab Header Selector */}
-              <div className="flex border-b border-white/10 bg-slate-950/40 px-2 pt-2">
+              <div className="flex border-b border-sky-100 bg-sky-50/30 px-2 pt-2">
                 <button
                   onClick={() => setActiveTab("chat")}
                   className={`flex-1 py-3.5 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-2 transition-all ${
                     activeTab === "chat"
-                      ? "border-osc-cyan text-osc-cyan font-extrabold"
-                      : "border-transparent text-slate-400 hover:text-white"
+                      ? "border-sky-500 text-sky-600 font-extrabold"
+                      : "border-transparent text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   <MessageSquare size={13} />
@@ -646,8 +646,8 @@ const VideoConsultation: React.FC = () => {
                   onClick={() => setActiveTab("prescription")}
                   className={`flex-1 py-3.5 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-2 transition-all ${
                     activeTab === "prescription"
-                      ? "border-osc-cyan text-osc-cyan font-extrabold"
-                      : "border-transparent text-slate-400 hover:text-white"
+                      ? "border-sky-500 text-sky-600 font-extrabold"
+                      : "border-transparent text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   <FileText size={13} />
@@ -655,7 +655,7 @@ const VideoConsultation: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setShowChat(false)}
-                  className="px-3 text-slate-400 hover:text-white border-l border-white/10 flex items-center justify-center transition-all"
+                  className="px-3 text-slate-400 hover:text-slate-700 border-l border-sky-100 flex items-center justify-center transition-all"
                   title="Close Sidebar"
                 >
                   <X size={15} />
@@ -669,7 +669,7 @@ const VideoConsultation: React.FC = () => {
                 {activeTab === "chat" && (
                   <div className="flex-grow flex flex-col overflow-hidden">
                     {/* Chat Message List */}
-                    <div className="flex-grow overflow-y-auto p-4 space-y-3.5 bg-slate-950/20 no-scrollbar">
+                    <div className="flex-grow overflow-y-auto p-4 space-y-3.5 bg-sky-50/10 no-scrollbar">
                       {chatMessages.map((m, idx) => (
                         <div
                           key={idx}
@@ -682,7 +682,7 @@ const VideoConsultation: React.FC = () => {
                           }`}
                         >
                           {m.senderRole !== "system" && (
-                            <span className="text-[9px] text-slate-400 font-bold mb-0.5 px-1">
+                            <span className="text-[9px] text-slate-500 font-bold mb-0.5 px-1">
                               {m.senderName} ({m.senderRole === "vet" ? "Doctor" : "Client"})
                             </span>
                           )}
@@ -691,39 +691,39 @@ const VideoConsultation: React.FC = () => {
                               m.senderRole === "system"
                                 ? "bg-transparent text-slate-400 italic font-semibold text-center"
                                 : m.senderRole === role
-                                ? "bg-gradient-to-r from-osc-blue to-osc-cyan text-white rounded-tr-none shadow-md shadow-osc-blue/5"
-                                : "bg-slate-800 text-slate-100 border border-white/10 rounded-tl-none"
+                                ? "bg-gradient-to-r from-sky-500 to-blue-500 text-white rounded-tr-none shadow-md shadow-sky-500/10"
+                                : "bg-slate-100 text-slate-700 border border-slate-200/60 rounded-tl-none"
                             }`}
                           >
                             {m.text}
                           </div>
                           {m.senderRole !== "system" && (
-                            <span className="text-[8px] text-slate-500 mt-0.5 px-1">{m.timestamp}</span>
+                            <span className="text-[8px] text-slate-400 mt-0.5 px-1">{m.timestamp}</span>
                           )}
                         </div>
                       ))}
                       {chatMessages.length === 0 && (
-                        <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500">
-                          <HelpCircle size={28} className="mb-2 text-slate-600" />
-                          <p className="text-xs font-bold font-sora text-slate-400">No messages yet</p>
-                          <p className="text-[10px] mt-0.5 text-slate-500">Chat with the call participants here.</p>
+                        <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                          <HelpCircle size={28} className="mb-2 text-sky-400" />
+                          <p className="text-xs font-bold font-sora text-slate-600">No messages yet</p>
+                          <p className="text-[10px] mt-0.5 text-slate-400">Chat with the call participants here.</p>
                         </div>
                       )}
                     </div>
 
                     {/* Chat Input */}
-                    <div className="p-3 bg-slate-950/60 border-t border-white/10 flex gap-2">
+                    <div className="p-3 bg-sky-50/30 border-t border-sky-100 flex gap-2">
                       <input
                         type="text"
                         placeholder="Type advice or message..."
                         value={messageText}
                         onChange={(e) => setMessageText(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                        className="flex-grow px-4 py-2.5 rounded-full bg-slate-900/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-osc-cyan transition"
+                        className="flex-grow px-4 py-2.5 rounded-full bg-white border border-sky-200/80 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200 transition"
                       />
                       <button
                         onClick={sendMessage}
-                        className="p-2.5 bg-gradient-to-r from-osc-blue to-osc-cyan hover:opacity-95 text-white rounded-full transition shadow-md flex items-center justify-center"
+                        className="p-2.5 bg-sky-500 hover:bg-sky-600 text-white rounded-full transition shadow-md shadow-sky-500/10 flex items-center justify-center"
                       >
                         <Send size={13} />
                       </button>
@@ -733,16 +733,16 @@ const VideoConsultation: React.FC = () => {
 
                 {/* PRESCRIPTION TAB */}
                 {activeTab === "prescription" && (
-                  <div className="flex-grow flex flex-col overflow-hidden bg-slate-950/20">
-                    <div className="p-4 border-b border-white/10 flex items-center justify-between bg-slate-950/40">
+                  <div className="flex-grow flex flex-col overflow-hidden bg-sky-50/10">
+                    <div className="p-4 border-b border-sky-100 flex items-center justify-between bg-sky-50/30">
                       <div className="flex items-center gap-2">
-                        <FileText size={15} className="text-osc-cyan" />
-                        <span className="font-extrabold text-xs font-sora tracking-wide text-slate-300">
+                        <FileText size={15} className="text-sky-500" />
+                        <span className="font-extrabold text-xs font-sora tracking-wide text-slate-650">
                           {role === "vet" ? "PRESCRIPTION WORKSPACE" : "LIVE PRESCRIPTION BOARD"}
                         </span>
                       </div>
                       {role === "user" && (
-                        <span className="text-[9px] bg-osc-cyan/10 border border-osc-cyan/30 text-osc-cyan font-bold px-2 py-0.5 rounded-full animate-pulse shadow-sm">
+                        <span className="text-[9px] bg-sky-50 border border-sky-200 text-sky-600 font-bold px-2 py-0.5 rounded-full animate-pulse shadow-sm">
                           Live Syncing
                         </span>
                       )}
@@ -753,23 +753,23 @@ const VideoConsultation: React.FC = () => {
                       <div className="flex-grow overflow-y-auto p-4 space-y-4 flex flex-col justify-between">
                         <div className="space-y-4">
                           <div className="space-y-1.5">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Clinical Notes / Diagnosis</label>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Clinical Notes / Diagnosis</label>
                             <textarea
                               value={diagnosis}
                               onChange={(e) => setDiagnosis(e.target.value)}
                               placeholder="e.g. Mild ear infection with swelling..."
-                              className="w-full px-4 py-3 rounded-xl bg-slate-950/50 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-osc-cyan/50 focus:border-osc-cyan/50 transition-all shadow-inner"
+                              className="w-full px-4 py-3 rounded-xl bg-white border border-sky-100 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 focus:border-sky-300 transition-all shadow-inner"
                               rows={4}
                             />
                           </div>
 
                           <div className="space-y-1.5">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Prescribed Medicines & Dosage</label>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Prescribed Medicines & Dosage</label>
                             <textarea
                               value={medicines}
                               onChange={(e) => setMedicines(e.target.value)}
                               placeholder="e.g. Otomax Ear Drops - 2 drops daily for 7 days"
-                              className="w-full px-4 py-3 rounded-xl bg-slate-950/50 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-osc-cyan/50 focus:border-osc-cyan/50 transition-all shadow-inner"
+                              className="w-full px-4 py-3 rounded-xl bg-white border border-sky-100 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 focus:border-sky-300 transition-all shadow-inner"
                               rows={6}
                             />
                           </div>
@@ -777,7 +777,7 @@ const VideoConsultation: React.FC = () => {
 
                         <button
                           onClick={submitPrescription}
-                          className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 text-xs font-extrabold rounded-xl shadow-lg shadow-emerald-500/10 transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-1.5 mt-4"
+                          className="w-full py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-sky-500/10 transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-1.5 mt-4"
                         >
                           <CheckCircle size={14} /> Submit & Complete Consultation
                         </button>
@@ -785,23 +785,23 @@ const VideoConsultation: React.FC = () => {
                     ) : (
                       // USER: Read-only live display
                       <div className="flex-grow overflow-y-auto p-4 space-y-4">
-                        <div className="bg-slate-950/40 border border-white/10 rounded-2xl p-4 space-y-4 shadow-inner">
+                        <div className="bg-white border border-sky-100 rounded-2xl p-4 space-y-4 shadow-sm">
                           <div>
-                            <span className="block text-[10px] text-osc-cyan font-bold uppercase tracking-wider mb-1">Diagnosis Notes</span>
-                            <p className="text-xs text-slate-200 font-medium whitespace-pre-wrap leading-relaxed">
-                              {diagnosis || <span className="text-slate-500 italic">Doctor is diagnosing...</span>}
+                            <span className="block text-[10px] text-sky-600 font-bold uppercase tracking-wider mb-1">Diagnosis Notes</span>
+                            <p className="text-xs text-slate-700 font-medium whitespace-pre-wrap leading-relaxed">
+                              {diagnosis || <span className="text-slate-400 italic">Doctor is diagnosing...</span>}
                             </p>
                           </div>
 
-                          <div className="border-t border-white/5 pt-4">
-                            <span className="block text-[10px] text-osc-cyan font-bold uppercase tracking-wider mb-1">Medication Details</span>
-                            <p className="text-xs text-slate-100 font-semibold whitespace-pre-wrap leading-relaxed">
-                              {medicines || <span className="text-slate-500 italic">No medication added yet...</span>}
+                          <div className="border-t border-sky-100 pt-4">
+                            <span className="block text-[10px] text-sky-600 font-bold uppercase tracking-wider mb-1">Medication Details</span>
+                            <p className="text-xs text-slate-800 font-semibold whitespace-pre-wrap leading-relaxed">
+                              {medicines || <span className="text-slate-400 italic">No medication added yet...</span>}
                             </p>
                           </div>
                         </div>
                         
-                        <p className="text-[10px] text-slate-500 italic text-center px-4 leading-normal">
+                        <p className="text-[10px] text-slate-400 italic text-center px-4 leading-normal">
                           * This prescription updates dynamically as the doctor types. It will be saved permanently to your dashboard when complete.
                         </p>
                       </div>
@@ -817,19 +817,19 @@ const VideoConsultation: React.FC = () => {
       </div>
 
       {/* Google Meet Bottom Controls Bar */}
-      <footer className="h-20 bg-slate-950/90 backdrop-blur-xl border-t border-white/10 px-6 flex items-center justify-between z-10 shrink-0 select-none">
+      <footer className="h-20 bg-white/90 backdrop-blur-xl border-t border-sky-100 px-6 flex items-center justify-between z-10 shrink-0 select-none shadow-[0_-4px_20px_0_rgba(14,165,233,0.04)]">
         
         {/* Left Side: Call Info & Timer */}
-        <div className="hidden sm:flex items-center gap-3 text-xs md:text-sm text-slate-350 font-semibold">
-          <span className="font-sora tracking-wide text-white">OSCPETS Telehealth</span>
-          <span className="text-slate-700">|</span>
-          <span className="font-mono bg-white/5 border border-white/10 px-2.5 py-1 rounded text-xs text-osc-cyan shadow-sm">
+        <div className="hidden sm:flex items-center gap-3 text-xs md:text-sm text-slate-650 font-semibold">
+          <span className="font-sora tracking-wide text-slate-800">OSCPETS Telehealth</span>
+          <span className="text-sky-200">|</span>
+          <span className="font-mono bg-sky-50 border border-sky-100 px-2.5 py-1 rounded text-xs text-sky-600 shadow-sm">
             {formatTime(callDuration)}
           </span>
           {appointment && (
             <>
-              <span className="text-slate-700">|</span>
-              <span className="text-slate-400 truncate max-w-[140px] md:max-w-[200px]">
+              <span className="text-sky-200">|</span>
+              <span className="text-slate-500 truncate max-w-[140px] md:max-w-[200px]">
                 {appointment.petName} ({appointment.ownerName})
               </span>
             </>
@@ -844,8 +844,8 @@ const VideoConsultation: React.FC = () => {
             onClick={toggleMute}
             className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
               isMuted 
-                ? "bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20 shadow-lg shadow-red-500/5" 
-                : "bg-slate-800/80 border border-white/5 text-white hover:bg-slate-700/80 hover:border-white/10"
+                ? "bg-red-50 border-red-200 text-red-500 hover:bg-red-100 shadow-sm" 
+                : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title={isMuted ? "Unmute Mic" : "Mute Mic"}
           >
@@ -857,8 +857,8 @@ const VideoConsultation: React.FC = () => {
             onClick={toggleVideo}
             className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
               isVideoOff 
-                ? "bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20 shadow-lg shadow-red-500/5" 
-                : "bg-slate-800/80 border border-white/5 text-white hover:bg-slate-700/80 hover:border-white/10"
+                ? "bg-red-50 border-red-200 text-red-500 hover:bg-red-100 shadow-sm" 
+                : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title={isVideoOff ? "Turn Video On" : "Turn Video Off"}
           >
@@ -870,8 +870,8 @@ const VideoConsultation: React.FC = () => {
             onClick={toggleScreenShare}
             className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
               isScreenSharing 
-                ? "bg-gradient-to-r from-osc-cyan to-osc-blue border-transparent text-white shadow-lg shadow-osc-cyan/20" 
-                : "bg-slate-800/80 border border-white/5 text-white hover:bg-slate-700/80 hover:border-white/10"
+                ? "bg-gradient-to-r from-sky-400 to-blue-500 border-transparent text-white shadow-lg shadow-sky-500/20" 
+                : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title={isScreenSharing ? "Stop Sharing Screen" : "Share Screen"}
           >
@@ -887,7 +887,7 @@ const VideoConsultation: React.FC = () => {
                 exitCall();
               }
             }}
-            className="w-14 h-12 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white rounded-[24px] flex items-center justify-center shadow-lg shadow-red-500/20 hover:scale-[1.05] active:scale-[0.98] transition-all border border-red-500/20"
+            className="w-14 h-12 bg-gradient-to-r from-red-500 to-rose-500 hover:from-red-600 hover:to-rose-600 text-white rounded-[24px] flex items-center justify-center shadow-lg shadow-red-500/20 hover:scale-[1.05] active:scale-[0.98] transition-all border border-red-500/20"
             title="Leave Session"
           >
             <PhoneOff size={20} />
@@ -897,7 +897,7 @@ const VideoConsultation: React.FC = () => {
         {/* Right Side: Toggle Sidebar & Status */}
         <div className="flex items-center gap-3">
           {isSimulated && (
-            <span className="hidden md:flex items-center gap-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider shadow-sm animate-pulse">
+            <span className="hidden md:flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-600 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider shadow-sm animate-pulse">
               <AlertTriangle size={11} /> Sim Mode
             </span>
           )}
@@ -907,8 +907,8 @@ const VideoConsultation: React.FC = () => {
             onClick={() => setShowChat(!showChat)}
             className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 border ${
               showChat 
-                ? "bg-gradient-to-r from-osc-blue to-osc-cyan border-transparent text-white shadow-lg shadow-osc-blue/20" 
-                : "bg-slate-800/80 border border-white/5 text-white hover:bg-slate-700/80 hover:border-white/10"
+                ? "bg-gradient-to-r from-sky-400 to-blue-500 border-transparent text-white shadow-lg shadow-sky-500/20" 
+                : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title="Toggle Sidebar Workspace"
           >
@@ -920,11 +920,11 @@ const VideoConsultation: React.FC = () => {
 
       {/* End Call Choice Modal (Google Meet style) */}
       {showEndCallModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md animate-fade-in animate-duration-200 animate-fill-both">
-          <div className="bg-slate-900/95 border border-white/15 rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-5 mx-4 shadow-osc-blue/5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-md animate-fade-in animate-duration-200 animate-fill-both">
+          <div className="bg-white border border-sky-100 rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-5 mx-4 shadow-sky-200/35">
             <div className="space-y-1.5 text-center">
-              <h3 className="text-base font-bold font-sora text-white">Leave Consultation</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="text-base font-bold font-sora text-slate-800">Leave Consultation</h3>
+              <p className="text-xs text-slate-500">
                 Would you like to just leave the call, or end it completely for everyone?
               </p>
             </div>
@@ -932,7 +932,7 @@ const VideoConsultation: React.FC = () => {
             <div className="flex flex-col gap-2.5">
               <button
                 onClick={endCallForEveryone}
-                className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white text-xs font-bold rounded-xl shadow-lg shadow-red-500/10 border border-red-500/20 transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
+                className="w-full py-3.5 bg-gradient-to-r from-red-500 to-rose-500 hover:from-red-600 hover:to-rose-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-red-500/10 transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
               >
                 <PhoneOff size={14} /> End Call for Everyone
               </button>
@@ -942,14 +942,14 @@ const VideoConsultation: React.FC = () => {
                   setShowEndCallModal(false);
                   exitCall();
                 }}
-                className="w-full py-3.5 bg-slate-800 hover:bg-slate-700 text-gray-200 hover:text-white text-xs font-bold rounded-xl border border-white/5 transition-all active:scale-[0.99]"
+                className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-850 rounded-xl border border-slate-200/50 transition-all active:scale-[0.99]"
               >
                 Just Leave Call
               </button>
 
               <button
                 onClick={() => setShowEndCallModal(false)}
-                className="w-full py-2.5 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-all mt-1"
+                className="w-full py-2.5 text-xs font-semibold text-slate-400 hover:text-slate-650 transition-all mt-1"
               >
                 Cancel
               </button>

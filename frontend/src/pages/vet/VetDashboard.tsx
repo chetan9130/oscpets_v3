@@ -41,6 +41,27 @@ const VetDashboard = () => {
   const [rescheduleSlots, setRescheduleSlots] = useState<Record<string, boolean>>({});
   const [hasRescheduleSlots, setHasRescheduleSlots] = useState(false);
 
+  const isRescheduleSlotPassed = (slotTime: string) => {
+    if (!rescheduleDate) return false;
+    const now = new Date();
+    
+    // Format current date to yyyy-MM-dd
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const formattedToday = `${year}-${month}-${day}`;
+
+    if (rescheduleDate === formattedToday) {
+      const [slotHour, slotMin] = slotTime.split(":").map(Number);
+      const currentHour = now.getHours();
+      const currentMin = now.getMinutes();
+
+      if (slotHour < currentHour) return true;
+      if (slotHour === currentHour && slotMin < currentMin) return true;
+    }
+    return false;
+  };
+
   // Consultation charges state
   const [consultationFee, setConsultationFee] = useState<number | string>(500);
   const [updatingFee, setUpdatingFee] = useState(false);
@@ -65,6 +86,10 @@ const VetDashboard = () => {
 
   const handleReschedule = async (time: string) => {
     if (!rescheduleAppt || !rescheduleDate) return;
+    if (isRescheduleSlotPassed(time)) {
+      toast({ title: "Selected time slot has already passed", variant: "destructive" });
+      return;
+    }
     try {
       await axios.post(`/appointments/${rescheduleAppt._id}/reschedule`, {
         newDate: rescheduleDate,
@@ -544,15 +569,15 @@ const VetDashboard = () => {
                     {Object.keys(rescheduleSlots).map((time) => (
                       <button
                         key={time}
-                        disabled={rescheduleSlots[time]}
+                        disabled={rescheduleSlots[time] || isRescheduleSlotPassed(time)}
                         onClick={() => handleReschedule(time)}
                         className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
-                          rescheduleSlots[time]
+                          rescheduleSlots[time] || isRescheduleSlotPassed(time)
                             ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-850"
                             : "bg-blue-50 border-blue-200 hover:bg-blue-600 hover:text-white text-blue-600 hover:scale-[1.02] dark:bg-blue-950/20"
                         }`}
                       >
-                        {time} {rescheduleSlots[time] ? "(Booked)" : ""}
+                        {time} {rescheduleSlots[time] ? "(Booked)" : isRescheduleSlotPassed(time) ? "(Passed)" : ""}
                       </button>
                     ))}
                   </div>

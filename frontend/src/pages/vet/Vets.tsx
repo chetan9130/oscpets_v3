@@ -59,6 +59,23 @@ export default function BookTherapist() {
   const [dbSlots, setDbSlots] = useState<Record<string, boolean>>({});
   const [hasSlots, setHasSlots] = useState(false);
 
+  const isSlotPassed = (slotTime: string) => {
+    if (!selectedDate) return false;
+    const now = new Date();
+    const formattedSelected = format(selectedDate, "yyyy-MM-dd");
+    const formattedToday = format(now, "yyyy-MM-dd");
+
+    if (formattedSelected === formattedToday) {
+      const [slotHour, slotMin] = slotTime.split(":").map(Number);
+      const currentHour = now.getHours();
+      const currentMin = now.getMinutes();
+
+      if (slotHour < currentHour) return true;
+      if (slotHour === currentHour && slotMin < currentMin) return true;
+    }
+    return false;
+  };
+
   // Pet details state
   const [petName, setPetName] = useState("");
   const [petType, setPetType] = useState("");
@@ -164,9 +181,15 @@ export default function BookTherapist() {
       toast({ title: "Select appointment type", variant: "destructive" });
       return;
     }
-    if (currentStep === 3 && (!selectedDate || !selectedTime)) {
-      toast({ title: "Select date & time", variant: "destructive" });
-      return;
+    if (currentStep === 3) {
+      if (!selectedDate || !selectedTime) {
+        toast({ title: "Select date & time", variant: "destructive" });
+        return;
+      }
+      if (isSlotPassed(selectedTime)) {
+        toast({ title: "Selected time slot has already passed", variant: "destructive" });
+        return;
+      }
     }
     if (currentStep === 4) {
       if (!petName.trim() || !petType.trim() || !intakeForm.reason.trim()) {
@@ -361,12 +384,12 @@ export default function BookTherapist() {
                       {Object.keys(dbSlots).map((time) => (
                         <Button
                           key={time}
-                          disabled={dbSlots[time]}
+                          disabled={dbSlots[time] || isSlotPassed(time)}
                           variant={
                             selectedTime === time ? "default" : "outline"
                           }
                           onClick={() => setSelectedTime(time)}
-                          className={dbSlots[time] ? "opacity-50 cursor-not-allowed" : ""}
+                          className={dbSlots[time] || isSlotPassed(time) ? "opacity-50 cursor-not-allowed" : ""}
                         >
                           {time}
                         </Button>

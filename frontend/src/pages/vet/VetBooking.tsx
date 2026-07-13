@@ -21,6 +21,27 @@ const VetBooking = () => {
   const [hasSlots, setHasSlots] = useState(false);
   const [loadingVet, setLoadingVet] = useState(true);
 
+  const isSlotPassed = (slotTime: string) => {
+    if (!date) return false;
+    const now = new Date();
+    
+    // Format current date to yyyy-MM-dd
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const formattedToday = `${year}-${month}-${day}`;
+
+    if (date === formattedToday) {
+      const [slotHour, slotMin] = slotTime.split(":").map(Number);
+      const currentHour = now.getHours();
+      const currentMin = now.getMinutes();
+
+      if (slotHour < currentHour) return true;
+      if (slotHour === currentHour && slotMin < currentMin) return true;
+    }
+    return false;
+  };
+
   // Form states
   const [petName, setPetName] = useState("");
   const [petType, setPetType] = useState("");
@@ -69,6 +90,11 @@ const VetBooking = () => {
   const bookSlot = async (time: string) => {
     if (!date) {
       toast({ title: "Please select a date first", variant: "destructive" });
+      return;
+    }
+
+    if (isSlotPassed(time)) {
+      toast({ title: "Selected time slot has already passed", variant: "destructive" });
       return;
     }
 
@@ -210,10 +236,10 @@ const VetBooking = () => {
                     {Object.keys(slots).map((time) => (
                       <button
                         key={time}
-                        disabled={slots[time] || loading}
+                        disabled={slots[time] || loading || isSlotPassed(time)}
                         onClick={() => bookSlot(time)}
                         className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
-                          slots[time]
+                          slots[time] || isSlotPassed(time)
                             ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-800"
                             : "bg-blue-50 border-blue-200 hover:bg-blue-600 hover:text-white text-blue-600 hover:scale-[1.02] dark:bg-blue-950/20"
                         }`}
