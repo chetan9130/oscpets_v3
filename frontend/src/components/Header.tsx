@@ -72,6 +72,12 @@ const Header = () => {
             Products
           </a>
           <a
+            href="/breeding-match"
+            className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
+          >
+            Breeding
+          </a>
+          <a
             href="/vets"
             className="text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-osc-blue dark:hover:text-blue-400 transition-colors tracking-wide uppercase"
           >
@@ -156,6 +162,13 @@ const Header = () => {
             onClick={toggleMobileMenu}
           >
             Work (Store)
+          </a>
+          <a
+            href="/breeding-match"
+            className="text-lg font-bold tracking-tight text-gray-800 dark:text-gray-200 hover:text-osc-blue"
+            onClick={toggleMobileMenu}
+          >
+            Breeding
           </a>
           <a
             href="/vets"

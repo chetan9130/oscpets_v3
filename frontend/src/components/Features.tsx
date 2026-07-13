@@ -63,19 +63,19 @@ const Features = () => {
       number: "3️⃣",
       link: "/adoption-marketplace"
     },
-    // {
-    //   icon: <PawPrint className="w-8 h-8" />,
-    //   title: "Breeding Matchmaking",
-    //   description: "AI-driven tools for safe, responsible pet breeding.",
-    //   number: "4️⃣",
-    //   link: "/breeding-match"
-    // },
     {
-     icon: <HeartHandshake className="w-8 h-8" />,
-  title: "Vets",
-  description: "Book appointments with professional veterinarians.",
-  number: "4️⃣",
-  link: "/vets"
+      icon: <PawPrint className="w-8 h-8" />,
+      title: "Breeding Matchmaking",
+      description: "Tinder for pets! Find breeding matches easily.",
+      number: "4️⃣",
+      link: "/breeding-match"
+    },
+    {
+      icon: <Stethoscope className="w-8 h-8" />,
+      title: "Vets",
+      description: "Book appointments with professional veterinarians.",
+      number: "5️⃣",
+      link: "/vets"
     }
   ];
 
@@ -95,7 +95,7 @@ const Features = () => {
         </div>
 
         {/* Features Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-12">
           {features.map((feature, index) => (
             <Link
               key={index}
