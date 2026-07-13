@@ -25,7 +25,14 @@ const AddPetForMating = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post("/pets", form);
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const petPayload = {
+        ...form,
+        photo: form.image, // map to photo field in database schema
+        type: "Dog",       // default type
+        ownerId: user._id || "" // associate with logged-in user
+      };
+      await axios.post("/pets", petPayload);
       alert("Pet added successfully!");
 
       setForm({

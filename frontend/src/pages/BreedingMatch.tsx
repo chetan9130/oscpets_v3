@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { API_URL as API } from "@/lib/utils";
 import {
   Heart,
   X,
@@ -315,7 +316,16 @@ const PetMatchmaking = () => {
         const allPets = res.data || [];
         
         // Find User's Pets
-        const userRegisteredPets = allPets.filter((p: any) => p.ownerId === userObj._id);
+        const userRegisteredPets = allPets
+          .filter((p: any) => p.ownerId === userObj._id)
+          .map((p: any) => ({
+            ...p,
+            photo: p.photo
+              ? (p.photo.startsWith("http") || p.photo.startsWith("data:")
+                  ? p.photo
+                  : `${API}/${p.photo}`)
+              : "https://placehold.co/400x500?text=Pet"
+          }));
         setUserPets(userRegisteredPets);
         
         if (userRegisteredPets.length > 0) {
@@ -344,7 +354,11 @@ const PetMatchmaking = () => {
           .filter((p: any) => p.ownerId !== userObj._id)
           .map((p: any) => ({
             ...p,
-            photo: p.photo ? p.photo : "https://placehold.co/400x500?text=Pet",
+            photo: p.photo
+              ? (p.photo.startsWith("http") || p.photo.startsWith("data:")
+                  ? p.photo
+                  : `${API}/${p.photo}`)
+              : "https://placehold.co/400x500?text=Pet",
             ownerName: p.ownerName || "Pet Parent"
           }));
 
