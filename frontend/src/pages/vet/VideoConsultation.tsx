@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { io, Socket } from "socket.io-client";
 import { Helmet } from "react-helmet-async";
 import axios from "../../lib/axios";
@@ -43,6 +43,8 @@ const VideoConsultation: React.FC = () => {
   const { appointmentId } = useParams<{ appointmentId: string }>();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const roleParam = searchParams.get("role");
 
   // User details
   const [role, setRole] = useState<"vet" | "user" | "">("");
@@ -84,21 +86,34 @@ const VideoConsultation: React.FC = () => {
     const vetStored = localStorage.getItem("vet");
     const userStored = localStorage.getItem("user");
     
-    if (vetStored) {
+    if (roleParam === "vet" && vetStored) {
       const vetObj = JSON.parse(vetStored);
       setRole("vet");
       setUserId(vetObj._id);
       setUserName(vetObj.name);
-    } else if (userStored) {
+    } else if (roleParam === "user" && userStored) {
       const userObj = JSON.parse(userStored);
       setRole("user");
       setUserId(userObj._id);
       setUserName(`${userObj.firstName || ""} ${userObj.lastName || ""}`.trim() || "Pet Owner");
     } else {
-      toast({ title: "Authorization required to join call", variant: "destructive" });
-      navigate("/login");
+      // Fallback in case query param is missing
+      if (vetStored && (!roleParam || roleParam === "vet")) {
+        const vetObj = JSON.parse(vetStored);
+        setRole("vet");
+        setUserId(vetObj._id);
+        setUserName(vetObj.name);
+      } else if (userStored && (!roleParam || roleParam === "user")) {
+        const userObj = JSON.parse(userStored);
+        setRole("user");
+        setUserId(userObj._id);
+        setUserName(`${userObj.firstName || ""} ${userObj.lastName || ""}`.trim() || "Pet Owner");
+      } else {
+        toast({ title: "Authorization required to join call", variant: "destructive" });
+        navigate("/login");
+      }
     }
-  }, []);
+  }, [roleParam]);
 
   // Fetch Appointment Details
   useEffect(() => {

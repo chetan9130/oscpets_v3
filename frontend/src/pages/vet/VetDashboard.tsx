@@ -85,7 +85,7 @@ const VetDashboard = () => {
         await axios.put(`/appointments/${appt._id}`, { status: "in-progress" });
         toast({ title: "Room initiated! Client can join now." });
       }
-      window.location.href = `/video-consultation/${appt._id}`;
+      window.location.href = `/video-consultation/${appt._id}?role=vet`;
     } catch (err) {
       toast({ title: "Failed to initiate call", variant: "destructive" });
     }

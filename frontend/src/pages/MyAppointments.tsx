@@ -235,7 +235,7 @@ const UserAppointments = () => {
                     <div className="pt-3 border-t border-gray-100/60 dark:border-gray-800/40 flex flex-col gap-2 w-full">
                       {a.status === "in-progress" && (
                         <Button
-                          onClick={() => navigate(`/video-consultation/${a._id}`)}
+                          onClick={() => navigate(`/video-consultation/${a._id}?role=user`)}
                           className="w-full font-bold text-xs bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-95 text-white flex items-center justify-center gap-1.5 py-2 h-auto rounded-xl animate-pulse shadow-md shadow-emerald-500/10"
                         >
                           <Video size={13} /> Join Video Consultation
