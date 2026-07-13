@@ -61,6 +61,12 @@ io.on("connection", (socket) => {
     socket.to(appointmentId).emit("prescription-draft", { prescription });
   });
 
+  // End meeting for everyone in the room
+  socket.on("end-meeting", ({ appointmentId }) => {
+    socket.to(appointmentId).emit("meeting-ended");
+    console.log(`Meeting in room ${appointmentId} ended by host`);
+  });
+
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
   });

@@ -65,6 +65,7 @@ const VideoConsultation: React.FC = () => {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const [isLocalStreamReady, setIsLocalStreamReady] = useState(false);
+  const [showEndCallModal, setShowEndCallModal] = useState(false);
 
   // Prescription states (Vet writes, User views in real-time)
   const [diagnosis, setDiagnosis] = useState("");
@@ -174,6 +175,20 @@ const VideoConsultation: React.FC = () => {
         setDiagnosis(prescription.diagnosis || "");
         setMedicines(prescription.medicines || "");
         setAdvice(prescription.advice || "");
+      }
+    });
+
+    socket.on("meeting-ended", () => {
+      toast({
+        title: "Meeting Ended",
+        description: "The host has ended this consultation.",
+        variant: "destructive"
+      });
+      cleanupStreams();
+      if (role === "vet") {
+        navigate("/vet/dashboard");
+      } else {
+        navigate("/my-appointments");
       }
     });
 
@@ -321,6 +336,7 @@ const VideoConsultation: React.FC = () => {
       
       // Update status on peer
       if (socketRef.current) {
+        socketRef.current.emit("end-meeting", { appointmentId });
         socketRef.current.emit("chat-message", {
           appointmentId,
           message: {
@@ -412,7 +428,33 @@ const VideoConsultation: React.FC = () => {
 
   const exitCall = () => {
     cleanupStreams();
-    navigate("/my-appointments");
+    if (role === "vet") {
+      navigate("/vet/dashboard");
+    } else {
+      navigate("/my-appointments");
+    }
+  };
+
+  const endCallForEveryone = async () => {
+    try {
+      await axios.put(`/appointments/${appointmentId}`, {
+        status: "completed",
+        prescription: medicines,
+        notes: diagnosis,
+      });
+
+      toast({ title: "✅ Consultation completed & ended for all!" });
+
+      if (socketRef.current) {
+        socketRef.current.emit("end-meeting", { appointmentId });
+      }
+
+      cleanupStreams();
+      navigate("/vet/dashboard");
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Failed to end session", variant: "destructive" });
+    }
   };
 
   const cleanupStreams = () => {
@@ -817,7 +859,13 @@ const VideoConsultation: React.FC = () => {
 
           {/* Leave Button */}
           <button
-            onClick={exitCall}
+            onClick={() => {
+              if (role === "vet") {
+                setShowEndCallModal(true);
+              } else {
+                exitCall();
+              }
+            }}
             className="w-14 h-12 bg-red-600 hover:bg-red-700 text-white rounded-[24px] flex items-center justify-center shadow-lg shadow-red-600/25 hover:scale-[1.05] active:scale-[0.98] transition-all"
             title="Leave Session"
           >
@@ -848,6 +896,46 @@ const VideoConsultation: React.FC = () => {
         </div>
 
       </footer>
+
+      {/* End Call Choice Modal (Google Meet style) */}
+      {showEndCallModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm animate-fade-in animate-duration-200">
+          <div className="bg-[#1E2022] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-5 mx-4">
+            <div className="space-y-1 text-center">
+              <h3 className="text-base font-bold font-sora text-white">Leave Consultation</h3>
+              <p className="text-xs text-gray-400">
+                Would you like to just leave the call, or end it completely for everyone?
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                onClick={endCallForEveryone}
+                className="w-full py-3 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-md transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
+              >
+                <PhoneOff size={14} /> End Call for Everyone
+              </button>
+              
+              <button
+                onClick={() => {
+                  setShowEndCallModal(false);
+                  exitCall();
+                }}
+                className="w-full py-3 bg-[#303134] hover:bg-[#3c4043] text-gray-200 hover:text-white text-xs font-bold rounded-xl transition-all active:scale-[0.99]"
+              >
+                Just Leave Call
+              </button>
+
+              <button
+                onClick={() => setShowEndCallModal(false)}
+                className="w-full py-2.5 text-xs font-semibold text-gray-400 hover:text-white transition-all mt-1"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
