@@ -197,7 +197,7 @@ router.get("/appointments/vet/:vetId", async (req, res) => {
     const appointments = await Appointment.find({
       vetId: new mongoose.Types.ObjectId(vetId),
     })
-      .sort({ date: 1 })
+      .sort({ createdAt: -1 })
       .populate("vetId", "name");
 
     res.json(appointments);
