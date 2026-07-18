@@ -78,7 +78,7 @@ const Hero = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           
           {/* LEFT COLUMN: Text and Actions */}
-          <div className="lg:col-span-7 space-y-6 md:space-y-7">
+          <div className="lg:col-span-7 space-y-6 md:space-y-7 order-2 lg:order-1">
             
             {/* Sparkle Badge */}
             {/* <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#E5EFFF] border border-[#BFDBFE]/60 text-xs font-black text-[#0066FF] shadow-sm animate-fade-in">
@@ -206,7 +206,7 @@ const Hero = () => {
           </div>
 
           {/* RIGHT COLUMN: Studio Image & Floating Badges */}
-          <div className="lg:col-span-5 relative flex justify-center lg:justify-end mt-10 lg:mt-0">
+          <div className="lg:col-span-5 relative flex justify-center lg:justify-end mt-10 lg:mt-0 order-1 lg:order-2">
             
             <div className="relative z-10 w-full max-w-[420px] flex items-end">
               
