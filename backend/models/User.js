@@ -38,6 +38,16 @@ const UserSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    isSeller: {
+      type: Boolean,
+      default: false,
+    },
+    sellerDetails: {
+      shopName: { type: String, default: "" },
+      businessPhone: { type: String, default: "" },
+      businessEmail: { type: String, default: "" },
+      businessAddress: { type: String, default: "" },
+    },
   },
   { timestamps: true }
 );

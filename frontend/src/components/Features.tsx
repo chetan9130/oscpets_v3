@@ -1,139 +1,131 @@
-import { useRef, useEffect } from 'react';
-import { Bot, BookAudio, HeartHandshake, PawPrint, ShoppingCart, Stethoscope } from 'lucide-react';
-import { Button } from './ui/button';
+import { Bot, Heart, ShoppingBag, Stethoscope, Scissors, Shield, GraduationCap, Users, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const Features = () => {
-
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const featureRefs = useRef<(HTMLElement | null)[]>([]);
-
-  useEffect(() => {
-    const observerOptions = {
-      root: null,
-      rootMargin: '0px',
-      threshold: 0.1,
-    };
-
-    const observerCallback = (entries: IntersectionObserverEntry[]) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('animate-fade-in');
-        }
-      });
-    };
-
-    const observer = new IntersectionObserver(observerCallback, observerOptions);
-
-    if (sectionRef.current) {
-      observer.observe(sectionRef.current);
-    }
-
-    featureRefs.current.forEach((ref) => {
-      if (ref) {
-        observer.observe(ref);
-      }
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
-  const features = [
+  const services = [
     {
-      icon: <Bot className="w-8 h-8" />,
+      icon: <Bot className="w-6 h-6 text-blue-600" />,
+      iconBg: "bg-blue-50",
       title: "AI Pet Assistant",
-      description: "Get instant answers to your pet care questions.",
-      number: "1️⃣",
+      description: "Get instant answers, breed recommendations & pet advice.",
       link: "/chat"
     },
-   
     {
-      icon: <ShoppingCart className="w-8 h-8" />,
-      title: "Pet Products",
-      description: "A diverse range of accessories for online purchase.",
-      number: "2️⃣",
-      link: "/store"
-    },
-    {
-      icon: <HeartHandshake className="w-8 h-8" />,
+      icon: <Heart className="w-6 h-6 text-rose-500" />,
+      iconBg: "bg-rose-50",
       title: "Pet Adoption & Marketplace",
-      description: "Adopt, buy, or sell pets responsibly and easily.",
-      number: "3️⃣",
+      description: "Adopt or buy pets from verified breeders and shelters.",
       link: "/adoption-marketplace"
     },
     {
-      icon: <PawPrint className="w-8 h-8" />,
-      title: "Breeding Matchmaking",
-      description: "Tinder for pets! Find breeding matches easily.",
-      number: "4️⃣",
-      link: "/breeding-match"
+      icon: <ShoppingBag className="w-6 h-6 text-green-600" />,
+      iconBg: "bg-green-50",
+      title: "Pet Products Store",
+      description: "Shop premium food, toys, accessories & health essentials.",
+      link: "/store"
     },
     {
-      icon: <Stethoscope className="w-8 h-8" />,
-      title: "Vets",
-      description: "Book appointments with professional veterinarians.",
-      number: "5️⃣",
+      icon: <Stethoscope className="w-6 h-6 text-purple-600" />,
+      iconBg: "bg-purple-50",
+      title: "Veterinary Appointments",
+      description: "Book online consultations with certified vets.",
       link: "/vets"
+    },
+    {
+      icon: <Scissors className="w-6 h-6 text-amber-500" />,
+      iconBg: "bg-amber-50",
+      title: "Grooming Services",
+      description: "Professional grooming & hygiene care for all breeds.",
+      link: "/grooming-vet"
+    },
+    {
+      icon: <Shield className="w-6 h-6 text-sky-500" />,
+      iconBg: "bg-sky-50",
+      title: "Vaccination & Health Records",
+      description: "Keep digital health records & get timely reminders.",
+      link: "/userprofile"
+    },
+    {
+      icon: <GraduationCap className="w-6 h-6 text-orange-500" />,
+      iconBg: "bg-orange-50",
+      title: "Pet Training",
+      description: "Connect with expert trainers for behavior & skill development.",
+      link: "#"
+    },
+    {
+      icon: <Users className="w-6 h-6 text-pink-500" />,
+      iconBg: "bg-pink-50",
+      title: "Pet Community",
+      description: "Join a loving community of pet parents & share experiences.",
+      link: "https://chat.whatsapp.com/invite-link"
     }
   ];
 
   return (
-    <section id="features" className="section-padding bg-transparent">
-      <div className="container-custom">
-        {/* Section Header */}
-        <div ref={sectionRef} className="text-center mb-16 animated-element space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50/80 dark:bg-blue-950/30 border border-blue-100/50 dark:border-blue-900/30 text-xs font-bold text-blue-600 dark:text-blue-400 mb-2">
-            Features
+    <section id="features" className="py-20 bg-[#FAFBFD]">
+      <div className="max-w-7xl mx-auto px-4 md:px-8">
+        
+        {/* Section Label, Title & Subtitle */}
+        <div className="text-center mb-16 space-y-4">
+          <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-xs font-bold text-[#0066FF] shadow-sm">
+            <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+              <circle cx="7.5" cy="11.5" r="2" />
+              <circle cx="10.5" cy="8.5" r="2" />
+              <circle cx="13.5" cy="8.5" r="2" />
+              <circle cx="16.5" cy="11.5" r="2" />
+            </svg>
+            <span>Our Services</span>
           </div>
-          <h2 className="heading-lg">Why OSCPETS?</h2>
-          <p className="text-lg text-gray-500 dark:text-gray-400 max-w-2xl mx-auto font-medium">
-            We're building the ultimate tech-powered platform for pet parents in India, simplifying pet care 
-            by combining innovative technology with trusted products and services.
+          
+          <h2 className="text-3xl md:text-4xl font-extrabold text-[#002244] tracking-tight">
+            Everything Your Pet Needs, <span className="text-[#0066FF]">All in One Place</span>
+          </h2>
+          
+          <p className="text-[#475569] text-base font-semibold max-w-2xl mx-auto leading-relaxed">
+            Discover intelligent pet care services designed to simplify every step of your pet parenting journey.
           </p>
         </div>
 
-        {/* Features Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-12">
-          {features.map((feature, index) => (
-            <Link
-              key={index}
-              to={feature.link}
-              ref={(el) => (featureRefs.current[index] = el)}
-              className="feature-card animated-element border border-white/40 dark:border-gray-700/20 hover:scale-[1.03] transition-all duration-300"
-              style={{ animationDelay: `${0.2 + index * 0.1}s` }}
-            >
-              <div className="absolute top-4 right-4 text-xs font-bold opacity-40">{feature.number}</div>
-              <div className="feature-icon-container bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 text-blue-600 dark:text-blue-400">
-                {feature.icon}
-              </div>
-              <h3 className="text-xl font-bold font-sora mb-2">{feature.title}</h3>
-              <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed">{feature.description}</p>
-            </Link>
-          ))}
+        {/* Services Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {services.map((service, index) => {
+            const isExternal = service.link.startsWith("http") || service.link === "#";
+            const CardWrapper = isExternal ? 'a' : Link;
+            const linkProps = isExternal 
+              ? { href: service.link, target: service.link.startsWith("http") ? "_blank" : undefined, rel: "noopener noreferrer" } 
+              : { to: service.link };
+
+            return (
+              <CardWrapper
+                key={index}
+                {...(linkProps as any)}
+                className="group bg-white rounded-3xl border border-gray-100 p-6 flex flex-col justify-between h-[210px] shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-pointer relative"
+              >
+                <div>
+                  {/* Icon Circle */}
+                  <div className={`w-12 h-12 rounded-full ${service.iconBg} flex items-center justify-center mb-4 shrink-0`}>
+                    {service.icon}
+                  </div>
+                  
+                  {/* Title & Description */}
+                  <h3 className="text-[17px] font-black text-[#002244] group-hover:text-[#0066FF] transition-colors mb-2 leading-snug">
+                    {service.title}
+                  </h3>
+                  <p className="text-[#64748B] text-[13px] leading-relaxed font-bold font-sans">
+                    {service.description}
+                  </p>
+                </div>
+
+                {/* Arrow Icon at bottom right */}
+                <div className="absolute bottom-5 right-5 text-gray-300 group-hover:text-[#0066FF] group-hover:translate-x-0.5 transition-all">
+                  <ArrowRight size={18} />
+                </div>
+              </CardWrapper>
+            );
+          })}
         </div>
 
-        {/* Follow OSCPETS Button */}
-        <div
-          className="text-center mt-8 mb-6 animated-element"
-          ref={(el) => (featureRefs.current[features.length] = el)}
-          style={{ animationDelay: `${0.2 + features.length * 0.1}s` }}
-        >
-          <a
-            href="https://docs.google.com/forms/d/e/1FAIpQLSfvJgfxXnMjH989BrdP_4Hcbn6Af1yO152U5yPQZnFACDc57g/viewform?usp=dialog"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block"
-          >
-            <button className="btn-primary flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10 text-base py-4 px-8">
-              <BookAudio className="w-5 h-5" /> Follow OSCPETS Now - Get Free Pet Care Ebooks
-            </button>
-          </a>
-          <p className="text-sm text-gray-400 dark:text-gray-500 mt-4 font-medium">
-            Fill the form to receive updates when we launch and get free pet care ebooks!
-          </p>
-        </div>
       </div>
     </section>
   );

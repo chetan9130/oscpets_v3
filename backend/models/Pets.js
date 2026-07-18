@@ -15,6 +15,10 @@ const petSchema = new mongoose.Schema({
     medicalNotes: String,
     photo: String,        // Path to the pet's photo
     ownerId: String,      // User ID of the owner
+    postedForBreeding: { type: Boolean, default: false },
+    isForSale: { type: Boolean, default: false },
+    price: { type: Number, default: 0 },
+    isForAdoption: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now },
 });
 

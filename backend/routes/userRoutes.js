@@ -103,6 +103,8 @@ router.post("/login", async (req, res) => {
         lastName: user.lastName,
         phone: user.phone,
         email: user.email,
+        isSeller: user.isSeller || false,
+        sellerDetails: user.sellerDetails || {}
       },
     });
   } catch (err) {
@@ -174,9 +176,61 @@ router.put("/users/:id", async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName,
         email: user.email,
-        phone: user.phone
+        phone: user.phone,
+        isSeller: user.isSeller || false,
+        sellerDetails: user.sellerDetails || {}
       }
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Become a Seller
+router.post("/users/:id/become-seller", async (req, res) => {
+  try {
+    const { shopName, businessPhone, businessEmail, businessAddress } = req.body;
+    
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      {
+        isSeller: true,
+        sellerDetails: {
+          shopName: shopName || "",
+          businessPhone: businessPhone || "",
+          businessEmail: businessEmail || "",
+          businessAddress: businessAddress || ""
+        }
+      },
+      { new: true }
+    );
+
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    res.json({
+      success: true,
+      message: "Registered as a seller successfully",
+      user: {
+        _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone,
+        isSeller: user.isSeller,
+        sellerDetails: user.sellerDetails
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get User Details (excluding password)
+router.get("/users/:id", async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select("-password");
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json(user);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

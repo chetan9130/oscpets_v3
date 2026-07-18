@@ -68,9 +68,9 @@ const config = {
         sm: "8px",
       },
       fontFamily: {
-        sans: ["Inter", ...fontFamily.sans],
-        sora: ["Sora", "sans-serif"],
-        nunito: ["Inter", "sans-serif"], // Fallback alias so existing nunito classes render as Inter!
+        sans: ["Outfit", "Inter", ...fontFamily.sans],
+        sora: ["Outfit", "Sora", "sans-serif"],
+        nunito: ["Outfit", "sans-serif"],
       },
       keyframes: {
         "accordion-down": {

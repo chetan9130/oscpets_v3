@@ -31,9 +31,7 @@ import VendorDashboard from "./pages/vendor/VendorDashboard";
 import VetDashboard from "./pages/vet/VetDashboard";
 import VetBooking from "./pages/vet/VetBooking";
 import VideoConsultation from "./pages/vet/VideoConsultation";
-
-
-
+import Contact from "./pages/Contact";
 
 const App = () => {
   const [queryClient] = useState(() => new QueryClient());
@@ -87,6 +85,7 @@ const App = () => {
               <Route path="/product/:id" element={<ProductDetails />} />
               <Route path="/my-appointments" element={<MyAppointments />} />
               <Route path="/userprofile" element={<UserProfile />} />
+              <Route path="/contact" element={<Contact />} />
             </Routes>
           </BrowserRouter>
         </div>

@@ -11,6 +11,10 @@ router.post("/pets", upload.single("photo"), async (req, res) => {
       photo: req.file ? upload.getBase64(req.file) : "",
       vaccinated: req.body.vaccinated === "true" || req.body.vaccinated === true,
       dewormed: req.body.dewormed === "true" || req.body.dewormed === true,
+      postedForBreeding: req.body.postedForBreeding === "true" || req.body.postedForBreeding === true,
+      isForSale: req.body.isForSale === "true" || req.body.isForSale === true,
+      price: req.body.price ? Number(req.body.price) : 0,
+      isForAdoption: req.body.isForAdoption === "true" || req.body.isForAdoption === true,
     };
 
     const pet = new Pet(petData);
@@ -25,7 +29,17 @@ router.post("/pets", upload.single("photo"), async (req, res) => {
 // Get all pets
 router.get("/pets", async (req, res) => {
   try {
-    const pets = await Pet.find().sort({ createdAt: -1 });
+    const filter = {};
+    if (req.query.isForSale !== undefined) {
+      filter.isForSale = req.query.isForSale === "true";
+    }
+    if (req.query.isForAdoption !== undefined) {
+      filter.isForAdoption = req.query.isForAdoption === "true";
+    }
+    if (req.query.ownerId !== undefined) {
+      filter.ownerId = req.query.ownerId;
+    }
+    const pets = await Pet.find(filter).sort({ createdAt: -1 });
     res.json(pets);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch pets" });
@@ -64,6 +78,18 @@ router.put("/pets/:id", upload.single("photo"), async (req, res) => {
     }
     if (req.body.dewormed !== undefined) {
       updatedData.dewormed = req.body.dewormed === "true" || req.body.dewormed === true;
+    }
+    if (req.body.postedForBreeding !== undefined) {
+      updatedData.postedForBreeding = req.body.postedForBreeding === "true" || req.body.postedForBreeding === true;
+    }
+    if (req.body.isForSale !== undefined) {
+      updatedData.isForSale = req.body.isForSale === "true" || req.body.isForSale === true;
+    }
+    if (req.body.price !== undefined) {
+      updatedData.price = req.body.price ? Number(req.body.price) : 0;
+    }
+    if (req.body.isForAdoption !== undefined) {
+      updatedData.isForAdoption = req.body.isForAdoption === "true" || req.body.isForAdoption === true;
     }
 
     const updatedPet = await Pet.findByIdAndUpdate(req.params.id, updatedData, { new: true });

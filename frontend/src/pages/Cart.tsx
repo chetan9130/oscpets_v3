@@ -4,18 +4,21 @@ import axios from "../lib/axios";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Minus, Plus, Trash2, ShoppingBag, MapPin, PlusCircle, ArrowRight, User } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, MapPin, PlusCircle, ArrowLeft, ShieldCheck, FileText, ShoppingCart } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { API_URL as API } from "@/lib/utils";
+
 interface CartItem {
   _id: string;
   vendorId: string;
   name: string;
   price: number;
   qty: number;
+  description?: string;
+  category?: string;
+  imageUrl?: string;
 }
 
 interface Address {
@@ -55,20 +58,22 @@ const Cart = () => {
     }
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem("cart", JSON.stringify(cart));
-  }, [cart]);
+  const saveCart = (newCart: CartItem[]) => {
+    setCart(newCart);
+    localStorage.setItem("cart", JSON.stringify(newCart));
+    window.dispatchEvent(new Event("cartUpdated"));
+  };
 
   const updateQty = (id: string, change: number) => {
-    setCart((prev) =>
-      prev.map((i) =>
-        i._id === id ? { ...i, qty: Math.max(1, i.qty + change) } : i
-      )
+    const updated = cart.map((i) =>
+      i._id === id ? { ...i, qty: Math.max(1, i.qty + change) } : i
     );
+    saveCart(updated);
   };
 
   const removeItem = (id: string) => {
-    setCart((prev) => prev.filter((i) => i._id !== id));
+    const filtered = cart.filter((i) => i._id !== id);
+    saveCart(filtered);
     toast({ title: "Item removed from cart" });
   };
 
@@ -126,6 +131,7 @@ const Cart = () => {
       });
 
       localStorage.removeItem("cart");
+      window.dispatchEvent(new Event("cartUpdated"));
       setCart([]);
       toast({ title: "Order placed successfully 🎉" });
       navigate("/myorders");
@@ -142,109 +148,149 @@ const Cart = () => {
   const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
 
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-955 dark:via-gray-900 dark:to-blue-955/20 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50/50 flex flex-col font-sans">
       <Helmet>
         <title>Shopping Cart | OSCPETS</title>
       </Helmet>
       <Header />
-      
-      {/* Background Blobs */}
-      <div className="absolute inset-0 overflow-hidden -z-10 pointer-events-none">
-        <div className="absolute top-[15%] right-[10%] w-[30rem] h-[30rem] rounded-full bg-blue-100/40 dark:bg-blue-900/10 blur-3xl" />
-        <div className="absolute bottom-[20%] left-[5%] w-[35rem] h-[35rem] rounded-full bg-cyan-50/30 dark:bg-cyan-950/10 blur-3xl" />
-      </div>
 
-      <main className="flex-grow pt-28 pb-16 px-4 max-w-5xl mx-auto w-full">
+      <main className="flex-grow pt-28 pb-16 px-4 max-w-7xl mx-auto w-full">
         
-        {/* Title */}
-        <div className="mb-10 text-center md:text-left">
-          <h1 className="text-3xl md:text-4xl font-bold font-sora text-osc-slate dark:text-white">Shopping Cart</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1.5 font-medium">
-            Review your items and complete checkout with your delivery details.
-          </p>
+        {/* Title and Continue Shopping Row */}
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-[#0066FF] shrink-0 shadow-sm border border-blue-100/50">
+              <ShoppingCart size={28} />
+            </div>
+            <div>
+              <h1 className="text-3xl font-black text-[#002244] font-sora">Shopping Cart</h1>
+              <p className="text-gray-400 text-sm mt-0.5 font-bold">
+                Review your items and complete checkout with your delivery details.
+              </p>
+            </div>
+          </div>
+          
+          <Link 
+            to="/store" 
+            className="flex items-center gap-1.5 text-[#0066FF] hover:text-[#0052CC] font-extrabold text-sm px-4 py-2 bg-white rounded-xl border border-gray-150 shadow-sm hover:shadow transition-all"
+          >
+            <ArrowLeft size={16} /> Continue Shopping
+          </Link>
         </div>
 
         {cart.length === 0 ? (
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="glass-card p-12 text-center border border-white/40 dark:border-gray-700/20 max-w-xl mx-auto space-y-6"
+            className="bg-white p-12 text-center border border-gray-100 rounded-3xl max-w-xl mx-auto space-y-6 shadow-sm"
           >
-            <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 flex items-center justify-center text-osc-blue">
+            <div className="w-16 h-16 mx-auto rounded-full bg-blue-50 flex items-center justify-center text-[#0066FF]">
               <ShoppingBag size={32} />
             </div>
             <div className="space-y-2">
-              <h2 className="text-xl font-bold font-sora">Your Cart is Empty</h2>
-              <p className="text-sm text-gray-500 max-w-xs mx-auto">
+              <h2 className="text-xl font-black text-[#002244] font-sora">Your Cart is Empty</h2>
+              <p className="text-sm text-gray-500 max-w-xs mx-auto font-semibold">
                 Explore the OSCPETS store to find premium accessories, food, and toys for your pet.
               </p>
             </div>
-            <Link to="/store" className="btn-primary inline-flex items-center gap-2 transform hover:scale-[1.02] transition-transform">
-              Explore Store <ArrowRight size={16} />
+            <Link to="/store" className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-extrabold text-sm px-6 py-3 rounded-full shadow-md inline-flex items-center gap-2 transition-colors">
+              Explore Store <ArrowLeft size={16} className="rotate-180" />
             </Link>
           </motion.div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
-            {/* CART ITEMS LIST */}
+            {/* LEFT COLUMN: ITEMS LIST */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-6">
-                <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white">Items in Cart</h2>
+              <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-5">
+                <h2 className="text-lg font-black text-[#002244] border-b border-gray-100 pb-3">
+                  Items in Cart ({cart.length})
+                </h2>
                 
-                <div className="divide-y divide-gray-100 dark:divide-gray-750 space-y-4">
+                <div className="space-y-5 divide-y divide-gray-100">
                   {cart.map((item, idx) => (
-                    <div key={item._id} className={`flex items-center justify-between gap-4 ${idx > 0 ? "pt-4" : ""}`}>
-                      <div className="space-y-1">
-                        <h3 className="font-bold text-base text-osc-slate dark:text-white leading-tight">{item.name}</h3>
-                        <p className="text-sm text-gray-400 font-bold">₹{item.price.toLocaleString()}</p>
+                    <div key={item._id} className={`flex items-start gap-4 ${idx > 0 ? "pt-5" : ""}`}>
+                      
+                      {/* Product Image */}
+                      <div className="w-24 h-24 rounded-2xl bg-slate-50 border border-gray-100 flex items-center justify-center overflow-hidden shrink-0">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl.startsWith("http") ? item.imageUrl : `${API}/${item.imageUrl}`}
+                            alt={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <ShoppingBag className="w-8 h-8 text-gray-300" />
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        {/* Qty controller pill */}
-                        <div className="flex items-center bg-gray-50 dark:bg-gray-900 border border-gray-150/80 dark:border-gray-700 p-1 rounded-full shadow-sm">
+                      {/* Item Details */}
+                      <div className="flex-grow min-w-0 space-y-1.5">
+                        <span className="inline-block px-2.5 py-0.5 rounded bg-blue-50 text-[#0066FF] text-[9px] font-black uppercase tracking-wider">
+                          {item.category || "TOYS"}
+                        </span>
+                        
+                        <h3 className="font-extrabold text-base text-[#002244] leading-tight truncate">
+                          {item.name}
+                        </h3>
+                        
+                        <p className="text-[#64748B] text-xs leading-normal font-semibold line-clamp-1">
+                          {item.description || "Premium quality pet product selected for your companion."}
+                        </p>
+                        
+                        <p className="text-base font-black text-[#002244]">
+                          ₹{item.price.toLocaleString()}
+                        </p>
+                      </div>
+
+                      {/* Actions and Stepper */}
+                      <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 self-center">
+                        {/* Stepper */}
+                        <div className="flex items-center bg-slate-50 border border-gray-200/80 p-1.5 rounded-full shadow-sm">
                           <button
                             onClick={() => updateQty(item._id, -1)}
-                            className="p-1.5 rounded-full hover:bg-white dark:hover:bg-gray-800 text-gray-500 transition-colors"
+                            className="w-6 h-6 rounded-full bg-white flex items-center justify-center text-gray-500 hover:text-[#0066FF] transition-colors shadow-sm"
                           >
-                            <Minus size={12} />
+                            <Minus size={10} />
                           </button>
-                          <span className="px-3 text-sm font-bold text-osc-slate dark:text-white">{item.qty}</span>
+                          <span className="px-3 text-xs font-black text-[#002244]">{item.qty}</span>
                           <button
                             onClick={() => updateQty(item._id, 1)}
-                            className="p-1.5 rounded-full hover:bg-white dark:hover:bg-gray-800 text-gray-500 transition-colors"
+                            className="w-6 h-6 rounded-full bg-white flex items-center justify-center text-gray-500 hover:text-[#0066FF] transition-colors shadow-sm"
                           >
-                            <Plus size={12} />
+                            <Plus size={10} />
                           </button>
                         </div>
 
-                        {/* Remove item button */}
+                        {/* Remove Button */}
                         <button
                           onClick={() => removeItem(item._id)}
-                          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-full transition-colors"
+                          className="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors"
                           title="Remove item"
                         >
                           <Trash2 size={16} />
                         </button>
                       </div>
+
                     </div>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* CHECKOUT / ADDRESS PANEL */}
+            {/* RIGHT COLUMN: DELIVERY & SUMMARY */}
             <div className="lg:col-span-5 space-y-6">
               
-              {/* Address Selection Card */}
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
-                <div className="flex justify-between items-center border-b border-gray-150/80 dark:border-gray-750 pb-3">
-                  <h3 className="text-lg font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
-                    <MapPin size={18} className="text-osc-blue" /> Delivery Address
+              {/* Delivery Address Card */}
+              <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-4">
+                <div className="flex justify-between items-center border-b border-gray-100 pb-3">
+                  <h3 className="text-[17px] font-black text-[#002244] flex items-center gap-2">
+                    <MapPin size={18} className="text-[#0066FF]" /> Delivery Address
                   </h3>
                   {addresses.length < 3 && !addingAddress && (
                     <button
                       onClick={() => setAddingAddress(true)}
-                      className="text-xs font-bold text-osc-blue flex items-center gap-1 hover:underline"
+                      className="text-xs font-extrabold text-[#0066FF] flex items-center gap-1 hover:underline"
                     >
                       <PlusCircle size={14} /> Add New
                     </button>
@@ -258,7 +304,7 @@ const Cart = () => {
                       <select
                         value={addressLabel}
                         onChange={(e) => setAddressLabel(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-semibold outline-none focus:ring-2 focus:ring-osc-blue/20"
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-100"
                       >
                         <option value="Home">Home 🏠</option>
                         <option value="Work">Work 🏢</option>
@@ -271,14 +317,14 @@ const Cart = () => {
                         value={newAddress}
                         onChange={(e) => setNewAddress(e.target.value)}
                         placeholder="House / Flat No, Pincode, City, State"
-                        className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-semibold outline-none focus:ring-2 focus:ring-osc-blue/20 h-16 resize-none"
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-100 h-16 resize-none"
                         required
                       />
                     </div>
                     <div className="flex gap-2">
                       <button
                         type="submit"
-                        className="px-4 py-2 bg-osc-blue hover:opacity-95 text-white text-xs font-bold rounded-full shadow-sm"
+                        className="px-4 py-2 bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-bold rounded-full shadow-sm"
                       >
                         Save
                       </button>
@@ -296,10 +342,10 @@ const Cart = () => {
                     {addresses.map((a) => (
                       <label
                         key={a._id}
-                        className={`flex items-start gap-3 p-3.5 rounded-[16px] border transition cursor-pointer ${
+                        className={`flex items-start gap-3 p-3.5 rounded-2xl border transition cursor-pointer ${
                           selectedAddress === a.address
-                            ? "bg-blue-50/20 border-osc-blue/50 dark:border-osc-blue"
-                            : "border-gray-100 hover:bg-gray-50/30 dark:border-gray-800"
+                            ? "bg-blue-50/10 border-blue-200 shadow-sm"
+                            : "border-gray-100 hover:bg-slate-50/50"
                         }`}
                       >
                         <input
@@ -307,55 +353,65 @@ const Cart = () => {
                           name="address"
                           checked={selectedAddress === a.address}
                           onChange={() => setSelectedAddress(a.address)}
-                          className="mt-1 text-osc-blue focus:ring-osc-blue/20"
+                          className="mt-1 text-[#0066FF] focus:ring-blue-100"
                         />
-                        <div>
-                          <span className="inline-block px-2 py-0.5 text-[9px] font-bold bg-blue-50/80 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 border border-blue-100/50 rounded-full mb-1">
+                        <div className="min-w-0">
+                          <span className="inline-block px-2.5 py-0.5 text-[9px] font-black bg-blue-50 text-[#0066FF] rounded-full mb-1 border border-blue-100/50">
                             {a.label}
                           </span>
-                          <p className="text-xs text-gray-600 dark:text-gray-300 font-semibold leading-relaxed">
+                          <p className="text-xs text-[#002244] font-semibold leading-relaxed truncate">
                             {a.address}
                           </p>
                         </div>
                       </label>
                     ))}
+                    
                     {addresses.length === 0 && (
-                      <p className="text-xs text-gray-400 text-center py-4 font-semibold">
-                        No shipping address saved. Please add one above.
-                      </p>
+                      <div className="py-6 flex flex-col items-center justify-center border border-dashed border-gray-250 rounded-2xl text-center space-y-2">
+                        <MapPin size={24} className="text-gray-300" />
+                        <p className="text-xs text-gray-400 font-bold">
+                          No shipping address saved. Please add one above.
+                        </p>
+                      </div>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Order Summary & Pay */}
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
-                <h3 className="text-lg font-bold font-sora text-osc-slate dark:text-white border-b border-gray-150 pb-3">
-                  Payment Summary
+              {/* Payment Summary & Checkout Card */}
+              <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm space-y-4">
+                <h3 className="text-[17px] font-black text-[#002244] border-b border-gray-100 pb-3 flex items-center gap-2">
+                  <FileText size={18} className="text-gray-400" /> Payment Summary
                 </h3>
 
-                <div className="space-y-2.5">
-                  <div className="flex justify-between text-sm text-gray-500 font-medium">
+                <div className="space-y-3 font-semibold text-[#475569] text-sm">
+                  <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span>₹{total.toLocaleString()}</span>
+                    <span className="text-[#002244] font-bold">₹{total.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between text-sm text-gray-500 font-medium">
+                  <div className="flex justify-between">
                     <span>Shipping fee</span>
-                    <span className="text-green-600 font-bold">FREE</span>
+                    <span className="text-green-500 font-extrabold">FREE</span>
                   </div>
                   
-                  <div className="border-t border-gray-100 dark:border-gray-750 pt-3 flex justify-between items-center font-bold text-lg text-osc-slate dark:text-white">
+                  <div className="border-t border-gray-100 pt-3 flex justify-between items-center font-black text-lg text-[#002244]">
                     <span>Total Amount</span>
-                    <span className="font-sora">₹{total.toLocaleString()}</span>
+                    <span className="font-sora text-xl">₹{total.toLocaleString()}</span>
                   </div>
                 </div>
 
+                {/* Checkout Button */}
                 <button
                   onClick={checkout}
-                  className="btn-primary w-full py-4 flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform shadow-lg shadow-blue-500/10 text-base font-bold mt-4"
+                  className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-extrabold py-4 px-6 rounded-full w-full flex items-center justify-center gap-2 shadow-lg shadow-blue-500/10 hover:shadow-blue-500/15 hover:scale-[1.01] transition-all text-base mt-6"
                 >
-                  Confirm & Place Order
+                  <ShieldCheck size={18} /> Confirm & Place Order
                 </button>
+
+                <p className="text-center text-[10px] text-gray-400 font-bold flex items-center justify-center gap-1 mt-3">
+                  <ShieldCheck size={12} className="text-green-500" />
+                  Secure checkout. 100% safe & trusted.
+                </p>
               </div>
 
             </div>

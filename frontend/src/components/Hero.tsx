@@ -1,161 +1,294 @@
-import { useEffect, useRef, useState } from "react";
-import { Smartphone, Instagram } from "lucide-react";
+import { Sparkles, Check, Calendar, MessageSquare, Star } from "lucide-react";
+import { Link } from "react-router-dom";
+
+const IndiaFlag = () => (
+  <svg className="w-5 h-3.5 rounded-[1px] shadow-sm border border-gray-100 shrink-0" viewBox="0 0 900 600" xmlns="http://www.w3.org/2000/svg">
+    <rect width="900" height="200" fill="#FF9933" />
+    <rect y="200" width="900" height="200" fill="#FFFFFF" />
+    <rect y="400" width="900" height="200" fill="#128807" />
+    <circle cx="450" cy="300" r="70" fill="#000080" />
+    <circle cx="450" cy="300" r="50" fill="#FFFFFF" />
+    <circle cx="450" cy="300" r="15" fill="#000080" />
+  </svg>
+);
 
 const Hero = () => {
-  const heroRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
-  const imageRef = useRef<HTMLDivElement>(null);
-  const ctaRef = useRef<HTMLDivElement>(null);
-
-  // Text animation keywords
-  const keywords = ["Buy 🛍️", "Sell 📦", "Adopt 🐶"];
-  const finalName = "OSCPETS";
-
-  const [index, setIndex] = useState(0);
-  const [showFinal, setShowFinal] = useState(false);
-
-  // Hero images (fade slider)
-  const images = [
-    "/lovable-uploads/dog2.png",
-    "/lovable-uploads/vets.jpg",
-    "/lovable-uploads/vendors.jpg",
-  ];
-  const [imageIndex, setImageIndex] = useState(0);
-
-  /* ---------------- HERO TEXT + PARALLAX ---------------- */
-  useEffect(() => {
-    const animateHero = () => {
-      if (textRef.current) {
-        textRef.current.classList.add("animate-fade-in");
-        textRef.current.style.animationDelay = "0.2s";
-      }
-
-      if (imageRef.current) {
-        imageRef.current.classList.add("animate-fade-in-right");
-        imageRef.current.style.animationDelay = "0.4s";
-      }
-
-      if (ctaRef.current) {
-        ctaRef.current.classList.add("animate-fade-in");
-        ctaRef.current.style.animationDelay = "0.6s";
-      }
-
-      const timer = setInterval(() => {
-        setIndex((prev) => {
-          if (prev < keywords.length - 1) return prev + 1;
-          setShowFinal(true);
-          clearInterval(timer);
-          return prev;
-        });
-      }, 1500);
-
-      return () => clearInterval(timer);
-    };
-
-    const handleScroll = () => {
-      const scrollY = window.scrollY;
-      if (textRef.current) {
-        textRef.current.style.transform = `translateY(${scrollY * 0.1}px)`;
-      }
-      if (imageRef.current) {
-        imageRef.current.style.transform = `translateY(${scrollY * 0.05}px)`;
-      }
-    };
-
-    animateHero();
-    window.addEventListener("scroll", handleScroll);
-
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  /* ---------------- IMAGE FADE SLIDER ---------------- */
-  useEffect(() => {
-    const imageTimer = setInterval(() => {
-      setImageIndex((prev) => (prev + 1) % images.length);
-    }, 3000);
-
-    return () => clearInterval(imageTimer);
-  }, []);
-
   return (
-    <div
-      ref={heroRef}
-      className="relative min-h-screen flex items-center pt-24 md:pt-32 pb-16 overflow-hidden"
-    >
-      {/* SaaS Background Gradients & Decorative Blobs */}
-      <div className="absolute inset-0 overflow-hidden -z-10">
-        <div className="absolute top-[10%] right-[10%] w-[35rem] h-[35rem] rounded-full bg-blue-100/50 dark:bg-blue-900/10 blur-3xl opacity-60" />
-        <div className="absolute bottom-[10%] left-[5%] w-[40rem] h-[40rem] rounded-full bg-cyan-50/40 dark:bg-cyan-950/10 blur-3xl opacity-50" />
+    <div className="relative bg-gradient-to-b from-[#EFF6FF] to-[#E5EFFF] pt-28 pb-16 overflow-hidden">
+      
+      {/* Dashed line curves in background */}
+      <svg className="absolute inset-0 w-full h-full pointer-events-none -z-10 opacity-60" viewBox="0 0 1440 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 150 180 Q 450 60, 750 200 T 1150 400" stroke="#DDE8F8" strokeWidth="2.5" strokeDasharray="8 8" />
+        <path d="M 800 200 C 950 250, 1050 150, 1250 250" stroke="#DDE8F8" strokeWidth="2" strokeDasharray="6 6" />
+      </svg>
+
+      {/* Decorative background paw prints */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-15">
+        {/* Paw Print 1 */}
+        <svg className="absolute top-[12%] left-[4%] w-16 h-16 text-[#0066FF] fill-current animate-paw-1" viewBox="0 0 24 24">
+          <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+          <circle cx="7.5" cy="11.5" r="2" />
+          <circle cx="10.5" cy="8.5" r="2" />
+          <circle cx="13.5" cy="8.5" r="2" />
+          <circle cx="16.5" cy="11.5" r="2" />
+        </svg>
+        {/* Paw Print 2 */}
+        <svg className="absolute top-[48%] left-[45%] w-12 h-12 text-[#0066FF] fill-current animate-paw-2" viewBox="0 0 24 24">
+          <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+          <circle cx="7.5" cy="11.5" r="2" />
+          <circle cx="10.5" cy="8.5" r="2" />
+          <circle cx="13.5" cy="8.5" r="2" />
+          <circle cx="16.5" cy="11.5" r="2" />
+        </svg>
+        {/* Paw Print 3 */}
+        <svg className="absolute top-[25%] right-[22%] w-14 h-14 text-[#0066FF] fill-current animate-paw-3" viewBox="0 0 24 24">
+          <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+          <circle cx="7.5" cy="11.5" r="2" />
+          <circle cx="10.5" cy="8.5" r="2" />
+          <circle cx="13.5" cy="8.5" r="2" />
+          <circle cx="16.5" cy="11.5" r="2" />
+        </svg>
+        {/* Paw Print 4 */}
+        <svg className="absolute top-[68%] left-[8%] w-14 h-14 text-[#0066FF] fill-current animate-paw-2" viewBox="0 0 24 24">
+          <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+          <circle cx="7.5" cy="11.5" r="2" />
+          <circle cx="10.5" cy="8.5" r="2" />
+          <circle cx="13.5" cy="8.5" r="2" />
+          <circle cx="16.5" cy="11.5" r="2" />
+        </svg>
+        {/* Paw Print 5 */}
+        <svg className="absolute top-[75%] right-[6%] w-12 h-12 text-[#0066FF] fill-current animate-paw-3" viewBox="0 0 24 24">
+          <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+          <circle cx="7.5" cy="11.5" r="2" />
+          <circle cx="10.5" cy="8.5" r="2" />
+          <circle cx="13.5" cy="8.5" r="2" />
+          <circle cx="16.5" cy="11.5" r="2" />
+        </svg>
+        {/* Paw Print 6 */}
+        <svg className="absolute top-[18%] right-[40%] w-10 h-10 text-[#0066FF] fill-current animate-paw-1" viewBox="0 0 24 24">
+          <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+          <circle cx="7.5" cy="11.5" r="2" />
+          <circle cx="10.5" cy="8.5" r="2" />
+          <circle cx="13.5" cy="8.5" r="2" />
+          <circle cx="16.5" cy="11.5" r="2" />
+        </svg>
       </div>
 
-      <div className="container-custom grid md:grid-cols-2 gap-12 lg:gap-20 items-center">
-        {/* ---------------- TEXT ---------------- */}
-        <div ref={textRef} className="animated-element order-2 md:order-1 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50/80 dark:bg-blue-950/30 border border-blue-100/50 dark:border-blue-900/30 text-xs font-bold text-blue-600 dark:text-blue-400">
-            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-            Pet Care Simplified
-          </div>
+      <div className="max-w-7xl mx-auto px-4 md:px-8 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          
+          {/* LEFT COLUMN: Text and Actions */}
+          <div className="lg:col-span-7 space-y-6 md:space-y-7">
+            
+            {/* Sparkle Badge */}
+            {/* <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#E5EFFF] border border-[#BFDBFE]/60 text-xs font-black text-[#0066FF] shadow-sm animate-fade-in">
+              <Sparkles size={14} className="text-[#0066FF]" />
+              <span>India's First AI-Powered Pet Ecosystem</span>
+            </div> */}
 
-          <h1 className="heading-xl leading-tight">
-            Your One-Stop Tech-Enabled Pet Marketplace in India – Shop, Care &
-            Connect! 🐾
-          </h1>
+            {/* Headline */}
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-[#002244] leading-[1.1] tracking-tight relative">
+              Every Pet Deserves <br />
+              the <span className="text-[#0066FF]">Perfect Home.</span>
+              
+              {/* Little paw watermark next to Home */}
+              <svg className="inline-block w-8 h-8 text-[#BFDBFE]/70 fill-current ml-2 align-bottom" viewBox="0 0 24 24">
+                <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+                <circle cx="7.5" cy="11.5" r="1.5" />
+                <circle cx="10.5" cy="8.5" r="1.5" />
+                <circle cx="13.5" cy="8.5" r="1.5" />
+                <circle cx="16.5" cy="11.5" r="1.5" />
+              </svg>
+            </h1>
 
-          <p className="text-lg md:text-xl text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
-            Find the best pet products, get expert pet care advice, and connect
-            with trusted vendors – all in one tech-driven platform!
-          </p>
+            {/* Subtitle */}
+            <p className="text-[#475569] text-base sm:text-[17px] font-semibold max-w-xl leading-relaxed">
+              AI helps you discover the right companion, connect with trusted professionals, and care for your pet with confidence.
+            </p>
 
-          {/* CTA Buttons */}
-          <div
-            ref={ctaRef}
-            className="animated-element flex flex-col sm:flex-row gap-4 pt-2"
-          >
-            <a
-              href="https://chat.whatsapp.com/invite-link"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform"
-            >
-              <Smartphone size={18} />
-              Join Our Pet Parent Community
-            </a>
+            {/* CTA Buttons */}
+            <div className="flex flex-wrap gap-4 pt-2">
+              <Link
+                to="/store"
+                className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-extrabold px-8 py-4 rounded-full shadow-lg shadow-blue-500/10 flex items-center gap-2 transition-all transform hover:scale-[1.01]"
+              >
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
+                  <circle cx="7.5" cy="11.5" r="2" />
+                  <circle cx="10.5" cy="8.5" r="2" />
+                  <circle cx="13.5" cy="8.5" r="2" />
+                  <circle cx="16.5" cy="11.5" r="2" />
+                </svg>
+                Find Your Perfect Pet
+              </Link>
 
-            <a
-              href="https://instagram.com/oscpets"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary flex items-center justify-center gap-2 transform hover:scale-[1.02] transition-transform"
-            >
-              <Instagram size={18} />
-              Follow Us on Instagram
-            </a>
-          </div>
-        </div>
-
-        {/* ---------------- IMAGE SLIDER (Frosted Frame) ---------------- */}
-        <div
-          ref={imageRef}
-          className="animated-element order-1 md:order-2 flex justify-center"
-        >
-          <div className="relative p-4 md:p-6 bg-white/40 dark:bg-gray-800/40 backdrop-blur-xl border border-white/40 dark:border-gray-700/20 rounded-[32px] shadow-2xl shadow-blue-500/5">
-            {/* Absolute decorative circle behind */}
-            <div className="w-72 h-72 md:w-80 md:h-80 bg-gradient-to-tr from-blue-300/30 to-cyan-300/20 rounded-full absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -z-10 blur-xl" />
-
-            {/* Fade Images Container */}
-            <div className="relative w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96 overflow-hidden rounded-[24px]">
-              {images.map((src, i) => (
-                <img
-                  key={src}
-                  src={src}
-                  alt="OSCPETS Pets"
-                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-in-out
-                    ${i === imageIndex ? "opacity-100 scale-100" : "opacity-0 scale-95"}
-                  `}
-                />
-              ))}
+              <Link
+                to="/chat"
+                className="bg-white border-2 border-gray-150 hover:border-blue-200 text-[#0066FF] font-extrabold px-8 py-4 rounded-full shadow-sm hover:shadow-md flex items-center gap-2 transition-all transform hover:scale-[1.01]"
+              >
+                <MessageSquare size={18} className="text-[#38BDF8]" />
+                Try AI Pet Assistant
+              </Link>
             </div>
+
+            {/* Horizontal Trust Tags Container */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-md p-4 sm:p-5 flex flex-wrap items-center justify-between gap-y-3 gap-x-2 max-w-2xl text-[13px] font-bold text-[#64748B]">
+              <div className="flex items-center gap-1.5">
+                <Sparkles size={14} className="text-[#0066FF]" />
+                <span>AI Powered</span>
+              </div>
+              <div className="h-4 w-px bg-gray-100 hidden sm:inline" />
+              <div className="flex items-center gap-1.5">
+                <Check size={14} className="text-green-500 stroke-[3px]" />
+                <span>Verified Sellers</span>
+              </div>
+              <div className="h-4 w-px bg-gray-100 hidden sm:inline" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-blue-500 font-extrabold">🏆</span>
+                <span>Certified Vets</span>
+              </div>
+              <div className="h-4 w-px bg-gray-100 hidden sm:inline" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-blue-500">🔒</span>
+                <span>Secure Marketplace</span>
+              </div>
+              <div className="h-4 w-px bg-gray-100 hidden sm:inline" />
+              <div className="flex items-center gap-1.5">
+                <Star size={14} className="text-yellow-500 fill-current" />
+                <span>4.9/5 Rating</span>
+              </div>
+              <div className="h-4 w-px bg-gray-100 hidden sm:inline" />
+              <div className="flex items-center gap-1.5">
+                <IndiaFlag />
+                <span>Built for India</span>
+              </div>
+            </div>
+
+            {/* Social Proof Row */}
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex -space-x-3">
+                {/* <img
+                  className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm"
+                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=100"
+                  alt="User 1"
+                />
+                <img
+                  className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm"
+                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=100"
+                  alt="User 2"
+                />
+                <img
+                  className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm"
+                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100"
+                  alt="User 3"
+                />
+                <img
+                  className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm"
+                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=100"
+                  alt="User 4"
+                /> */}
+              </div>
+              {/* <div className="space-y-0.5 text-sm">
+                <p className="font-extrabold text-[#002244]">10K+ Happy Pet Parents</p>
+                <div className="flex items-center gap-2">
+                  <div className="flex text-yellow-500 fill-current">
+                    <Star size={14} className="fill-current" />
+                    <Star size={14} className="fill-current" />
+                    <Star size={14} className="fill-current" />
+                    <Star size={14} className="fill-current" />
+                    <Star size={14} className="fill-current" />
+                  </div>
+                  <span className="text-[#475569] font-bold text-xs">4.9/5 (2K+ Reviews)</span>
+                </div>
+              </div> */}
+            </div>
+
           </div>
+
+          {/* RIGHT COLUMN: Studio Image & Floating Badges */}
+          <div className="lg:col-span-5 relative flex justify-center lg:justify-end mt-10 lg:mt-0">
+            
+            <div className="relative z-10 w-full max-w-[420px] flex items-end">
+              
+              {/* Image Container with radial vignette mask to blend the corners away */}
+              <div 
+                className="w-full h-auto"
+                style={{ 
+                  maskImage: 'radial-gradient(circle at center, black 65%, transparent 95%)',
+                  WebkitMaskImage: 'radial-gradient(circle at center, black 65%, transparent 95%)' 
+                }}
+              >
+                <img
+                  src="/lovable-uploads/hero-pets.png"
+                  alt="Woman with Golden Retriever, Rabbit, Cat, and Parrot"
+                  className="w-full h-auto object-contain z-10"
+                />
+              </div>
+
+              {/* Floating Badge 1: Verified Seller (Left side) */}
+              {/* <div className="absolute top-[40%] -left-[10%] bg-white rounded-2xl border border-gray-150 shadow-md p-3 flex flex-col gap-1 z-20 w-[150px] animate-float">
+                <div className="flex items-center gap-1">
+                  <span className="text-yellow-500 text-xs">★</span>
+                  <span className="text-[9px] text-gray-400 font-extrabold uppercase tracking-wider">Verified Seller</span>
+                </div>
+                 <div className="flex items-center gap-1">
+                  <span className="text-xs font-black text-[#002244]">Trusted Breeder</span>
+                  <span className="w-3.5 h-3.5 rounded-full bg-green-500 text-white flex items-center justify-center text-[7px] font-bold shrink-0">✓</span>
+                </div> 
+              </div> */}
+
+              {/* Floating Badge 2: AI Match Score (Top right) */}
+              {/* <div className="absolute top-[8%] -right-[8%] bg-white rounded-2xl border border-gray-100 shadow-md p-3.5 flex items-center gap-3 z-20 w-[150px] animate-float" style={{ animationDelay: '1.5s' }}>
+                <div className="flex-grow min-w-0">
+                  <div className="flex items-center gap-1 mb-1">
+                    <Sparkles size={10} className="text-[#0066FF]" />
+                    <span className="text-[9px] text-[#0066FF] font-black uppercase tracking-wider">AI Match Score</span>
+                  </div>
+                  <div className="text-2xl font-black text-[#002244] leading-none">96%</div>
+                  <span className="text-[9px] text-green-500 font-bold block mt-1">Great Match!</span>
+                </div>
+                <div className="relative w-9 h-9 shrink-0 flex items-center justify-center">
+                  <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                    <circle cx="18" cy="18" r="16" fill="none" stroke="#E2E8F0" strokeWidth="3" />
+                    <circle cx="18" cy="18" r="16" fill="none" stroke="#0066FF" strokeWidth="3" strokeDasharray="100" strokeDashoffset="4" strokeLinecap="round" />
+                  </svg>
+                </div>
+              </div>
+
+              {/* Floating Badge 3: Health Status (Mid right) */}
+              {/* <div className="absolute top-[35%] -right-[12%] bg-white rounded-2xl border border-gray-100 shadow-md p-4 space-y-2 z-20 w-[150px] animate-float" style={{ animationDelay: '0.8s' }}>
+                <div className="flex items-center gap-1.5 border-b border-gray-50 pb-1.5 mb-1">
+                  <span className="text-[#0066FF] text-xs">🩺</span>
+                  <span className="text-[9px] text-gray-400 font-extrabold uppercase tracking-wider">Health Status</span>
+                </div>
+                <div className="space-y-1.5 text-xs font-bold text-[#002244]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded-full bg-green-50 text-green-500 flex items-center justify-center text-[9px] font-bold">✓</span>
+                    <span>Vaccinated</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded-full bg-green-50 text-green-500 flex items-center justify-center text-[9px] font-bold">✓</span>
+                    <span>Healthy</span>
+                  </div>
+                </div>
+              </div> */}
+
+              {/* Floating Badge 4: Vet Appointment (Bottom right) */}
+              {/* <div className="absolute bottom-[10%] -right-[6%] bg-white rounded-2xl border border-gray-100 shadow-md p-3.5 flex items-center gap-3 z-20 w-[190px] animate-float" style={{ animationDelay: '2.2s' }}>
+                <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center text-[#0066FF] shrink-0">
+                  <Calendar size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[12px] text-[#002244] font-black leading-tight">Vet Appointment</p>
+                  <p className="text-[10px] text-gray-400 font-bold mt-0.5">Book in 2 mins</p>
+                </div>
+                <span className="text-gray-400 text-sm ml-auto font-bold">&gt;</span>
+              </div> */}
+
+            </div>
+
+          </div>
+
         </div>
       </div>
     </div>

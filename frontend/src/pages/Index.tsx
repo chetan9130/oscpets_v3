@@ -49,11 +49,7 @@ const Index = () => {
       <main className="flex-grow">
         <Hero />
         <Features />
-         <Testimonials />
         <HowItWorks />
-       
-        
-        
       </main>
       <Footer />
       <ChatButton />

@@ -29,6 +29,13 @@ interface User {
   lastName: string;
   email: string;
   phone?: string;
+  isSeller?: boolean;
+  sellerDetails?: {
+    shopName?: string;
+    businessPhone?: string;
+    businessEmail?: string;
+    businessAddress?: string;
+  };
 }
 
 interface Address {
@@ -43,7 +50,7 @@ const UserProfile = () => {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [pets, setPets] = useState<any[]>([]);
   const [loadingPets, setLoadingPets] = useState(true);
-  const [activeSubTab, setActiveSubTab] = useState<"info" | "addresses" | "quick" | "pets">("info");
+  const [activeSubTab, setActiveSubTab] = useState<"info" | "addresses" | "quick" | "pets" | "seller">("info");
   
   // Edit mode details
   const [isEditing, setIsEditing] = useState(false);
@@ -58,6 +65,54 @@ const UserProfile = () => {
   const [addressLabel, setAddressLabel] = useState("Home");
   const [savingAddress, setSavingAddress] = useState(false);
 
+  // Seller portal states
+  const [shopName, setShopName] = useState("");
+  const [businessPhone, setBusinessPhone] = useState("");
+  const [businessEmail, setBusinessEmail] = useState("");
+  const [businessAddress, setBusinessAddress] = useState("");
+  const [registeringSeller, setRegisteringSeller] = useState(false);
+
+  // Add pet for sale states
+  const [showAddPetForm, setShowAddPetForm] = useState(false);
+  const [salePetForm, setSalePetForm] = useState({
+    name: "",
+    type: "Dog",
+    breed: "",
+    gender: "Male",
+    dob: "",
+    weight: "",
+    location: "",
+    price: "",
+    description: "",
+    vaccinated: false,
+    dewormed: false,
+  });
+  const [salePetPhoto, setSalePetPhoto] = useState<File | null>(null);
+  const [salePetPhotoPreview, setSalePetPhotoPreview] = useState<string | null>(null);
+  const [submittingSalePet, setSubmittingSalePet] = useState(false);
+
+  // Calculate age helper
+  const calculateAge = (dobString: string) => {
+    if (!dobString) return "N/A";
+    const dob = new Date(dobString);
+    const today = new Date();
+    if (isNaN(dob.getTime())) return "N/A";
+
+    let years = today.getFullYear() - dob.getFullYear();
+    let months = today.getMonth() - dob.getMonth();
+    
+    if (months < 0 || (months === 0 && today.getDate() < dob.getDate())) {
+      years--;
+      months += 12;
+    }
+    
+    if (years < 0) return "Just born";
+    if (years === 0) {
+      return `${months} month${months !== 1 ? "s" : ""}`;
+    }
+    return `${years} year${years !== 1 ? "s" : ""}`;
+  };
+
   useEffect(() => {
     try {
       const stored = localStorage.getItem("user");
@@ -68,12 +123,26 @@ const UserProfile = () => {
         setLastName(userData.lastName || "");
         setEmail(userData.email || "");
         setPhone(userData.phone || "");
+        if (userData.sellerDetails) {
+          setShopName(userData.sellerDetails.shopName || "");
+          setBusinessPhone(userData.sellerDetails.businessPhone || "");
+          setBusinessEmail(userData.sellerDetails.businessEmail || "");
+          setBusinessAddress(userData.sellerDetails.businessAddress || "");
+        }
       } else {
         window.location.href = "/login";
       }
     } catch (e) {
       console.error("Failed to parse user data:", e);
       window.location.href = "/login";
+    }
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab && ["info", "addresses", "quick", "pets", "seller"].includes(tab)) {
+      setActiveSubTab(tab as any);
     }
   }, []);
 
@@ -110,6 +179,23 @@ const UserProfile = () => {
       loadPets();
     } catch (err) {
       toast({ title: "Failed to delete pet profile", variant: "destructive" });
+    }
+  };
+
+  const handleToggleAdoption = async (petId: string, currentStatus: boolean) => {
+    try {
+      await axios.put(`/pets/${petId}`, {
+        isForAdoption: !currentStatus
+      });
+      toast({
+        title: !currentStatus ? "Listed for Adoption! 🎉" : "Removed from Adoption Marketplace"
+      });
+      loadPets();
+    } catch (err) {
+      toast({
+        title: "Failed to update adoption status",
+        variant: "destructive"
+      });
     }
   };
 
@@ -183,6 +269,99 @@ const UserProfile = () => {
       });
     } finally {
       setSavingAddress(false);
+    }
+  };
+
+  const handleRegisterSeller = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?._id) return;
+    if (!shopName.trim() || !businessPhone.trim() || !businessEmail.trim() || !businessAddress.trim()) {
+      toast({ title: "Please fill out all fields", variant: "destructive" });
+      return;
+    }
+    setRegisteringSeller(true);
+    try {
+      const res = await axios.post(`/users/${user._id}/become-seller`, {
+        shopName,
+        businessPhone,
+        businessEmail,
+        businessAddress
+      });
+      if (res.data?.success) {
+        const updatedUser = res.data.user;
+        setUser(updatedUser);
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+        toast({ title: "Registered as Seller successfully! 🎉" });
+      }
+    } catch (err: any) {
+      toast({
+        title: "Registration failed",
+        description: err.response?.data?.error || "Unable to register as a seller.",
+        variant: "destructive"
+      });
+    } finally {
+      setRegisteringSeller(false);
+    }
+  };
+
+  const handleAddSalePet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?._id) return;
+    if (!salePetForm.name.trim() || !salePetForm.breed.trim() || !salePetForm.dob || !salePetForm.price) {
+      toast({ title: "Please fill out all required fields", variant: "destructive" });
+      return;
+    }
+    setSubmittingSalePet(true);
+    try {
+      const data = new FormData();
+      data.append("name", salePetForm.name);
+      data.append("type", salePetForm.type);
+      data.append("breed", salePetForm.breed);
+      data.append("gender", salePetForm.gender);
+      data.append("dob", salePetForm.dob);
+      data.append("weight", salePetForm.weight);
+      data.append("location", salePetForm.location);
+      data.append("price", salePetForm.price);
+      data.append("description", salePetForm.description);
+      data.append("vaccinated", String(salePetForm.vaccinated));
+      data.append("dewormed", String(salePetForm.dewormed));
+      data.append("isForSale", "true");
+      data.append("ownerId", user._id);
+      
+      const petAge = calculateAge(salePetForm.dob);
+      data.append("age", petAge);
+
+      if (salePetPhoto) {
+        data.append("photo", salePetPhoto);
+      }
+
+      await axios.post("/pets", data);
+      toast({ title: "Pet listed for sale successfully! 🐾" });
+      setShowAddPetForm(false);
+      setSalePetForm({
+        name: "",
+        type: "Dog",
+        breed: "",
+        gender: "Male",
+        dob: "",
+        weight: "",
+        location: "",
+        price: "",
+        description: "",
+        vaccinated: false,
+        dewormed: false,
+      });
+      setSalePetPhoto(null);
+      setSalePetPhotoPreview(null);
+      loadPets();
+    } catch (err: any) {
+      toast({
+        title: "Failed to list pet",
+        description: err.response?.data?.error || "Error saving pet listing.",
+        variant: "destructive"
+      });
+    } finally {
+      setSubmittingSalePet(false);
     }
   };
 
@@ -287,6 +466,17 @@ const UserProfile = () => {
                 }`}
               >
                 <PawPrint size={18} /> {pets.length > 0 ? `My Pets (${pets.length})` : "Create Pet Profile"}
+              </button>
+
+              <button
+                onClick={() => setActiveSubTab("seller")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-[16px] text-sm font-bold transition-all ${
+                  activeSubTab === "seller"
+                    ? "bg-white dark:bg-gray-800 text-osc-blue shadow-sm border border-gray-100/60 dark:border-gray-700/50"
+                    : "text-gray-500 hover:text-osc-blue hover:bg-white/40 dark:hover:bg-gray-700/20"
+                }`}
+              >
+                <Briefcase size={18} /> Seller Portal
               </button>
 
               <div className="pt-2 border-t border-gray-100 dark:border-gray-750/50">
@@ -596,17 +786,36 @@ const UserProfile = () => {
                           <p className="text-xs text-gray-500 font-medium">Age: {pet.age} &bull; Gender: {pet.gender}</p>
                           
                           {/* Badges */}
-                          <div className="flex gap-1.5 pt-1.5">
+                          <div className="flex flex-wrap gap-1.5 pt-1.5">
                             {pet.vaccinated && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400 border border-green-150/30">
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400 border border-green-150/30 font-semibold">
                                 Vaccinated
                               </span>
                             )}
                             {pet.dewormed && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 border border-blue-150/30">
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 border border-blue-150/30 font-semibold">
                                 Dewormed
                               </span>
                             )}
+                            {pet.isForAdoption && (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border border-emerald-150/30 font-semibold">
+                                Listed for Adoption
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Adoption Toggle Button */}
+                          <div className="pt-2">
+                            <button
+                              onClick={() => handleToggleAdoption(pet._id, !!pet.isForAdoption)}
+                              className={`text-[10px] font-extrabold px-3 py-1 rounded-lg border transition-all ${
+                                pet.isForAdoption
+                                  ? "bg-amber-50 border-amber-200 text-amber-600 hover:bg-amber-100"
+                                  : "bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-100"
+                              }`}
+                            >
+                              {pet.isForAdoption ? "Remove from Adoption" : "List for Adoption"}
+                            </button>
                           </div>
                         </div>
 
@@ -620,6 +829,374 @@ const UserProfile = () => {
                         </button>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeSubTab === "seller" && (
+              <div className="space-y-6">
+                {!user.isSeller ? (
+                  <div className="glass-card p-6 md:p-8 border border-white/40 dark:border-gray-700/20 space-y-6 text-left">
+                    <div className="border-b border-gray-150 pb-4">
+                      <h3 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                        <Briefcase className="text-osc-blue" size={24} /> Become a Verified Seller
+                      </h3>
+                      <p className="text-gray-500 dark:text-gray-400 text-sm mt-1.5 font-medium">
+                        Start posting your pets for selling safely. Fill in your business or contact details to create your seller portal profile.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleRegisterSeller} className="space-y-5">
+                      <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Shop / Seller Name</label>
+                        <input
+                          type="text"
+                          value={shopName}
+                          onChange={(e) => setShopName(e.target.value)}
+                          placeholder="e.g. Happy Tails Kennel or John's Pet Care"
+                          className="w-full px-4 py-3 rounded-[16px] border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 text-sm font-semibold"
+                          required
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Business Phone</label>
+                          <input
+                            type="tel"
+                            value={businessPhone}
+                            onChange={(e) => setBusinessPhone(e.target.value)}
+                            placeholder="10-digit mobile number"
+                            className="w-full px-4 py-3 rounded-[16px] border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 text-sm font-semibold"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Business Email</label>
+                          <input
+                            type="email"
+                            value={businessEmail}
+                            onChange={(e) => setBusinessEmail(e.target.value)}
+                            placeholder="seller@example.com"
+                            className="w-full px-4 py-3 rounded-[16px] border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 text-sm font-semibold"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Business Address</label>
+                        <textarea
+                          value={businessAddress}
+                          onChange={(e) => setBusinessAddress(e.target.value)}
+                          placeholder="Full address of your shop/residence"
+                          className="w-full px-4 py-3 rounded-[16px] border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 text-sm font-semibold h-24 resize-none"
+                          required
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={registeringSeller}
+                        className="btn-primary py-3 px-6 flex items-center gap-2 transform hover:scale-[1.02] transition-transform text-sm"
+                      >
+                        {registeringSeller ? "Registering..." : "Register as Seller"}
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <div className="space-y-6 text-left">
+                    <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20">
+                      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div>
+                          <h3 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                            <Briefcase className="text-osc-blue" size={24} /> {user.sellerDetails?.shopName || "Seller Portal"}
+                          </h3>
+                          <p className="text-gray-400 dark:text-gray-400 text-xs mt-1">
+                            Status: <span className="text-green-600 font-bold uppercase">Active Verified Seller</span>
+                          </p>
+                        </div>
+                        
+                        <button
+                          onClick={() => setShowAddPetForm(!showAddPetForm)}
+                          className="btn-primary py-2.5 px-5 text-xs flex items-center gap-1.5"
+                        >
+                          {showAddPetForm ? "Show Active Listings" : "List a Pet for Sale"}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+                        <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100/50">
+                          <span className="text-xs text-blue-600 font-bold uppercase tracking-wider block">Pets for Sale</span>
+                          <span className="text-2xl font-black text-[#002244] mt-1 block">
+                            {pets.filter(p => p.isForSale).length}
+                          </span>
+                        </div>
+                        <div className="bg-green-50/50 p-4 rounded-2xl border border-green-100/50">
+                          <span className="text-xs text-green-600 font-bold uppercase tracking-wider block">Shop Name</span>
+                          <span className="text-sm font-extrabold text-[#002244] mt-1 block truncate">
+                            {user.sellerDetails?.shopName || "N/A"}
+                          </span>
+                        </div>
+                        <div className="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100/50">
+                          <span className="text-xs text-indigo-600 font-bold uppercase tracking-wider block">Sales Contact</span>
+                          <span className="text-sm font-extrabold text-[#002244] mt-1 block truncate">
+                            {user.sellerDetails?.businessPhone || "N/A"}
+                          </span>
+                        </div>
+                        <div className="bg-amber-50/50 p-4 rounded-2xl border border-amber-100/50">
+                          <span className="text-xs text-amber-600 font-bold uppercase tracking-wider block">Sales Email</span>
+                          <span className="text-sm font-extrabold text-[#002244] mt-1 block truncate">
+                            {user.sellerDetails?.businessEmail || "N/A"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {showAddPetForm ? (
+                      <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20">
+                        <h4 className="text-lg font-bold font-sora mb-4 border-b pb-2">List New Pet for Sale</h4>
+                        <form onSubmit={handleAddSalePet} className="space-y-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Pet Name *</label>
+                              <input
+                                type="text"
+                                value={salePetForm.name}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, name: e.target.value })}
+                                placeholder="Pet Name"
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold font-sora"
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Pet Type *</label>
+                              <select
+                                value={salePetForm.type}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, type: e.target.value })}
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none text-sm font-semibold"
+                              >
+                                <option value="Dog">Dog</option>
+                                <option value="Cat">Cat</option>
+                                <option value="Bird">Bird</option>
+                                <option value="Rabbit">Rabbit</option>
+                                <option value="Other">Other</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Breed *</label>
+                              <input
+                                type="text"
+                                value={salePetForm.breed}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, breed: e.target.value })}
+                                placeholder="e.g. Golden Retriever"
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold"
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Gender *</label>
+                              <select
+                                value={salePetForm.gender}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, gender: e.target.value })}
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none text-sm font-semibold"
+                              >
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Date of Birth *</label>
+                              <input
+                                type="date"
+                                value={salePetForm.dob}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, dob: e.target.value })}
+                                max={new Date().toISOString().split("T")[0]}
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold"
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Weight (kg)</label>
+                              <input
+                                type="number"
+                                value={salePetForm.weight}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, weight: e.target.value })}
+                                placeholder="Weight in kg"
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Location *</label>
+                              <input
+                                type="text"
+                                value={salePetForm.location}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, location: e.target.value })}
+                                placeholder="City Name"
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold"
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Price (₹) *</label>
+                              <input
+                                type="number"
+                                value={salePetForm.price}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, price: e.target.value })}
+                                placeholder="Sale Price in INR"
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold"
+                                required
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Pet Description</label>
+                            <textarea
+                              value={salePetForm.description}
+                              onChange={(e) => setSalePetForm({ ...salePetForm, description: e.target.value })}
+                              placeholder="Tell buyers about this pet's temperament, habits, vaccine status..."
+                              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-osc-blue text-sm font-semibold h-20 resize-none"
+                            />
+                          </div>
+
+                          <div className="flex gap-4">
+                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={salePetForm.vaccinated}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, vaccinated: e.target.checked })}
+                                className="rounded text-[#0066FF] focus:ring-[#0066FF] w-4 h-4"
+                              />
+                              Vaccinated
+                            </label>
+
+                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={salePetForm.dewormed}
+                                onChange={(e) => setSalePetForm({ ...salePetForm, dewormed: e.target.checked })}
+                                className="rounded text-[#0066FF] focus:ring-[#0066FF] w-4 h-4"
+                              />
+                              Dewormed
+                            </label>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Pet Photo</label>
+                            <div className="flex items-center gap-4">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const fileInput = document.getElementById("salePetPhotoInput");
+                                  fileInput?.click();
+                                }}
+                                className="px-4 py-2.5 rounded-xl border border-dashed border-gray-300 text-gray-500 text-xs font-bold hover:bg-slate-50"
+                              >
+                                Upload Photo
+                              </button>
+                              <input
+                                id="salePetPhotoInput"
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) {
+                                    setSalePetPhoto(file);
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => {
+                                      setSalePetPhotoPreview(reader.result as string);
+                                    };
+                                    reader.readAsDataURL(file);
+                                  }
+                                }}
+                                className="hidden"
+                              />
+                              {salePetPhotoPreview && (
+                                <img
+                                  src={salePetPhotoPreview}
+                                  alt="Preview"
+                                  className="w-16 h-16 rounded-xl object-cover border border-gray-200"
+                                />
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex gap-2 pt-2">
+                            <button
+                              type="submit"
+                              disabled={submittingSalePet}
+                              className="btn-primary py-2.5 px-6 text-xs"
+                            >
+                              {submittingSalePet ? "Submitting..." : "Post Listing"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowAddPetForm(false);
+                                setSalePetPhoto(null);
+                                setSalePetPhotoPreview(null);
+                              }}
+                              className="btn-secondary py-2.5 px-6 text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    ) : (
+                      <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
+                        <h4 className="text-lg font-bold font-sora border-b pb-2">Active listings for Sale</h4>
+                        {pets.filter(p => p.isForSale).length === 0 ? (
+                          <p className="text-sm text-gray-400 font-medium py-6 text-center">
+                            No listings for sale. Create your first listing using the "List a Pet for Sale" button above!
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {pets.filter(p => p.isForSale).map((pet) => (
+                              <div
+                                key={pet._id}
+                                className="p-5 rounded-[24px] bg-white/40 dark:bg-gray-900/35 border border-white/40 dark:border-gray-800 shadow-sm flex gap-4 hover:scale-[1.01] transition-transform duration-300 relative group"
+                              >
+                                <div className="w-16 h-16 rounded-full overflow-hidden border border-gray-100 dark:border-gray-800 bg-muted shrink-0 flex items-center justify-center">
+                                  {pet.photo ? (
+                                    <img
+                                      src={pet.photo.startsWith("http") || pet.photo.startsWith("data:") ? pet.photo : `${API_URL}/${pet.photo}`}
+                                      alt={pet.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <PawPrint className="w-8 h-8 text-gray-300" />
+                                  )}
+                                </div>
+                                <div className="space-y-1">
+                                  <h4 className="font-extrabold text-osc-slate dark:text-white text-base">{pet.name}</h4>
+                                  <p className="text-xs text-gray-450 font-bold uppercase">{pet.breed || "Mixed Breed"} &bull; {pet.gender}</p>
+                                  <p className="text-xs font-black text-blue-600">₹{pet.price.toLocaleString()}</p>
+                                </div>
+
+                                <button
+                                  onClick={() => handleDeletePet(pet._id)}
+                                  className="absolute top-4 right-4 p-2 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                  title="Delete Listing"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

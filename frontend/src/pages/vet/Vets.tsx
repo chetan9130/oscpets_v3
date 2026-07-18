@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import axios from "axios";
 import {
   Check,
-  Calendar,
+  Calendar as CalendarIcon,
   Clock,
   FileText,
   CreditCard,
@@ -11,53 +11,50 @@ import {
   ChevronLeft,
   User,
   Video,
+  MapPin,
+  Loader2,
+  Stethoscope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { toast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 
 import Header from "@/components/Header";
-import { API_URL as API } from "@/lib/utils";
-/* ---------- TIME SLOTS ---------- */
-const generateTimeSlots = () => {
-  const slots = [];
-  for (let hour = 9; hour < 18; hour++) {
-    for (let minute of [0, 30]) {
-      const time = `${hour.toString().padStart(2, "0")}:${minute
-        .toString()
-        .padStart(2, "0")}`;
-      slots.push({ time, isAvailable: Math.random() > 0.3 });
-    }
-  }
-  return slots;
-};
+import Footer from "@/components/Footer";
+import { API_URL as API, cn } from "@/lib/utils";
 
 export default function BookTherapist() {
   const { vetId } = useParams<{ vetId: string }>();
+  const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [therapists, setTherapists] = useState<any[]>([]);
   const [selectedTherapist, setSelectedTherapist] = useState<any | null>(null);
-  const [selectedAppointmentType, setSelectedAppointmentType] = useState<any>(
-    null
-  );
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
-    new Date()
-  );
+  const [selectedAppointmentType, setSelectedAppointmentType] = useState<any>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Firebase slots state
+  // Slots state
   const [dbSlots, setDbSlots] = useState<Record<string, boolean>>({});
   const [hasSlots, setHasSlots] = useState(false);
+
+  // Pet details state
+  const [petName, setPetName] = useState("");
+  const [petType, setPetType] = useState("");
+  const [intakeForm, setIntakeForm] = useState({
+    reason: "",
+    previousTherapy: "",
+    medications: "",
+    concerns: "",
+  });
+  const [consentGiven, setConsentGiven] = useState(false);
 
   const isSlotPassed = (slotTime: string) => {
     if (!selectedDate) return false;
@@ -76,24 +73,11 @@ export default function BookTherapist() {
     return false;
   };
 
-  // Pet details state
-  const [petName, setPetName] = useState("");
-  const [petType, setPetType] = useState("");
-
-  const [intakeForm, setIntakeForm] = useState({
-    reason: "",
-    previousTherapy: "",
-    medications: "",
-    concerns: "",
-  });
-
-  const [consentGiven, setConsentGiven] = useState(false);
-
   /* ---------- STEPS ---------- */
   const steps = [
     { number: 1, title: "Select Vet", icon: User },
     { number: 2, title: "Appointment Type", icon: Video },
-    { number: 3, title: "Date & Time", icon: Calendar },
+    { number: 3, title: "Date & Time", icon: CalendarIcon },
     { number: 4, title: "Intake Form", icon: FileText },
     { number: 5, title: "Payment", icon: CreditCard },
   ];
@@ -101,26 +85,30 @@ export default function BookTherapist() {
   /* ---------- MAP VET ---------- */
   const mapVet = (vet: any) => ({
     id: vet._id,
-    name: `Dr. ${vet.name}`,
-    image: `${API}/${vet.photo}`,
-    experience: vet.experience,
+    name: vet.name.startsWith("Dr. ") ? vet.name : `Dr. ${vet.name}`,
+    image: vet.photo
+      ? (vet.photo.startsWith("http") || vet.photo.startsWith("data:") ? vet.photo : `${API}/${vet.photo}`)
+      : "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=300&auto=format&fit=crop",
+    experience: vet.experience || 5,
     specialties: vet.specialties || ["General Care"],
     languages: vet.languages || ["English"],
-    rating: vet.rating || 4.5,
-    reviews: vet.reviews || 50,
+    rating: vet.rating || 5.0,
+    reviews: vet.reviews || 128,
+    location: vet.location || "Vadodara, Gujarat",
+    about: vet.about || `Highly rated veterinarian with ${vet.experience || 5}+ years of experience in general pet care, vaccinations and preventive health.`,
     appointmentTypes: [
       {
         id: 1,
         name: "Initial Consultation",
         duration: 60,
-        price: vet.fee || 500,
+        price: vet.fee || 150,
         description: "First-time consultation",
       },
       {
         id: 2,
         name: "Follow-up Session",
         duration: 45,
-        price: Math.round((vet.fee || 500) * 0.4),
+        price: Math.round((vet.fee || 150) * 0.4),
         description: "Regular follow-up",
       },
     ],
@@ -135,8 +123,10 @@ export default function BookTherapist() {
         if (vetId) {
           const found = res.data.find((v: any) => v._id === vetId);
           if (found) {
-            setSelectedTherapist(mapVet(found));
-            setCurrentStep(2); // Skip Step 1 (Select Vet)
+            const mapped = mapVet(found);
+            setSelectedTherapist(mapped);
+            setSelectedAppointmentType(mapped.appointmentTypes[0]); // default select
+            setCurrentStep(2); // Skip Step 1
           }
         }
       })
@@ -165,7 +155,6 @@ export default function BookTherapist() {
         setHasSlots(true);
       })
       .catch(() => {
-        // If request fails (e.g. 404), there are no slots created yet
         setDbSlots({});
         setHasSlots(false);
       });
@@ -246,15 +235,8 @@ export default function BookTherapist() {
         description: `Appointment with ${selectedTherapist.name} booked`,
       });
 
-      // Reset step
-      setCurrentStep(1);
-      setSelectedTherapist(null);
-      setSelectedAppointmentType(null);
-      setSelectedTime("");
-      setPetName("");
-      setPetType("");
-      setIntakeForm({ reason: "", previousTherapy: "", medications: "", concerns: "" });
-      setConsentGiven(false);
+      // Navigate to My Appointments list page
+      navigate("/my-appointments");
     } catch (err) {
       console.error(err);
       toast({ title: "Booking failed", variant: "destructive" });
@@ -262,240 +244,424 @@ export default function BookTherapist() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4 font-sans flex flex-col justify-between">
       <Helmet>
         <title>Book a Veterinarian | Vet Appointment | OSCPETS</title>
       </Helmet>
       <Header />
-      <div className="container mx-auto max-w-6xl">
+      
+      <div className="container mx-auto max-w-5xl flex-grow flex flex-col justify-center py-6">
 
-        {/* ---------- STEPS ---------- */}
-        <div className="flex flex-row flex-wrap md:flex-nowrap justify-between items-center mb-10 gap-2 px-2">
-          {steps.map((step, i) => (
-            <div key={i} className="flex-1 min-w-[60px] text-center flex flex-col items-center">
-              <div
-                className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all ${
-                  currentStep >= step.number
-                    ? "bg-primary border-primary text-white shadow-md shadow-primary/20"
-                    : "border-gray-200 dark:border-gray-800 text-muted-foreground bg-white dark:bg-gray-900"
-                }`}
-              >
-                {currentStep > step.number ? (
-                  <Check size={18} />
-                ) : (
-                  <step.icon size={18} />
-                )}
-              </div>
-              <p className={`text-[10px] md:text-xs mt-2 font-semibold line-clamp-1 max-w-[80px] md:max-w-none ${
-                currentStep === step.number ? "text-primary font-bold" : "text-gray-400 dark:text-gray-500"
-              }`}>{step.title}</p>
-            </div>
-          ))}
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{steps[currentStep - 1].title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-
-            {/* ---------- STEP 1 ---------- */}
-            {currentStep === 1 && (
-              <div className="space-y-4">
-                {loading && <p>Loading vets...</p>}
-                {!loading &&
-                  therapists.map((vet) => {
-                    const t = mapVet(vet);
-                    return (
-                      <Card
-                        key={t.id}
-                        className={`cursor-pointer ${
-                          selectedTherapist?.id === t.id
-                            ? "ring-2 ring-primary"
-                            : ""
-                        }`}
-                        onClick={() => setSelectedTherapist(t)}
-                      >
-                        <CardContent className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 p-4">
-                          <img
-                            src={t.image}
-                            className="w-20 h-20 rounded-full object-cover shrink-0"
-                          />
-                          <div>
-                            <h3 className="font-semibold text-lg">{t.name}</h3>
-                            <p className="text-sm text-muted-foreground font-semibold">
-                              {t.experience} yrs experience
-                            </p>
-                            <div className="flex flex-wrap justify-center sm:justify-start gap-1.5 mt-2.5">
-                              {t.specialties.map((s: string) => (
-                                <Badge key={s} className="text-[10px] font-bold">{s}</Badge>
-                              ))}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-              </div>
-            )}
-
-            {/* ---------- STEP 2 ---------- */}
-            {currentStep === 2 && selectedTherapist && (
-              <RadioGroup>
-                {selectedTherapist.appointmentTypes.map((type: any) => (
-                  <Card
-                    key={type.id}
-                    onClick={() => setSelectedAppointmentType(type)}
-                    className={`cursor-pointer mb-4 ${
-                      selectedAppointmentType?.id === type.id
-                        ? "ring-2 ring-primary"
-                        : ""
-                    }`}
-                  >
-                    <CardContent className="flex justify-between p-4">
-                      <div>
-                        <Label>{type.name}</Label>
-                        <p className="text-sm">{type.description}</p>
-                        <p className="text-xs">
-                          <Clock size={12} /> {type.duration} mins
-                        </p>
-                      </div>
-                      <p className="font-bold text-primary">₹{type.price}</p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </RadioGroup>
-            )}
-
-            {/* ---------- STEP 3 ---------- */}
-            {/* ---------- STEP 3 ---------- */}
-            {currentStep === 3 && (
-              <div className="grid md:grid-cols-2 gap-6">
-                <CalendarComponent
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
-                  disabled={(d) => d < new Date(new Date().setHours(0,0,0,0))}
-                />
-                <div>
-                  <h4 className="text-sm font-semibold mb-3">Available Slots</h4>
-                  {hasSlots ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {Object.keys(dbSlots).map((time) => (
-                        <Button
-                          key={time}
-                          disabled={dbSlots[time] || isSlotPassed(time)}
-                          variant={
-                            selectedTime === time ? "default" : "outline"
-                          }
-                          onClick={() => setSelectedTime(time)}
-                          className={dbSlots[time] || isSlotPassed(time) ? "opacity-50 cursor-not-allowed" : ""}
-                        >
-                          {time}
-                        </Button>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center p-6 border border-dashed rounded-xl text-muted-foreground text-center">
-                      <Clock className="w-8 h-8 mb-2 text-gray-400" />
-                      <p className="text-sm font-semibold">No slots available for this date.</p>
-                      <p className="text-xs mt-1">Dr. {selectedTherapist?.name.replace("Dr. ", "")} has not opened availability for the selected date.</p>
-                    </div>
+        {/* ---------- STEPS PROGRESS STEPPER ---------- */}
+        <div className="relative w-full max-w-3xl mx-auto flex items-center justify-between mb-12">
+          {/* Background Dotted Line */}
+          <div className="absolute top-[22px] left-[5%] right-[5%] h-0 border-t-2 border-dashed border-gray-200 dark:border-gray-800 z-0" />
+          
+          {steps.map((step, idx) => {
+            const isCompleted = currentStep > step.number;
+            const isActive = currentStep === step.number;
+            const Icon = step.icon;
+            return (
+              <div key={idx} className="flex-1 flex flex-col items-center relative">
+                <div
+                  className={cn(
+                    "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all relative z-10",
+                    isCompleted || isActive
+                      ? "bg-[#0066FF] border-[#0066FF] text-white shadow-md shadow-blue-500/25"
+                      : "bg-white border-gray-200 text-gray-400 dark:bg-gray-900 dark:border-gray-800"
+                  )}
+                >
+                  <Icon size={18} />
+                  {isCompleted && (
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-white">
+                      <Check size={8} className="stroke-[3]" />
+                    </span>
                   )}
                 </div>
+                <span
+                  className={cn(
+                    "text-xs mt-2.5 font-bold transition-colors whitespace-nowrap",
+                    isActive ? "text-[#0066FF]" : "text-gray-400 dark:text-gray-500"
+                  )}
+                >
+                  {step.title}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ---------- STEP CARD VIEWPORT ---------- */}
+        <div className="bg-white dark:bg-gray-900 rounded-[28px] border border-gray-100 dark:border-gray-800 shadow-sm p-8 sm:p-10 max-w-4xl mx-auto w-full min-h-[460px] flex flex-col justify-between">
+          <div className="flex-grow">
+            
+            {/* ---------- STEP 1: Select Vet ---------- */}
+            {currentStep === 1 && (
+              <div className="space-y-6">
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                    Select Vet
+                  </h3>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Choose a trusted veterinarian for your pet's care.
+                  </p>
+                </div>
+
+                {loading && (
+                  <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+                    <Loader2 className="animate-spin text-[#0066FF] mb-4" size={40} />
+                    <p className="text-sm font-medium">Fetching veterinarians...</p>
+                  </div>
+                )}
+
+                {!loading && (
+                  <div className="space-y-4">
+                    {therapists.map((vet) => {
+                      const t = mapVet(vet);
+                      const isSelected = selectedTherapist?.id === t.id;
+                      return (
+                        <div key={t.id} className="space-y-3.5">
+                          <div
+                            onClick={() => {
+                              setSelectedTherapist(t);
+                              // Auto select default appointment type
+                              setSelectedAppointmentType(t.appointmentTypes[0]);
+                            }}
+                            className={cn(
+                              "cursor-pointer p-6 rounded-[20px] border-2 transition-all flex items-center justify-between bg-white dark:bg-gray-900",
+                              isSelected
+                                ? "border-[#0066FF] ring-2 ring-[#0066FF]/10 shadow-md shadow-blue-50/50"
+                                : "border-gray-200 hover:border-gray-300 dark:border-gray-800"
+                            )}
+                          >
+                            <div className="flex items-center gap-5">
+                              {/* Doctor Avatar with online indicator */}
+                              <div className="relative w-20 h-20 shrink-0">
+                                <img
+                                  src={t.image}
+                                  alt={t.name}
+                                  className="w-full h-full rounded-full object-cover border border-gray-150/80 shadow-sm"
+                                />
+                                <span className="absolute bottom-0.5 right-1.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full" />
+                              </div>
+
+                              {/* Details */}
+                              <div className="space-y-1.5 text-left">
+                                <div className="flex items-center gap-1.5">
+                                  <h4 className="font-extrabold text-lg text-[#002244] dark:text-white font-sans">
+                                    {t.name}
+                                  </h4>
+                                  <svg className="w-5 h-5 text-[#0066FF] fill-current" viewBox="0 0 24 24">
+                                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                                  </svg>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 font-semibold">
+                                  <span className="flex items-center gap-1">
+                                    <span className="text-amber-500 text-sm">★</span> {t.rating.toFixed(1)} ({t.reviews} reviews)
+                                  </span>
+                                  <span className="text-gray-300">|</span>
+                                  <span>{t.experience} yrs experience</span>
+                                  <span className="text-gray-300">|</span>
+                                  <span className="flex items-center gap-1">
+                                    <MapPin size={13} className="text-gray-400" /> {t.location}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap gap-2 pt-1.5">
+                                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#0066FF]">
+                                    General Care
+                                  </span>
+                                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#EBFDF5] text-[#10B981]">
+                                    Vaccination
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Radio Button */}
+                            <div className="relative flex items-center justify-center shrink-0 w-6 h-6 rounded-full border-2 border-gray-300 select-none">
+                              {isSelected && (
+                                <div className="w-3.5 h-3.5 rounded-full bg-[#0066FF]" />
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Why choose box */}
+                          {isSelected && (
+                            <div className="flex items-start gap-3.5 p-5 rounded-[18px] bg-[#F0F7FF] dark:bg-blue-950/20 text-[#004499] dark:text-blue-300 border border-blue-100/50 dark:border-blue-950 text-sm text-left">
+                              <div className="w-8 h-8 rounded-full bg-white dark:bg-blue-900/40 flex items-center justify-center shrink-0 shadow-sm">
+                                <svg className="w-4 h-4 text-[#0066FF] fill-current" viewBox="0 0 24 24">
+                                  <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+                                </svg>
+                              </div>
+                              <div>
+                                <h5 className="font-extrabold text-sm mb-0.5">Why choose {t.name}?</h5>
+                                <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">{t.about}</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
-            {/* ---------- STEP 4 ---------- */}
+            {/* ---------- STEP 2: Appointment Type ---------- */}
+            {currentStep === 2 && selectedTherapist && (
+              <div className="space-y-6">
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                    Appointment Type
+                  </h3>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Choose the type of appointment that best suits your pet's needs.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {selectedTherapist.appointmentTypes.map((type: any) => {
+                    const isSelected = selectedAppointmentType?.id === type.id;
+                    return (
+                      <div
+                        key={type.id}
+                        onClick={() => setSelectedAppointmentType(type)}
+                        className={cn(
+                          "cursor-pointer p-6 rounded-[20px] border-2 transition-all flex items-center justify-between bg-white dark:bg-gray-900",
+                          isSelected
+                            ? "border-[#0066FF] ring-2 ring-[#0066FF]/10 shadow-md shadow-blue-50/50"
+                            : "border-gray-200 hover:border-gray-300 dark:border-gray-800"
+                        )}
+                      >
+                        <div className="flex items-center gap-5">
+                          {/* Icon backdrop */}
+                          <div className="w-14 h-14 rounded-full bg-[#EFF6FF] dark:bg-blue-950/40 flex items-center justify-center text-[#0066FF] shrink-0">
+                            {type.id === 1 ? (
+                              <Stethoscope size={24} />
+                            ) : (
+                              <FileText size={24} />
+                            )}
+                          </div>
+
+                          {/* Info */}
+                          <div className="text-left space-y-1">
+                            <h4 className="font-extrabold text-base text-[#002244] dark:text-white font-sans">
+                              {type.name}
+                            </h4>
+                            <p className="text-xs text-gray-500">{type.description}</p>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-400 font-bold">
+                              <Clock size={12} /> {type.duration} mins
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Price & Radio Check */}
+                        <div className="flex items-center gap-6">
+                          <span className="text-xl font-black text-[#0066FF]">₹{type.price}</span>
+                          <div className="relative flex items-center justify-center shrink-0 w-6 h-6 rounded-full border-2 border-gray-300 select-none">
+                            {isSelected && (
+                              <div className="w-3.5 h-3.5 rounded-full bg-[#0066FF]" />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ---------- STEP 3: Date & Time ---------- */}
+            {currentStep === 3 && (
+              <div className="space-y-6">
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                    Date & Time
+                  </h3>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Select a convenient date and time slot for your appointment.
+                  </p>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-8 items-start">
+                  <div className="border border-gray-100 dark:border-gray-800 rounded-2xl p-4 bg-white dark:bg-gray-900 shadow-sm max-w-sm mx-auto w-full">
+                    <CalendarComponent
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={setSelectedDate}
+                      disabled={(d) => d < new Date(new Date().setHours(0,0,0,0))}
+                    />
+                  </div>
+                  <div>
+                    <h4 className="text-xs uppercase tracking-wider text-gray-400 font-bold mb-4">Available Slots</h4>
+                    {hasSlots ? (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {Object.keys(dbSlots).map((time) => {
+                          const isBooked = dbSlots[time] || isSlotPassed(time);
+                          const isSelected = selectedTime === time;
+                          return (
+                            <button
+                              key={time}
+                              disabled={isBooked}
+                              onClick={() => setSelectedTime(time)}
+                              className={cn(
+                                "py-3 px-4 text-xs font-bold rounded-xl border transition-all",
+                                isBooked
+                                  ? "bg-gray-50 border-gray-150 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-800"
+                                  : isSelected
+                                  ? "bg-[#0066FF] border-[#0066FF] text-white shadow-md shadow-blue-500/10"
+                                  : "bg-white border-gray-200 text-gray-700 hover:border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200"
+                              )}
+                            >
+                              {time} {dbSlots[time] ? "(Booked)" : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center p-8 border border-dashed border-gray-250 dark:border-gray-800 rounded-2xl text-center text-gray-400 dark:text-gray-500">
+                        <Clock className="w-8 h-8 mb-2 text-gray-300 dark:text-gray-600" />
+                        <p className="text-sm font-semibold">No slots available</p>
+                        <p className="text-xs mt-1 text-gray-400">Dr. {selectedTherapist?.name.replace("Dr. ", "")} has no slots opened for the selected date.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ---------- STEP 4: Intake Form ---------- */}
             {currentStep === 4 && (
-              <div className="space-y-4 max-w-md mx-auto">
-                <div className="space-y-1.5">
-                  <Label htmlFor="petName">Pet Name</Label>
-                  <Input
-                    id="petName"
-                    placeholder="e.g. Max, Bella"
-                    value={petName}
-                    onChange={(e) => setPetName(e.target.value)}
-                  />
+              <div className="space-y-6">
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                    Intake Form
+                  </h3>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Provide details about your pet and the reason for consultation.
+                  </p>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="petType">Pet Type</Label>
-                  <Input
-                    id="petType"
-                    placeholder="e.g. Dog, Cat, Bird"
-                    value={petType}
-                    onChange={(e) => setPetType(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="reason">Reason for Appointment</Label>
-                  <Textarea
-                    id="reason"
-                    placeholder="Describe symptoms or checkup reasons..."
-                    value={intakeForm.reason}
-                    onChange={(e) =>
-                      setIntakeForm({ ...intakeForm, reason: e.target.value })
-                    }
-                    rows={4}
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-2">
-                  <Checkbox
-                    id="consent"
-                    checked={consentGiven}
-                    onCheckedChange={(v) => setConsentGiven(v as boolean)}
-                  />
-                  <Label htmlFor="consent" className="text-xs cursor-pointer">
-                    I consent to share my information and pet details
-                  </Label>
+
+                <div className="space-y-4 max-w-md mx-auto">
+                  <div className="space-y-1.5 text-left">
+                    <Label htmlFor="petName" className="text-xs font-semibold text-gray-500">Pet Name *</Label>
+                    <Input
+                      id="petName"
+                      placeholder="e.g. Max, Bella"
+                      value={petName}
+                      onChange={(e) => setPetName(e.target.value)}
+                      className="h-11 rounded-xl focus-visible:ring-[#0066FF]"
+                    />
+                  </div>
+                  <div className="space-y-1.5 text-left">
+                    <Label htmlFor="petType" className="text-xs font-semibold text-gray-500">Pet Type *</Label>
+                    <Input
+                      id="petType"
+                      placeholder="e.g. Dog, Cat, Bird"
+                      value={petType}
+                      onChange={(e) => setPetType(e.target.value)}
+                      className="h-11 rounded-xl focus-visible:ring-[#0066FF]"
+                    />
+                  </div>
+                  <div className="space-y-1.5 text-left">
+                    <Label htmlFor="reason" className="text-xs font-semibold text-gray-500">Reason for Appointment *</Label>
+                    <Textarea
+                      id="reason"
+                      placeholder="Describe symptoms, vaccination updates, or checkup reasons..."
+                      value={intakeForm.reason}
+                      onChange={(e) =>
+                        setIntakeForm({ ...intakeForm, reason: e.target.value })
+                      }
+                      rows={4}
+                      className="rounded-xl focus-visible:ring-[#0066FF]"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2.5 pt-2 text-left">
+                    <Checkbox
+                      id="consent"
+                      checked={consentGiven}
+                      onCheckedChange={(v) => setConsentGiven(v as boolean)}
+                      className="data-[state=checked]:bg-[#0066FF]"
+                    />
+                    <Label htmlFor="consent" className="text-xs cursor-pointer text-gray-500 font-semibold select-none leading-tight">
+                      I consent to share my information and pet details with Dr. {selectedTherapist?.name.replace("Dr. ", "")}
+                    </Label>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* ---------- STEP 5 ---------- */}
+            {/* ---------- STEP 5: Payment Summary ---------- */}
             {currentStep === 5 && selectedAppointmentType && (
-              <div className="space-y-3 max-w-md mx-auto border p-6 rounded-xl bg-gray-50/50 dark:bg-gray-900/50">
-                <h4 className="text-lg font-bold border-b pb-2 mb-3">Booking Summary</h4>
-                <p className="text-sm">
-                  <strong>Vet:</strong> {selectedTherapist.name}
-                </p>
-                <p className="text-sm">
-                  <strong>Pet Name:</strong> {petName} ({petType})
-                </p>
-                <p className="text-sm">
-                  <strong>Date:</strong>{" "}
-                  {selectedDate && format(selectedDate, "PP")} at{" "}
-                  {selectedTime}
-                </p>
-                <p className="text-sm">
-                  <strong>Appointment Type:</strong> {selectedAppointmentType.name}
-                </p>
-                <div className="pt-2 border-t flex justify-between items-center mt-4">
-                  <span className="font-semibold text-sm">Consultation Fee:</span>
-                  <span className="text-xl font-bold text-primary">
-                    ₹{selectedAppointmentType.price}
-                  </span>
+              <div className="space-y-6">
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                    Payment & Review
+                  </h3>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Review your booking details before confirmation.
+                  </p>
+                </div>
+
+                <div className="space-y-4 max-w-md mx-auto border border-gray-100 dark:border-gray-800 p-6 rounded-2xl bg-gray-50/50 dark:bg-gray-900/50 text-left shadow-sm">
+                  <h4 className="text-lg font-bold border-b border-gray-150 pb-2.5 mb-4 text-[#002244] dark:text-white">Booking Summary</h4>
+                  <div className="space-y-3.5 text-sm">
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-gray-400 font-medium">Veterinarian</span>
+                      <span className="font-extrabold text-[#002244] dark:text-white">{selectedTherapist.name}</span>
+                    </div>
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-gray-400 font-medium">Pet Companion</span>
+                      <span className="font-bold text-[#002244] dark:text-white">{petName} ({petType})</span>
+                    </div>
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-gray-400 font-medium">Appointment Date</span>
+                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                        {selectedDate && format(selectedDate, "PP")} at {selectedTime}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-gray-400 font-medium">Consult Type</span>
+                      <span className="font-bold text-slate-700 dark:text-slate-300">{selectedAppointmentType.name}</span>
+                    </div>
+                    
+                    <div className="pt-4 border-t border-gray-150 flex justify-between items-center mt-4">
+                      <span className="font-extrabold text-sm text-[#002244] dark:text-white">Total Booking Fee</span>
+                      <span className="text-2xl font-black text-[#0066FF]">
+                        ₹{selectedAppointmentType.price}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
-          </CardContent>
-        </Card>
 
-        {/* ---------- NAV ---------- */}
-        <div className="flex justify-between mt-8">
-          <Button
-            variant="outline"
-            disabled={currentStep === 1}
-            onClick={handleBack}
-          >
-            <ChevronLeft size={16} /> Back
-          </Button>
-          <Button onClick={handleNext}>
-            {currentStep === 5 ? "Confirm & Pay" : "Continue"}
-            <ChevronRight size={16} />
-          </Button>
+          </div>
+
+          {/* ---------- BOTTOM NAVIGATION BUTTONS ---------- */}
+          <div className="flex justify-between items-center pt-8 border-t border-gray-100 dark:border-gray-800 mt-8 shrink-0">
+            <Button
+              variant="outline"
+              disabled={currentStep === 1}
+              onClick={handleBack}
+              className="px-6 py-5 rounded-[12px] text-xs font-bold border-gray-250 text-gray-600 hover:bg-gray-50 flex items-center gap-1.5"
+            >
+              <ChevronLeft size={16} /> Back
+            </Button>
+            <Button 
+              onClick={handleNext}
+              className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-bold px-8 py-5 rounded-[12px] text-xs flex items-center gap-1.5 shadow-sm shadow-blue-500/10"
+            >
+              {currentStep === 5 ? "Confirm & Pay" : "Continue"}
+              <ChevronRight size={16} />
+            </Button>
+          </div>
         </div>
       </div>
+      
+      <Footer />
     </div>
   );
 }

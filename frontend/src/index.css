@@ -1,10 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;550;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import "locomotive-scroll/dist/locomotive-scroll.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
-@import "locomotive-scroll/dist/locomotive-scroll.css";
 
 
 @layer base {
@@ -257,5 +256,45 @@
   
   .responsive-container {
     @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Floating Paw Print Animations */
+  @keyframes pawFloat1 {
+    0%, 100% {
+      transform: translateY(0) rotate(0deg) scale(1);
+    }
+    50% {
+      transform: translateY(-20px) rotate(6deg) scale(1.08);
+    }
+  }
+
+  @keyframes pawFloat2 {
+    0%, 100% {
+      transform: translateY(0) rotate(0deg) scale(0.95);
+    }
+    50% {
+      transform: translateY(-15px) rotate(-8deg) scale(1.02);
+    }
+  }
+
+  @keyframes pawFloat3 {
+    0%, 100% {
+      transform: translateY(0) rotate(0deg) scale(1.05);
+    }
+    50% {
+      transform: translateY(-25px) rotate(12deg) scale(0.98);
+    }
+  }
+
+  .animate-paw-1 {
+    animation: pawFloat1 8s ease-in-out infinite;
+  }
+
+  .animate-paw-2 {
+    animation: pawFloat2 11s ease-in-out infinite;
+  }
+
+  .animate-paw-3 {
+    animation: pawFloat3 9.5s ease-in-out infinite;
   }
 }
