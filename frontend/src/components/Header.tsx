@@ -136,24 +136,7 @@ const Header = () => {
               <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
             )}
           </Link>
-          <Link 
-            to="/myorders" 
-            className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/myorders" && "text-[#0066FF] font-bold")}
-          >
-            Orders
-            {location.pathname === "/myorders" && (
-              <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
-            )}
-          </Link>
-          <Link 
-            to="/my-appointments" 
-            className={cn("relative py-2 hover:text-[#0066FF] transition-colors text-nowrap", location.pathname === "/my-appointments" && "text-[#0066FF] font-bold")}
-          >
-            Appointments
-            {location.pathname === "/my-appointments" && (
-              <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
-            )}
-          </Link>
+
           <Link 
             to="/contact" 
             className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/contact" && "text-[#0066FF] font-bold")}
@@ -260,20 +243,7 @@ const Header = () => {
             >
               AI Assistant
             </Link>
-            <Link
-              to="/myorders"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Orders
-            </Link>
-            <Link
-              to="/my-appointments"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Appointments
-            </Link>
+
             <Link
               to="/contact"
               className={cn("text-base font-bold hover:text-[#0066FF]", location.pathname === "/contact" ? "text-[#0066FF]" : "text-gray-800")}
