@@ -78,11 +78,8 @@ const Header = () => {
         
         {/* Left Side: Brand Logo with Paw Icon */}
         <div className="flex items-center gap-2">
-          <Link to="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-            <img src="/lovable-uploads/oscnew.png" alt="OSCPETS Logo" className="w-9 h-9 object-contain" />
-            <span className="font-black text-2xl tracking-tight text-[#002244] font-sans">
-              OSCPETS
-            </span>
+          <Link to="/" className="flex items-center hover:opacity-90 transition-opacity">
+            <img src="/lovable-uploads/oscnew.png" alt="OSCPETS Logo" className="h-10 w-auto object-contain" />
           </Link>
         </div>
 

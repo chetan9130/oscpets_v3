@@ -22,11 +22,8 @@ const Footer = () => {
           
           {/* Brand Column */}
           <div className="lg:col-span-5 space-y-6">
-            <Link to="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-              <img src="/lovable-uploads/oscnew.png" alt="OSCPETS Logo" className="w-9 h-9 object-contain" />
-              <span className="font-black text-2xl tracking-tight text-[#002244] font-sans">
-                OSCPETS
-              </span>
+            <Link to="/" className="flex items-center hover:opacity-90 transition-opacity">
+              <img src="/lovable-uploads/oscnew.png" alt="OSCPETS Logo" className="h-10 w-auto object-contain" />
             </Link>
             <p className="text-[#475569] text-[15px] leading-relaxed max-w-sm font-medium">
               India's first <span className="text-[#0066FF] font-bold">AI-powered</span> pet ecosystem bringing pets, pet parents, and trusted services all in one platform.
