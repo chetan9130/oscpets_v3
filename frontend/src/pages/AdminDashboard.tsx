@@ -271,7 +271,7 @@ const AdminDashboard: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 mb-8">
             <img
-              src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png"
+              src="/lovable-uploads/oscnew.png"
               alt="OSCPETS"
               className="h-9 object-contain"
             />

@@ -55,7 +55,7 @@ const AdminLogin: React.FC = () => {
         >
           <div className="flex justify-center mb-4">
             <img 
-              src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png" 
+              src="/lovable-uploads/oscnew.png" 
               alt="OSCPETS Logo" 
               className="h-10 md:h-12"
             />

@@ -183,7 +183,7 @@ const DeliveryDashboard: React.FC = () => {
         <div className="w-full bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl border border-white/30 dark:border-gray-700/20 rounded-[24px] px-6 py-3.5 md:px-8 flex items-center justify-between shadow-lg shadow-blue-500/5">
           <div className="flex items-center gap-3">
             <img
-              src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png"
+              src="/lovable-uploads/oscnew.png"
               alt="OSCPETS"
               className="h-10 object-contain"
             />

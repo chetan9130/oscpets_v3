@@ -23,13 +23,7 @@ const Footer = () => {
           {/* Brand Column */}
           <div className="lg:col-span-5 space-y-6">
             <Link to="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-              <svg className="w-8 h-8 text-[#0066FF] fill-current" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 14c-1.8 0-3.3 1.1-3.8 2.6-.4 1.1.2 2.3 1.2 2.8.8.4 1.7.6 2.6.6s1.8-.2 2.6-.6c1-.5 1.6-1.7 1.2-2.8-.5-1.5-2-2.6-3.8-2.6z" />
-                <circle cx="7.5" cy="11.5" r="2" />
-                <circle cx="10.5" cy="8.5" r="2" />
-                <circle cx="13.5" cy="8.5" r="2" />
-                <circle cx="16.5" cy="11.5" r="2" />
-              </svg>
+              <img src="/lovable-uploads/oscnew.png" alt="OSCPETS Logo" className="w-9 h-9 object-contain" />
               <span className="font-black text-2xl tracking-tight text-[#002244] font-sans">
                 OSCPETS
               </span>

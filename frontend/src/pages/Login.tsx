@@ -150,7 +150,7 @@ const Login: React.FC = () => {
         <div className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl rounded-[24px] shadow-[0_12px_40px_0_rgba(59,130,246,0.04)] border border-white/40 dark:border-gray-700/30 px-6 py-8 md:px-10 md:py-10">
           <div className="flex justify-center mb-6">
             <img
-              src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png"
+              src="/lovable-uploads/oscnew.png"
               alt="OSCPETS"
               className="h-12 md:h-14 object-contain"
             />

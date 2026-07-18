@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import { Helmet } from "react-helmet-async";
-import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
+import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion";
 import { Link } from "react-router-dom";
 import axios from "../lib/axios";
 import Header from "@/components/Header";
@@ -218,6 +218,76 @@ const calculateCompatibility = (userPet: any, candidatePet: any) => {
   return Math.min(score, 100);
 };
 
+// UI sound effects synthesised dynamically using browser Web Audio API
+const playSwipeSound = (type: "like" | "nope" | "super" | "match") => {
+  try {
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    
+    if (type === "like") {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(350, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(750, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } else if (type === "nope") {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(80, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } else if (type === "super") {
+      const playTone = (freq: number, start: number, duration: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+        gain.gain.setValueAtTime(0.06, ctx.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + duration);
+      };
+      playTone(523.25, 0, 0.12); // C5
+      playTone(659.25, 0.04, 0.12); // E5
+      playTone(783.99, 0.08, 0.12); // G5
+      playTone(1046.50, 0.12, 0.2); // C6
+    } else if (type === "match") {
+      const playChordTone = (freq: number, delay: number, dur: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      };
+      playChordTone(261.63, 0, 0.6); // C4
+      playChordTone(329.63, 0.04, 0.6); // E4
+      playChordTone(392.00, 0.08, 0.6); // G4
+      playChordTone(523.25, 0.12, 1.0); // C5
+      playChordTone(659.25, 0.16, 1.0); // E5
+    }
+  } catch (e) {
+    console.warn("AudioContext block by browser or not supported.", e);
+  }
+};
+
 // Tinder Swiper Card Component
 interface TinderCardProps {
   pet: any;
@@ -226,7 +296,7 @@ interface TinderCardProps {
   compScore: number;
 }
 
-const TinderCard: React.FC<TinderCardProps> = ({ pet, onSwipe, active, compScore }) => {
+const TinderCard = forwardRef<any, TinderCardProps>(({ pet, onSwipe, active, compScore }, ref) => {
   const [showInfo, setShowInfo] = useState(false);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -237,6 +307,21 @@ const TinderCard: React.FC<TinderCardProps> = ({ pet, onSwipe, active, compScore
   const nopeOpacity = useTransform(x, [-100, 0], [1, 0]);
   const likeOpacity = useTransform(x, [0, 100], [0, 1]);
   const superLikeOpacity = useTransform(y, [-80, 0], [1, 0]);
+
+  useImperativeHandle(ref, () => ({
+    swipe: async (dir: "left" | "right" | "up") => {
+      if (dir === "left") {
+        await animate(x, -500, { duration: 0.35 });
+        onSwipe("left");
+      } else if (dir === "right") {
+        await animate(x, 500, { duration: 0.35 });
+        onSwipe("right");
+      } else if (dir === "up") {
+        await animate(y, -500, { duration: 0.35 });
+        onSwipe("up");
+      }
+    }
+  }));
 
   const handleDragEnd = (event: any, info: any) => {
     if (!active) return;
@@ -368,11 +453,12 @@ const TinderCard: React.FC<TinderCardProps> = ({ pet, onSwipe, active, compScore
       </div>
     </motion.div>
   );
-};
+});
 
 // Main Matchmaking Component
 const PetMatchmaking = () => {
   const { toast } = useToast();
+  const activeCardRef = useRef<any>(null);
   const userObj = (() => {
     try {
       const stored = localStorage.getItem("user");
@@ -642,12 +728,14 @@ const PetMatchmaking = () => {
       if (isMatch) {
         triggerMatch(swipedPet);
       } else {
+        playSwipeSound(direction === "right" ? "like" : "super");
         toast({
-          title: "Liked!",
+          title: direction === "right" ? "Liked!" : "Super Liked! ⭐️",
           description: `Interested in breeding with ${swipedPet.name}`,
         });
       }
     } else {
+      playSwipeSound("nope");
       toast({
         title: "Passed",
         description: `Skipped ${swipedPet.name}`,
@@ -665,6 +753,7 @@ const PetMatchmaking = () => {
 
     setMatchedPet(pet);
     setShowMatchOverlay(true);
+    playSwipeSound("match");
 
     toast({
       title: "💖 It's a Match!",
@@ -673,16 +762,28 @@ const PetMatchmaking = () => {
   };
 
   // Tinder Control Buttons
-  const handleLikeClick = () => {
-    if (currentIndex >= 0) handleSwipe("right");
+  const handleLikeClick = async () => {
+    if (activeCardRef.current && currentIndex >= 0) {
+      await activeCardRef.current.swipe("right");
+    } else if (currentIndex >= 0) {
+      handleSwipe("right");
+    }
   };
 
-  const handleNopeClick = () => {
-    if (currentIndex >= 0) handleSwipe("left");
+  const handleNopeClick = async () => {
+    if (activeCardRef.current && currentIndex >= 0) {
+      await activeCardRef.current.swipe("left");
+    } else if (currentIndex >= 0) {
+      handleSwipe("left");
+    }
   };
 
-  const handleSuperLikeClick = () => {
-    if (currentIndex >= 0) handleSwipe("up");
+  const handleSuperLikeClick = async () => {
+    if (activeCardRef.current && currentIndex >= 0) {
+      await activeCardRef.current.swipe("up");
+    } else if (currentIndex >= 0) {
+      handleSwipe("up");
+    }
   };
 
   const handleRewindClick = () => {
@@ -1293,6 +1394,7 @@ const PetMatchmaking = () => {
                         return (
                           <TinderCard
                             key={pet._id}
+                            ref={idx === currentIndex ? activeCardRef : null}
                             pet={pet}
                             onSwipe={handleSwipe}
                             active={idx === currentIndex}

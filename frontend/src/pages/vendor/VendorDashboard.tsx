@@ -176,7 +176,7 @@ const VendorDashboard: React.FC = () => {
       <header className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 py-4 px-6 shadow-sm flex items-center justify-between z-10">
         <div className="flex items-center gap-3">
           <img
-            src="/lovable-uploads/3927147b-bff0-46d6-b1bb-8df967d67e53.png"
+            src="/lovable-uploads/oscnew.png"
             alt="OSCPETS"
             className="h-10 object-contain"
           />
