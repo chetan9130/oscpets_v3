@@ -507,7 +507,7 @@ const AgentDashboard: React.FC = () => {
                       <tr key={v._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <td className="p-4 flex items-center gap-3">
                           <img
-                            src={v.photo ? `${API_BASE}/${v.photo}` : "https://via.placeholder.com/80"}
+                            src={v.photo || "https://via.placeholder.com/80"}
                             alt={v.name}
                             className="w-10 h-10 object-cover rounded-full border"
                           />
@@ -583,7 +583,7 @@ const AgentDashboard: React.FC = () => {
             </div>
             <div className="p-6 flex justify-center bg-gray-50 dark:bg-gray-900/50">
               <img
-                src={`${API_BASE}/${showDocModal.path}`}
+                src={showDocModal.path}
                 alt={showDocModal.title}
                 className="max-h-[500px] object-contain rounded-xl border border-gray-200 dark:border-gray-700"
                 onError={(e: any) => {
