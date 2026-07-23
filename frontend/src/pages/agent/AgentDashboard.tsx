@@ -261,7 +261,7 @@ const AgentDashboard: React.FC = () => {
             className="h-10 object-contain"
           />
           <span className="h-5 w-px bg-gray-300 dark:bg-gray-700 inline-block" />
-          <span className="text-sm font-bold bg-gradient-to-r from-purple-600 to-indigo-650 bg-clip-text text-transparent flex items-center gap-1.5 font-sora">
+          <span className="text-sm font-bold bg-gradient-to-r from-[#0066FF] to-blue-700 bg-clip-text text-transparent flex items-center gap-1.5 font-sora">
             <Briefcase size={16} /> Field Agent Workspace
           </span>
         </div>
@@ -269,7 +269,7 @@ const AgentDashboard: React.FC = () => {
         <div className="flex items-center gap-4">
           <div className="text-right hidden md:block">
             <div className="font-bold text-sm text-gray-800 dark:text-gray-200">{agent?.name}</div>
-            <div className="text-xs text-purple-600 font-bold uppercase tracking-wider">Field Registration Partner</div>
+            <div className="text-xs text-[#0066FF] font-bold uppercase tracking-wider">Field Registration Partner</div>
           </div>
           <button
             onClick={() => {
@@ -300,8 +300,8 @@ const AgentDashboard: React.FC = () => {
               onClick={() => setActiveTab("vendors")}
               className={`px-4 py-2.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
                 activeTab === "vendors"
-                  ? "bg-purple-600 text-white border-transparent shadow-md"
-                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-600 hover:bg-gray-50"
+                  ? "bg-[#0066FF] text-white border-transparent shadow-md shadow-blue-500/10"
+                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-650 hover:bg-gray-50 dark:border-gray-700"
               }`}
             >
               <Store size={14} /> Registered Shops ({vendors.length})
@@ -311,8 +311,8 @@ const AgentDashboard: React.FC = () => {
               onClick={() => setActiveTab("vets")}
               className={`px-4 py-2.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
                 activeTab === "vets"
-                  ? "bg-purple-600 text-white border-transparent shadow-md"
-                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-600 hover:bg-gray-50"
+                  ? "bg-[#0066FF] text-white border-transparent shadow-md shadow-blue-500/10"
+                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-655 hover:bg-gray-50 dark:border-gray-700"
               }`}
             >
               <Stethoscope size={14} /> Registered Vets ({vets.length})
@@ -322,8 +322,8 @@ const AgentDashboard: React.FC = () => {
               onClick={() => { setActiveTab("delivery"); loadDeliveryPartners(); }}
               className={`px-4 py-2.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
                 activeTab === "delivery"
-                  ? "bg-purple-600 text-white border-transparent shadow-md"
-                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-600 hover:bg-gray-50"
+                  ? "bg-[#0066FF] text-white border-transparent shadow-md shadow-blue-500/10"
+                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-655 hover:bg-gray-50 dark:border-gray-700"
               }`}
             >
               <Truck size={14} /> Delivery Partners ({deliveryPartners.length})
@@ -338,7 +338,7 @@ const AgentDashboard: React.FC = () => {
               <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Shops Added</h3>
               <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{vendors.length}</p>
             </div>
-            <div className="bg-gradient-to-tr from-purple-500/10 to-indigo-500/10 p-3.5 rounded-[16px] text-purple-600">
+            <div className="bg-gradient-to-tr from-blue-500/10 to-[#0066FF]/10 p-3.5 rounded-[16px] text-[#0066FF]">
               <Store size={24} />
             </div>
           </div>
@@ -377,14 +377,14 @@ const AgentDashboard: React.FC = () => {
         {/* TAB 1: MANAGE SHOpS */}
         {activeTab === "vendors" && (
           <div className="space-y-6">
-            <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-purple-500/10 bg-purple-500/5">
+            <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-blue-500/10 bg-blue-500/5">
               <div className="space-y-1 text-center md:text-left">
-                <h3 className="font-bold text-lg font-sora text-purple-950 dark:text-purple-300">Register new pet shop vendor</h3>
-                <p className="text-xs text-purple-800 dark:text-purple-400 font-semibold">Store details, license, and ID proof are required for approval.</p>
+                <h3 className="font-bold text-lg font-sora text-blue-955 dark:text-blue-300">Register new pet shop vendor</h3>
+                <p className="text-xs text-blue-800 dark:text-blue-450 font-semibold">Store details, license, and ID proof are required for approval.</p>
               </div>
               <button
                 onClick={() => setShowAddVendor(true)}
-                className="btn-primary bg-gradient-to-r from-purple-600 to-indigo-650 hover:from-purple-700 hover:to-indigo-700 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-purple-500/10 text-xs font-bold shrink-0"
+                className="btn-primary bg-gradient-to-r from-[#0066FF] to-blue-700 hover:from-blue-700 hover:to-blue-800 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-blue-500/10 text-xs font-bold shrink-0"
               >
                 <Plus size={16} /> Register New Shop (Vendor)
               </button>
@@ -419,8 +419,8 @@ const AgentDashboard: React.FC = () => {
                         <td className="p-4">
                           <span className={`px-2.5 py-1 text-[10px] font-bold rounded-full border ${
                             v.status === "active"
-                              ? "bg-green-50/80 border-green-200/50 text-green-600"
-                              : "bg-amber-50/80 border-amber-200/50 text-amber-600"
+                              ? "bg-blue-50/80 border-blue-200/50 text-blue-600"
+                              : "bg-blue-50/80 border-blue-200/50 text-blue-600"
                           }`}>
                             {v.status === "active" ? "Approved & Active" : "Pending Verification"}
                           </span>
@@ -439,7 +439,7 @@ const AgentDashboard: React.FC = () => {
                             {v.license && (
                               <button
                                 onClick={() => setShowDocModal({ title: `${v.shopName} License`, path: v.license })}
-                                className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
                                 title="License"
                               >
                                 <FileCode size={14} />
@@ -448,7 +448,7 @@ const AgentDashboard: React.FC = () => {
                             {v.shopDocs && (
                               <button
                                 onClick={() => setShowDocModal({ title: `${v.shopName} Shop Docs`, path: v.shopDocs })}
-                                className="p-1.5 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
                                 title="Shop Docs"
                               >
                                 <Eye size={14} />
@@ -473,14 +473,14 @@ const AgentDashboard: React.FC = () => {
         {/* TAB 2: MANAGE VETS */}
         {activeTab === "vets" && (
           <div className="space-y-6">
-            <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-purple-500/10 bg-purple-500/5">
+            <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-blue-500/10 bg-blue-500/5">
               <div className="space-y-1 text-center md:text-left">
-                <h3 className="font-bold text-lg font-sora text-purple-950 dark:text-purple-300">Register new veterinarian doctor</h3>
-                <p className="text-xs text-purple-800 dark:text-purple-400 font-semibold">Doctor credentials, medical license, and ID proof are required.</p>
+                <h3 className="font-bold text-lg font-sora text-blue-955 dark:text-blue-300">Register new veterinarian doctor</h3>
+                <p className="text-xs text-blue-800 dark:text-blue-450 font-semibold">Doctor credentials, medical license, and ID proof are required.</p>
               </div>
               <button
                 onClick={() => setShowAddVet(true)}
-                className="btn-primary bg-gradient-to-r from-purple-600 to-indigo-650 hover:from-purple-700 hover:to-indigo-700 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-purple-500/10 text-xs font-bold shrink-0"
+                className="btn-primary bg-gradient-to-r from-[#0066FF] to-blue-700 hover:from-blue-700 hover:to-blue-800 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-blue-500/10 text-xs font-bold shrink-0"
               >
                 <Plus size={16} /> Register New Veterinarian
               </button>
@@ -516,7 +516,7 @@ const AgentDashboard: React.FC = () => {
                             <div className="text-[10px] text-gray-400 mt-0.5">Added {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—"}</div>
                           </div>
                         </td>
-                        <td className="p-4 font-bold text-purple-600">{v.experience} Years Exp</td>
+                        <td className="p-4 font-bold text-[#0066FF]">{v.experience} Years Exp</td>
                         <td className="p-4">
                           <div>{v.email}</div>
                           <div className="text-gray-400 mt-0.5">{v.mobile}</div>
@@ -613,14 +613,14 @@ const AgentDashboard: React.FC = () => {
               <input
                 placeholder="Shop Representative Name"
                 required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vendorForm.name}
                 onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })}
               />
               <input
                 placeholder="Shop / Store Name"
                 required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vendorForm.shopName}
                 onChange={(e) => setVendorForm({ ...vendorForm, shopName: e.target.value })}
               />
@@ -628,7 +628,7 @@ const AgentDashboard: React.FC = () => {
                 type="email"
                 placeholder="Email Address"
                 required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vendorForm.email}
                 onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })}
               />
@@ -636,14 +636,14 @@ const AgentDashboard: React.FC = () => {
                 placeholder="Mobile / Contact Number"
                 required
                 maxLength={10}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vendorForm.mobile}
                 onChange={(e) => setVendorForm({ ...vendorForm, mobile: e.target.value.replace(/\D/g, "") })}
               />
               <input
                 type="date"
                 required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold text-gray-500"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-gray-500"
                 value={vendorForm.shopSince}
                 onChange={(e) => setVendorForm({ ...vendorForm, shopSince: e.target.value })}
               />
@@ -653,7 +653,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
                   onChange={(e) => setVendorPhotos({ ...vendorPhotos, idProof: e.target.files?.[0] })}
                 />
               </div>
@@ -663,7 +663,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
                   onChange={(e) => setVendorPhotos({ ...vendorPhotos, license: e.target.files?.[0] })}
                 />
               </div>
@@ -673,7 +673,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-455"
                   onChange={(e) => setVendorPhotos({ ...vendorPhotos, shopDocs: e.target.files?.[0] })}
                 />
               </div>
@@ -683,7 +683,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-455"
                   onChange={(e) => setVendorPhotos({ ...vendorPhotos, photo: e.target.files?.[0] })}
                 />
               </div>
@@ -691,7 +691,7 @@ const AgentDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-4 py-3.5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-[16px] text-sm font-bold hover:from-purple-700 hover:to-pink-700 disabled:opacity-50 transition shadow-md shadow-purple-500/10"
+                className="w-full mt-4 py-3.5 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-[16px] text-sm font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
               >
                 {loading ? "Submitting Registration..." : "Submit Registration"}
               </button>
@@ -717,7 +717,7 @@ const AgentDashboard: React.FC = () => {
               <input
                 placeholder="Doctor Full Name"
                 required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vetForm.name}
                 onChange={(e) => setVetForm({ ...vetForm, name: e.target.value })}
               />
@@ -725,7 +725,7 @@ const AgentDashboard: React.FC = () => {
                 type="email"
                 placeholder="Email Address"
                 required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vetForm.email}
                 onChange={(e) => setVetForm({ ...vetForm, email: e.target.value })}
               />
@@ -733,7 +733,7 @@ const AgentDashboard: React.FC = () => {
                 placeholder="Mobile / Contact Number"
                 required
                 maxLength={10}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={vetForm.mobile}
                 onChange={(e) => setVetForm({ ...vetForm, mobile: e.target.value.replace(/\D/g, "") })}
               />
@@ -742,7 +742,7 @@ const AgentDashboard: React.FC = () => {
                 placeholder="Years of Experience"
                 required
                 min={0}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-purple-500/20 outline-none text-sm font-semibold text-gray-500"
+                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-gray-500"
                 value={vetForm.experience}
                 onChange={(e) => setVetForm({ ...vetForm, experience: e.target.value })}
               />
@@ -752,7 +752,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
                   onChange={(e) => setVetPhotos({ ...vetPhotos, idProof: e.target.files?.[0] })}
                 />
               </div>
@@ -762,7 +762,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
                   onChange={(e) => setVetPhotos({ ...vetPhotos, license: e.target.files?.[0] })}
                 />
               </div>
@@ -772,7 +772,7 @@ const AgentDashboard: React.FC = () => {
                 <input
                   type="file"
                   required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-400"
+                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-455"
                   onChange={(e) => setVetPhotos({ ...vetPhotos, photo: e.target.files?.[0] })}
                 />
               </div>
@@ -780,7 +780,7 @@ const AgentDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-4 py-3.5 bg-gradient-to-r from-purple-600 to-indigo-650 text-white rounded-[16px] text-sm font-bold hover:from-purple-700 hover:to-indigo-755 disabled:opacity-50 transition shadow-md shadow-purple-500/10"
+                className="w-full mt-4 py-3.5 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-[16px] text-sm font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
               >
                 {loading ? "Submitting Registration..." : "Submit Vet Registration"}
               </button>
@@ -792,14 +792,14 @@ const AgentDashboard: React.FC = () => {
       {/* TAB 3: DELIVERY PARTNERS */}
       {activeTab === "delivery" && (
         <div className="space-y-6">
-          <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-teal-500/10 bg-teal-500/5">
+          <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-blue-500/10 bg-blue-500/5">
             <div className="space-y-1 text-center md:text-left">
-              <h3 className="font-bold text-lg font-sora text-teal-950 dark:text-teal-300">Register new delivery partner</h3>
-              <p className="text-xs text-teal-800 dark:text-teal-400 font-semibold">Add delivery partners who will handle order shipments.</p>
+              <h3 className="font-bold text-lg font-sora text-blue-955 dark:text-blue-300">Register new delivery partner</h3>
+              <p className="text-xs text-blue-800 dark:text-blue-450 font-semibold">Add delivery partners who will handle order shipments.</p>
             </div>
             <button
               onClick={() => setShowAddDelivery(true)}
-              className="btn-primary bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-teal-500/10 text-xs font-bold shrink-0"
+              className="btn-primary bg-gradient-to-r from-[#0066FF] to-blue-700 hover:from-blue-700 hover:to-blue-800 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-blue-500/10 text-xs font-bold shrink-0"
             >
               <Plus size={16} /> Add Delivery Partner
             </button>
@@ -883,7 +883,7 @@ const AgentDashboard: React.FC = () => {
               <input
                 placeholder="Full Name"
                 required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-teal-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={deliveryForm.name}
                 onChange={(e) => setDeliveryForm({ ...deliveryForm, name: e.target.value })}
               />
@@ -891,7 +891,7 @@ const AgentDashboard: React.FC = () => {
                 type="email"
                 placeholder="Email Address"
                 required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-teal-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={deliveryForm.email}
                 onChange={(e) => setDeliveryForm({ ...deliveryForm, email: e.target.value })}
               />
@@ -899,7 +899,7 @@ const AgentDashboard: React.FC = () => {
                 type="tel"
                 placeholder="Phone Number"
                 maxLength={10}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-teal-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={deliveryForm.phone}
                 onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value.replace(/\D/g, "") })}
               />
@@ -907,14 +907,14 @@ const AgentDashboard: React.FC = () => {
                 type="password"
                 placeholder="Password"
                 required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-teal-500/20 outline-none text-sm font-semibold"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={deliveryForm.password}
                 onChange={(e) => setDeliveryForm({ ...deliveryForm, password: e.target.value })}
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-4 py-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 text-white rounded-[16px] text-sm font-bold hover:from-teal-700 hover:to-emerald-700 disabled:opacity-50 transition shadow-md shadow-teal-500/10"
+                className="w-full mt-4 py-3.5 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-[16px] text-sm font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
               >
                 {loading ? "Adding..." : "Add Delivery Partner"}
               </button>
