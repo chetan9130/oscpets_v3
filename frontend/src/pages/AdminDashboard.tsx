@@ -275,7 +275,7 @@ const AdminDashboard: React.FC = () => {
               alt="OSCPETS"
               className="h-9 object-contain"
             />
-            <span className="text-lg font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Admin</span>
+            <span className="text-lg font-bold bg-gradient-to-r from-[#0066FF] to-blue-700 bg-clip-text text-transparent">Admin</span>
           </div>
 
           <nav className="space-y-2">
@@ -621,7 +621,7 @@ const AdminDashboard: React.FC = () => {
                         <div>{v.email}</div>
                         <div className="text-xs text-gray-500">{v.mobile}</div>
                       </td>
-                      <td className="p-4 text-xs font-semibold capitalize text-purple-600">{v.submitBy}</td>
+                      <td className="p-4 text-xs font-semibold capitalize text-[#0066FF]">{v.submitBy}</td>
                       <td className="p-4">
                         <button
                           onClick={() => handleToggleVendorStatus(v)}
@@ -658,7 +658,7 @@ const AdminDashboard: React.FC = () => {
                           {v.shopDocs && (
                             <button
                               onClick={() => setShowDocModal({ title: `${v.shopName} Shop Docs`, path: v.shopDocs })}
-                              className="p-1.5 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/30 rounded-lg"
+                              className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-955/30 rounded-lg"
                               title="Shop Docs"
                             >
                               <Eye size={16} />

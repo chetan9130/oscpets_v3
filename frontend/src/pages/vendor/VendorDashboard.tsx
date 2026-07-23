@@ -405,7 +405,7 @@ const VendorDashboard: React.FC = () => {
                       <td className="p-4 font-bold text-sm text-gray-905 dark:text-white">₹{o.totalAmount.toLocaleString()}</td>
                       <td className="p-4">
                         {o.agentId ? (
-                          <div className="text-xs font-bold text-purple-600">
+                          <div className="text-xs font-bold text-[#0066FF]">
                             <div className="flex items-center gap-1">
                               <Truck size={12} /> {o.agentId.name}
                             </div>
@@ -498,7 +498,7 @@ const VendorDashboard: React.FC = () => {
               <input
                 placeholder="Product Name"
                 required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-orange-500/50 outline-none"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                 value={productForm.name}
                 onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
               />
@@ -508,7 +508,7 @@ const VendorDashboard: React.FC = () => {
                   type="number"
                   placeholder="Price (₹)"
                   required
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-orange-500/50 outline-none"
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                   value={productForm.price}
                   onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                 />
@@ -516,14 +516,14 @@ const VendorDashboard: React.FC = () => {
                   type="number"
                   placeholder="Stock count"
                   required
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-orange-500/50 outline-none"
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
                   value={productForm.stock}
                   onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })}
                 />
               </div>
 
               <select
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:ring-2 focus:ring-orange-500/50 outline-none text-gray-700 dark:text-gray-300"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-gray-700 dark:text-gray-300"
                 value={productForm.category}
                 onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
               >
@@ -537,7 +537,7 @@ const VendorDashboard: React.FC = () => {
               <textarea
                 placeholder="Product Description"
                 rows={3}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-orange-500/50 outline-none resize-none"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none resize-none text-sm font-semibold"
                 value={productForm.description}
                 onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
               />
@@ -573,7 +573,7 @@ const VendorDashboard: React.FC = () => {
                   type="file"
                   multiple
                   accept="image/*"
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700 dark:file:bg-orange-900/30 dark:file:text-orange-400"
+                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
                   onChange={(e) => {
                     if (e.target.files) {
                       const filesArray = Array.from(e.target.files);
@@ -607,7 +607,7 @@ const VendorDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-4 py-3 bg-gradient-to-r from-orange-500 to-pink-500 text-white rounded-xl font-bold hover:from-orange-600 hover:to-pink-600 disabled:opacity-50 transition"
+                className="w-full mt-4 py-3 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-xl font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
               >
                 {loading ? "Saving..." : editProduct ? "Update Product" : "Add Store Product"}
               </button>
