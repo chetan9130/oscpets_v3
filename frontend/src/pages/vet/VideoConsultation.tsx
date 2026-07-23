@@ -80,6 +80,7 @@ const VideoConsultation: React.FC = () => {
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   // Load Auth Roles
   useEffect(() => {
@@ -153,28 +154,46 @@ const VideoConsultation: React.FC = () => {
       setIsPeerConnected(true);
       toast({ title: `${peerRole === "vet" ? "Doctor" : "Client"} has joined the room!` });
       
-      // If we are vet, let's create the offer
-      if (role === "vet") {
-        await initiateCall();
-      }
+      // Setup a clean new peer connection and initiate the call
+      setupPeerConnection();
+      await initiateCall();
     });
 
     socket.on("webrtc-signal", async ({ signalData }) => {
       try {
-        if (!peerConnectionRef.current) {
-          setupPeerConnection();
-        }
-        const pc = peerConnectionRef.current!;
-
         if (signalData.sdp) {
+          if (signalData.sdp.type === "offer") {
+            setupPeerConnection();
+          } else if (!peerConnectionRef.current) {
+            setupPeerConnection();
+          }
+          const pc = peerConnectionRef.current!;
+          
           await pc.setRemoteDescription(new RTCSessionDescription(signalData.sdp));
           if (signalData.sdp.type === "offer") {
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
             socket.emit("webrtc-signal", { appointmentId, signalData: { sdp: pc.localDescription } });
           }
+
+          // Process any queued candidates
+          if (pendingCandidatesRef.current.length > 0) {
+            for (const candidate of pendingCandidatesRef.current) {
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              } catch (candidateErr) {
+                console.error("Error adding queued ICE candidate:", candidateErr);
+              }
+            }
+            pendingCandidatesRef.current = [];
+          }
         } else if (signalData.candidate) {
-          await pc.addIceCandidate(new RTCIceCandidate(signalData.candidate));
+          const pc = peerConnectionRef.current;
+          if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+            await pc.addIceCandidate(new RTCIceCandidate(signalData.candidate));
+          } else {
+            pendingCandidatesRef.current.push(signalData.candidate);
+          }
         }
       } catch (err) {
         console.error("Error handling WebRTC signal:", err);
@@ -253,6 +272,14 @@ const VideoConsultation: React.FC = () => {
   };
 
   const setupPeerConnection = () => {
+    if (peerConnectionRef.current) {
+      try {
+        peerConnectionRef.current.close();
+      } catch (e) {
+        console.error("Error closing old peer connection:", e);
+      }
+    }
+
     const pc = new RTCPeerConnection(STUN_SERVERS);
     peerConnectionRef.current = pc;
 

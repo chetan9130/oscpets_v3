@@ -214,12 +214,12 @@ const Hero = () => {
               <div 
                 className="w-full h-auto"
                 style={{ 
-                  maskImage: 'radial-gradient(circle at center, black 65%, transparent 95%)',
-                  WebkitMaskImage: 'radial-gradient(circle at center, black 65%, transparent 95%)' 
+                  // maskImage: 'radial-gradient(circle at center, black 65%, transparent 95%)',
+                 // WebkitMaskImage: 'radial-gradient(circle at center, black 65%, transparent 95%)' 
                 }}
               >
                 <img
-                  src="/lovable-uploads/hero-pets.png"
+                  src="/lovable-uploads/heroimg.png"
                   alt="Woman with Golden Retriever, Rabbit, Cat, and Parrot"
                   className="w-full h-auto object-contain z-10"
                 />

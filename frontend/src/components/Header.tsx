@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Menu, X, Search, Heart, ShoppingCart } from "lucide-react";
+import { Menu, X, Search, Heart, ShoppingCart, ChevronDown, Activity, ShoppingBag, Stethoscope } from "lucide-react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 
 const Header = () => {
@@ -10,6 +10,8 @@ const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<{ _id?: string; firstName: string } | null>(null);
   const [cartCount, setCartCount] = useState(0);
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
 
   // Load user
   useEffect(() => {
@@ -64,8 +66,24 @@ const Header = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Close services dropdown on click outside
+  useEffect(() => {
+    const handleClose = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest(".services-dropdown-container")) {
+        setServicesOpen(false);
+      }
+    };
+    document.addEventListener("click", handleClose);
+    return () => document.removeEventListener("click", handleClose);
+  }, []);
+
   // Determine bottom offset based on scroll state
   const underlineClass = isScrolled ? "bottom-[-16px]" : "bottom-[-20px]";
+
+  const isServiceActive = ["/adoption-marketplace", "/breeding-match", "/store", "/product", "/vets", "/vetbooking"].some(path => 
+    location.pathname.startsWith(path)
+  );
 
   return (
     <header
@@ -85,48 +103,120 @@ const Header = () => {
 
         {/* Center: Navigation Links */}
         <nav className="hidden md:flex items-center space-x-6 lg:space-x-8 text-[15px] font-semibold text-[#334155] relative h-full">
-          <Link 
-            to="/store" 
-            className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/store" && "text-[#0066FF] font-bold")}
+          {/* Services Dropdown */}
+          <div 
+            className="relative services-dropdown-container h-full flex items-center"
+            onMouseEnter={() => setServicesOpen(true)}
+            onMouseLeave={() => setServicesOpen(false)}
           >
-            Products
-            {location.pathname === "/store" && (
+            <button
+              onClick={() => setServicesOpen(!servicesOpen)}
+              className={cn(
+                "flex items-center gap-1.5 py-2 hover:text-[#0066FF] transition-colors focus:outline-none relative h-full",
+                isServiceActive && "text-[#0066FF] font-bold"
+              )}
+            >
+              Services
+              <ChevronDown size={14} className={cn("transition-transform duration-200 ease-in-out", servicesOpen && "rotate-180")} />
+              {isServiceActive && (
+                <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
+              )}
+            </button>
+
+            {/* Dropdown Menu */}
+            {servicesOpen && (
+              <div className="absolute left-0 top-[100%] mt-1 w-64 rounded-2xl bg-white p-2 shadow-xl border border-gray-100 backdrop-blur-md transition-all duration-200 animate-in fade-in-50 slide-in-from-top-3 z-50">
+                <Link
+                  to="/adoption-marketplace"
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-blue-50/60 hover:text-[#0066FF]",
+                    location.pathname === "/adoption-marketplace" ? "bg-blue-50/80 text-[#0066FF] font-bold" : "text-gray-700 font-semibold"
+                  )}
+                  onClick={() => setServicesOpen(false)}
+                >
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <Heart size={16} />
+                  </div>
+                  <div>
+                    <span className="block text-sm">Adoption Marketplace</span>
+                    <span className="block text-[10px] text-gray-400 font-medium">Find or rehome a pet</span>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/breeding-match"
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-purple-50/60 hover:text-purple-600",
+                    (location.pathname === "/breeding-match" || location.pathname === "/createpetprofile") ? "bg-purple-50/80 text-purple-600 font-bold" : "text-gray-700 font-semibold"
+                  )}
+                  onClick={() => setServicesOpen(false)}
+                >
+                  <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-650 flex items-center justify-center shrink-0">
+                    <Activity size={16} />
+                  </div>
+                  <div>
+                    <span className="block text-sm">Breeding Match</span>
+                    <span className="block text-[10px] text-gray-400 font-medium">Find a perfect mate</span>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/store"
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-emerald-50/60 hover:text-emerald-600",
+                    location.pathname === "/store" ? "bg-emerald-50/80 text-emerald-600 font-bold" : "text-gray-700 font-semibold"
+                  )}
+                  onClick={() => setServicesOpen(false)}
+                >
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <ShoppingBag size={16} />
+                  </div>
+                  <div>
+                    <span className="block text-sm">Products Store</span>
+                    <span className="block text-[10px] text-gray-400 font-medium">Shop quality pet supplies</span>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/vets"
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-rose-50/60 hover:text-rose-600",
+                    (location.pathname === "/vets" || location.pathname.startsWith("/vetbooking")) ? "bg-rose-50/80 text-rose-600 font-bold" : "text-gray-700 font-semibold"
+                  )}
+                  onClick={() => setServicesOpen(false)}
+                >
+                  <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <Stethoscope size={16} />
+                  </div>
+                  <div>
+                    <span className="block text-sm">Veterinarians</span>
+                    <span className="block text-[10px] text-gray-400 font-medium">Book medical consultations</span>
+                  </div>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <Link 
+            to="/my-appointments" 
+            className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/my-appointments" && "text-[#0066FF] font-bold")}
+          >
+            Appointments
+            {location.pathname === "/my-appointments" && (
               <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
             )}
           </Link>
+
           <Link 
-            to="/adoption-marketplace" 
-            className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/adoption-marketplace" && "text-[#0066FF] font-bold")}
+            to="/myorders" 
+            className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/myorders" && "text-[#0066FF] font-bold")}
           >
-            Adoption & Sale
-            {location.pathname === "/adoption-marketplace" && (
+            Orders
+            {location.pathname === "/myorders" && (
               <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
             )}
           </Link>
-          <Link 
-            to="/breeding-match" 
-            className={cn(
-              "relative py-2 hover:text-[#0066FF] transition-colors", 
-              (location.pathname === "/breeding-match" || location.pathname === "/createpetprofile") && "text-[#0066FF] font-bold"
-            )}
-          >
-            Breeding
-            {(location.pathname === "/breeding-match" || location.pathname === "/createpetprofile") && (
-              <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
-            )}
-          </Link>
-          <Link 
-            to="/vets" 
-            className={cn(
-              "relative py-2 hover:text-[#0066FF] transition-colors", 
-              (location.pathname === "/vets" || location.pathname.startsWith("/vetbooking")) && "text-[#0066FF] font-bold"
-            )}
-          >
-            Vets
-            {(location.pathname === "/vets" || location.pathname.startsWith("/vetbooking")) && (
-              <span className={cn("absolute left-0 right-0 h-[3px] bg-[#0066FF] rounded-full transition-all duration-300", underlineClass)} />
-            )}
-          </Link>
+
           <Link 
             to="/chat" 
             className={cn("relative py-2 hover:text-[#0066FF] transition-colors", location.pathname === "/chat" && "text-[#0066FF] font-bold")}
@@ -208,37 +298,92 @@ const Header = () => {
         {/* Mobile menu overlay */}
         {mobileMenuOpen && (
           <div className="absolute top-full left-0 right-0 bg-white border-b border-gray-100 shadow-md py-6 px-6 md:hidden flex flex-col space-y-4">
+            {/* Services Dropdown in Mobile */}
+            <div className="flex flex-col">
+              <button
+                onClick={() => setMobileServicesOpen(!mobileServicesOpen)}
+                className="w-full flex items-center justify-between text-base font-bold text-gray-800 hover:text-[#0066FF] focus:outline-none"
+              >
+                <span>Services</span>
+                <ChevronDown size={18} className={cn("transition-transform duration-200", mobileServicesOpen && "rotate-180")} />
+              </button>
+              {mobileServicesOpen && (
+                <div className="mt-3 pl-4 flex flex-col space-y-3 border-l-2 border-gray-100">
+                  <Link
+                    to="/adoption-marketplace"
+                    className={cn(
+                      "text-sm font-bold flex items-center gap-2 hover:text-[#0066FF] transition-colors",
+                      location.pathname === "/adoption-marketplace" ? "text-[#0066FF]" : "text-gray-650"
+                    )}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setMobileServicesOpen(false);
+                    }}
+                  >
+                    <Heart size={14} /> Adoption Marketplace
+                  </Link>
+                  <Link
+                    to="/breeding-match"
+                    className={cn(
+                      "text-sm font-bold flex items-center gap-2 hover:text-[#0066FF] transition-colors",
+                      (location.pathname === "/breeding-match" || location.pathname === "/createpetprofile") ? "text-[#0066FF]" : "text-gray-655"
+                    )}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setMobileServicesOpen(false);
+                    }}
+                  >
+                    <Activity size={14} /> Breeding Match
+                  </Link>
+                  <Link
+                    to="/store"
+                    className={cn(
+                      "text-sm font-bold flex items-center gap-2 hover:text-[#0066FF] transition-colors",
+                      location.pathname === "/store" ? "text-[#0066FF]" : "text-gray-655"
+                    )}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setMobileServicesOpen(false);
+                    }}
+                  >
+                    <ShoppingBag size={14} /> Products Store
+                  </Link>
+                  <Link
+                    to="/vets"
+                    className={cn(
+                      "text-sm font-bold flex items-center gap-2 hover:text-[#0066FF] transition-colors",
+                      (location.pathname === "/vets" || location.pathname.startsWith("/vetbooking")) ? "text-[#0066FF]" : "text-gray-655"
+                    )}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setMobileServicesOpen(false);
+                    }}
+                  >
+                    <Stethoscope size={14} /> Veterinarians
+                  </Link>
+                </div>
+              )}
+            </div>
+
             <Link
-              to="/store"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
+              to="/my-appointments"
+              className={cn("text-base font-bold hover:text-[#0066FF]", location.pathname === "/my-appointments" ? "text-[#0066FF]" : "text-gray-800")}
               onClick={() => setMobileMenuOpen(false)}
             >
-              Products
+              Appointments
             </Link>
+
             <Link
-              to="/adoption-marketplace"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
+              to="/myorders"
+              className={cn("text-base font-bold hover:text-[#0066FF]", location.pathname === "/myorders" ? "text-[#0066FF]" : "text-gray-800")}
               onClick={() => setMobileMenuOpen(false)}
             >
-              Adoption & Sale
+              Orders
             </Link>
-            <Link
-              to="/breeding-match"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Breeding
-            </Link>
-            <Link
-              to="/vets"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Vets
-            </Link>
+
             <Link
               to="/chat"
-              className="text-base font-bold text-gray-800 hover:text-[#0066FF]"
+              className={cn("text-base font-bold hover:text-[#0066FF]", location.pathname === "/chat" ? "text-[#0066FF]" : "text-gray-800")}
               onClick={() => setMobileMenuOpen(false)}
             >
               AI Assistant
