@@ -15,8 +15,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 export default function BookAppointmentScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
   const queryClient = useQueryClient();
 
   const user = useAuthStore((state) => state.user);

@@ -11,8 +11,7 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const email = (searchParams.email as string) || '';
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');

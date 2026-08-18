@@ -10,8 +10,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 export default function BreedingScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const [filterType, setFilterType] = useState('All');
 

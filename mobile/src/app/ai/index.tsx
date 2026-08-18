@@ -20,8 +20,7 @@ const CHIPS: Record<string, string[]> = {
 
 export default function PetAIScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
   const user = useAuthStore((state) => state.user);
 
   const [topic, setTopic] = useState<'vet' | 'nutrition' | 'training'>('vet');

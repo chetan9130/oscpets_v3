@@ -12,8 +12,7 @@ export default function VerifyEmailScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const email = (searchParams.email as string) || '';
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const setAuth = useAuthStore((state) => state.setAuth);
 

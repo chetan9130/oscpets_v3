@@ -14,6 +14,8 @@ interface InputProps {
   style?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  multiline?: boolean;
+  numberOfLines?: number;
 }
 
 export function Input({
@@ -27,9 +29,10 @@ export function Input({
   style,
   inputStyle,
   autoCapitalize = 'none',
+  multiline = false,
+  numberOfLines = 1,
 }: InputProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
   const [isFocused, setIsFocused] = useState(false);
 
   return (
@@ -43,6 +46,8 @@ export function Input({
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        multiline={multiline}
+        numberOfLines={numberOfLines}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         style={[

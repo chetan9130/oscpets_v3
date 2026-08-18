@@ -29,8 +29,7 @@ export default function VetProfileScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const vetId = (searchParams.id as string) || '';
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const daysList = getNextSevenDays();
   const [selectedDate, setSelectedDate] = useState(daysList[0]);

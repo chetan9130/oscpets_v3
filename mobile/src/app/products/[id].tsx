@@ -16,8 +16,7 @@ export default function ProductDetailsScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const productId = (searchParams.id as string) || '';
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
   
   const user = useAuthStore((state) => state.user);
   const addItem = useCartStore((state) => state.addItem);

@@ -9,8 +9,7 @@ import { Button } from '../../components/ui/Button';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');

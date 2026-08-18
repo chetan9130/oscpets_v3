@@ -13,8 +13,7 @@ export default function AdoptionDetailsScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const petId = (searchParams.id as string) || '';
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const [isSubmitted, setIsSubmitted] = useState(false);
 

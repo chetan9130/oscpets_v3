@@ -14,8 +14,7 @@ export default function PetDetailsScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const petId = (searchParams.id as string) || '';
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
   const user = useAuthStore((state) => state.user);
 
   const [activeTab, setActiveTab] = useState<'info' | 'health' | 'prescriptions'>('info');
