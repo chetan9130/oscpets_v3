@@ -86,7 +86,7 @@ export default function AppointmentsScreen() {
         <View style={styles.cardHeader}>
           <View style={{ flex: 1, paddingRight: Spacing.two }}>
             <Text style={[styles.vetName, { color: colors.text }]}>
-              Dr. {typeof item.vetId === 'object' ? item.vetId.name : 'Veterinarian'}
+              Dr. {item.vetId && typeof item.vetId === 'object' && item.vetId.name ? item.vetId.name : 'Veterinarian'}
             </Text>
             <Text style={[styles.apptType, { color: colors.textSecondary }]}>
               🩺 {item.appointmentType || 'General Consultation'} • {item.petName} ({item.petType})

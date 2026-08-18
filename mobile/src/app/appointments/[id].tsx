@@ -154,7 +154,7 @@ export default function AppointmentDetailsScreen() {
         <Card style={[styles.card, { borderColor: colors.border }]}>
           <View style={styles.rowBetween}>
             <Text style={[styles.vetTitle, { color: colors.text }]}>
-              Dr. {typeof appointment.vetId === 'object' ? appointment.vetId.name : 'Veterinarian'}
+              Dr. {appointment.vetId && typeof appointment.vetId === 'object' && appointment.vetId.name ? appointment.vetId.name : 'Veterinarian'}
             </Text>
             <View style={[styles.statusBadge, { backgroundColor: `${colors.primary}15` }]}>
               <Text style={[styles.statusText, { color: colors.primary }]}>{appointment.status.toUpperCase()}</Text>

@@ -194,7 +194,7 @@ export default function PetDetailsScreen() {
                   <Card key={appt._id} style={[styles.prescriptionCard, { borderColor: colors.border }]}>
                     <View style={styles.prescriptionHeader}>
                       <Text style={[styles.prescDoctor, { color: colors.text }]}>
-                        Dr. {typeof appt.vetId === 'object' ? appt.vetId.name : 'Veterinarian'}
+                        Dr. {appt.vetId && typeof appt.vetId === 'object' && appt.vetId.name ? appt.vetId.name : 'Veterinarian'}
                       </Text>
                       <Text style={[styles.prescDate, { color: colors.textSecondary }]}>
                         {new Date(appt.date).toLocaleDateString()}
