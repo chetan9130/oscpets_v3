@@ -11,8 +11,7 @@ import { notificationService } from '../../services/notification.service';
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const { user, clearAuth } = useAuthStore();
   const { location } = useLocationStore();

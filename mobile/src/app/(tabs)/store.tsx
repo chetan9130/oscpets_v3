@@ -22,8 +22,7 @@ const CATEGORIES = ['All', 'Food', 'Toys', 'Accessories', 'Medicine', 'Grooming'
 
 export default function StoreScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
 
   const cartItems = useCartStore((state) => state.items);
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);

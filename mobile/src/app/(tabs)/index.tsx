@@ -8,14 +8,16 @@ import {
   FlatList,
   Image,
   ActivityIndicator,
+  SafeAreaView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
+import { useLocationStore } from '../../store/location.store';
 import { petService } from '../../services/pet.service';
 import { productService } from '../../services/product.service';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
-import { useColorScheme } from 'react-native';
 import { Card } from '../../components/ui/Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -29,9 +31,9 @@ const SERVICES = [
 
 export default function HomeDashboard() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light; // Enforce signature OSCPETS crisp SaaS palette
   const user = useAuthStore((state) => state.user);
+  const location = useLocationStore((state) => state.location);
 
   // Fetch User's Pets
   const { data: pets, isLoading: isPetsLoading } = useQuery({
@@ -48,9 +50,9 @@ export default function HomeDashboard() {
 
   const renderPetCard = ({ item }: { item: any }) => (
     <TouchableOpacity
-      activeOpacity={0.85}
+      activeOpacity={0.88}
       onPress={() => router.push(`/pets/${item._id}` as any)}
-      style={[styles.petCard, { backgroundColor: colors.backgroundElement, borderColor: colors.border }, Shadows.sm]}
+      style={[styles.petCard, { backgroundColor: '#FFFFFF', borderColor: colors.border }, Shadows.sm]}
     >
       {item.photo ? (
         <Image source={{ uri: item.photo }} style={styles.petImage} />
@@ -70,9 +72,9 @@ export default function HomeDashboard() {
 
   const renderProductCard = ({ item }: { item: any }) => (
     <TouchableOpacity
-      activeOpacity={0.85}
+      activeOpacity={0.88}
       onPress={() => router.push(`/products/${item._id}` as any)}
-      style={[styles.productCard, { backgroundColor: colors.backgroundElement, borderColor: colors.border }, Shadows.sm]}
+      style={[styles.productCard, { backgroundColor: '#FFFFFF', borderColor: colors.border }, Shadows.sm]}
     >
       {item.imageUrl || (item.images && item.images[0]?.url) ? (
         <Image source={{ uri: item.imageUrl || item.images[0]?.url }} style={styles.productImage} />
@@ -91,157 +93,229 @@ export default function HomeDashboard() {
   );
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* SaaS Greeting Header */}
-      <View style={[styles.headerSection, { backgroundColor: colors.backgroundElement, borderBottomColor: colors.border }]}>
-        <View style={styles.headerTextGroup}>
-          <View style={[styles.badge, { backgroundColor: colors.paleBlue }]}>
-            <Text style={[styles.badgeText, { color: colors.primary }]}>OSCPETS PLATFORM</Text>
-          </View>
-          <Text style={[styles.greetingLabel, { color: colors.textSecondary }]}>Welcome Back,</Text>
-          <Text style={[styles.userNameText, { color: colors.text }]}>
-            {user ? `${user.firstName} ${user.lastName}` : 'Pet Lover'} 👋
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => router.push('/(tabs)/profile')}
-          style={[styles.profileAvatar, { backgroundColor: colors.paleBlue, borderColor: colors.border }]}
-        >
-          <Ionicons name="person" size={20} color={colors.primary} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Services Grid (Frontend feature-card styling) */}
-      <View style={styles.sectionContainer}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Explore Services</Text>
-        <View style={styles.servicesGrid}>
-          {SERVICES.map((s) => (
-            <TouchableOpacity
-              key={s.id}
-              activeOpacity={0.75}
-              onPress={() => router.push(s.path as any)}
-              style={[styles.serviceItem, { backgroundColor: colors.backgroundElement, borderColor: colors.border }, Shadows.sm]}
-            >
-              <View style={[styles.serviceIconContainer, { backgroundColor: s.bg }]}>
-                <Ionicons name={s.icon as any} size={24} color={s.color} />
-              </View>
-              <Text style={[styles.serviceLabel, { color: colors.text }]} numberOfLines={1}>
-                {s.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      {/* AI Assistant Quick Card (Matching Frontend Ask PetAI Glass Design) */}
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={() => router.push('/ai' as any)}
-        style={styles.aiCardContainer}
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: '#FFFFFF' }]}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        showsVerticalScrollIndicator={false}
       >
-        <Card
-          style={[
-            styles.aiCard,
-            {
-              backgroundColor: colors.paleBlue,
-              borderColor: `${colors.primary}40`,
-            },
-            Shadows.md,
-          ]}
-        >
-          <View style={styles.aiCardContent}>
-            <View style={styles.aiTextContainer}>
-              <View style={[styles.aiPillBadge, { backgroundColor: colors.primary }]}>
-                <Text style={styles.aiPillText}>AI POWERED</Text>
+        {/* Top Navbar with Location Selector */}
+        <View style={[styles.topNavbar, { backgroundColor: '#FFFFFF', borderBottomColor: colors.border }]}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push('/location' as any)}
+            style={styles.locationSelector}
+          >
+            <View style={[styles.locIconWrap, { backgroundColor: colors.paleBlue }]}>
+              <Ionicons name="location" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.locTextWrap}>
+              <View style={styles.locHeaderRow}>
+                <Text style={[styles.locCityText, { color: colors.text }]}>
+                  {location?.city || location?.state || 'Delivery Location'}
+                </Text>
+                <Ionicons name="chevron-down" size={14} color={colors.textSecondary} style={{ marginLeft: 3 }} />
               </View>
-              <Text style={[styles.aiCardTitle, { color: colors.slate }]}>Ask PetAI Assistant</Text>
-              <Text style={[styles.aiCardDesc, { color: colors.textSecondary }]}>
-                Check medical symptoms, nutrition tips, and expert pet advice instantly.
+              <Text style={[styles.locAddressText, { color: colors.textSecondary }]} numberOfLines={1}>
+                {location?.formattedAddress || 'Tap to select delivery location'}
               </Text>
             </View>
-            <View style={[styles.aiBotIcon, { backgroundColor: colors.primary }]}>
-              <Ionicons name="sparkles" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/profile')}
+            style={[styles.profileAvatar, { backgroundColor: colors.paleBlue, borderColor: colors.border }]}
+          >
+            <Ionicons name="person" size={20} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+
+        {/* SaaS Greeting Hero Banner */}
+        <View style={[styles.headerSection, { backgroundColor: '#FFFFFF', borderBottomColor: colors.border }]}>
+          <View style={styles.headerTextGroup}>
+            <View style={[styles.badge, { backgroundColor: colors.paleBlue }]}>
+              <Text style={[styles.badgeText, { color: colors.primary }]}>OSCPETS PLATFORM</Text>
             </View>
+            <Text style={[styles.greetingLabel, { color: colors.textSecondary }]}>Welcome Back,</Text>
+            <Text style={[styles.userNameText, { color: colors.text }]}>
+              {user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Pet Lover' : 'Pet Lover'} 👋
+            </Text>
           </View>
-        </Card>
-      </TouchableOpacity>
-
-      {/* My Pets Horizontal List */}
-      <View style={styles.sectionContainer}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>My Pets</Text>
-          <TouchableOpacity onPress={() => router.push('/pets/create' as any)}>
-            <Text style={[styles.seeAllLink, { color: colors.primary }]}>+ Add Pet</Text>
-          </TouchableOpacity>
         </View>
 
-        {isPetsLoading ? (
-          <ActivityIndicator color={colors.primary} style={styles.loader} />
-        ) : pets && pets.length > 0 ? (
-          <FlatList
-            data={pets}
-            renderItem={renderPetCard}
-            keyExtractor={(item) => item._id || ''}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalListContent}
-          />
-        ) : (
-          <TouchableOpacity onPress={() => router.push('/pets/create' as any)} activeOpacity={0.8}>
-            <Card style={[styles.emptyPetsCard, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
-              <Ionicons name="paw" size={38} color={colors.primary} style={{ marginBottom: Spacing.two }} />
-              <Text style={[styles.emptyPetsTitle, { color: colors.text }]}>No pets registered yet</Text>
-              <Text style={[styles.emptyPetsDesc, { color: colors.textSecondary }]}>
-                Tap here to create your pet's digital health passport profile.
-              </Text>
-            </Card>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Featured Products */}
-      <View style={[styles.sectionContainer, { marginBottom: Spacing.six }]}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Marketplace Highlights</Text>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/store')}>
-            <Text style={[styles.seeAllLink, { color: colors.primary }]}>Shop All</Text>
-          </TouchableOpacity>
+        {/* Services Grid (Frontend feature-card styling) */}
+        <View style={styles.sectionContainer}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Explore Services</Text>
+          <View style={styles.servicesGrid}>
+            {SERVICES.map((s) => (
+              <TouchableOpacity
+                key={s.id}
+                activeOpacity={0.75}
+                onPress={() => router.push(s.path as any)}
+                style={[styles.serviceItem, { backgroundColor: '#FFFFFF', borderColor: colors.border }, Shadows.sm]}
+              >
+                <View style={[styles.serviceIconContainer, { backgroundColor: s.bg }]}>
+                  <Ionicons name={s.icon as any} size={24} color={s.color} />
+                </View>
+                <Text style={[styles.serviceLabel, { color: colors.text }]} numberOfLines={1}>
+                  {s.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
-        {isProductsLoading ? (
-          <ActivityIndicator color={colors.primary} style={styles.loader} />
-        ) : products && products.length > 0 ? (
-          <FlatList
-            data={products}
-            renderItem={renderProductCard}
-            keyExtractor={(item) => item._id}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalListContent}
-          />
-        ) : (
-          <Card style={[styles.emptyPetsCard, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
-            <Text style={[styles.emptyPetsTitle, { color: colors.text }]}>No products found</Text>
+        {/* AI Assistant Quick Card (Matching Frontend Ask PetAI Glass Design) */}
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => router.push('/ai' as any)}
+          style={styles.aiCardContainer}
+        >
+          <Card
+            style={[
+              styles.aiCard,
+              {
+                backgroundColor: colors.paleBlue,
+                borderColor: `${colors.primary}40`,
+              },
+              Shadows.md,
+            ]}
+          >
+            <View style={styles.aiCardContent}>
+              <View style={styles.aiTextContainer}>
+                <View style={[styles.aiPillBadge, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.aiPillText}>AI POWERED</Text>
+                </View>
+                <Text style={[styles.aiCardTitle, { color: colors.slate }]}>Ask PetAI Assistant</Text>
+                <Text style={[styles.aiCardDesc, { color: colors.textSecondary }]}>
+                  Check medical symptoms, nutrition tips, and expert pet advice instantly.
+                </Text>
+              </View>
+              <View style={[styles.aiBotIcon, { backgroundColor: colors.primary }]}>
+                <Ionicons name="sparkles" size={24} color="#FFFFFF" />
+              </View>
+            </View>
           </Card>
-        )}
-      </View>
-    </ScrollView>
+        </TouchableOpacity>
+
+        {/* My Pets Horizontal List */}
+        <View style={styles.sectionContainer}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>My Pets</Text>
+            <TouchableOpacity onPress={() => router.push('/pets/create' as any)}>
+              <Text style={[styles.seeAllLink, { color: colors.primary }]}>+ Add Pet</Text>
+            </TouchableOpacity>
+          </View>
+
+          {isPetsLoading ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : pets && pets.length > 0 ? (
+            <FlatList
+              data={pets}
+              renderItem={renderPetCard}
+              keyExtractor={(item) => item._id || Math.random().toString()}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalListContent}
+            />
+          ) : (
+            <TouchableOpacity onPress={() => router.push('/pets/create' as any)} activeOpacity={0.8}>
+              <Card style={[styles.emptyPetsCard, { borderColor: colors.border, backgroundColor: '#FFFFFF' }]}>
+                <Ionicons name="paw" size={38} color={colors.primary} style={{ marginBottom: Spacing.two }} />
+                <Text style={[styles.emptyPetsTitle, { color: colors.text }]}>No pets registered yet</Text>
+                <Text style={[styles.emptyPetsDesc, { color: colors.textSecondary }]}>
+                  Tap here to create your pet's digital health passport profile.
+                </Text>
+              </Card>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Featured Products */}
+        <View style={[styles.sectionContainer, { marginBottom: Spacing.six }]}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Marketplace Highlights</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/store')}>
+              <Text style={[styles.seeAllLink, { color: colors.primary }]}>Shop All</Text>
+            </TouchableOpacity>
+          </View>
+
+          {isProductsLoading ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : products && products.length > 0 ? (
+            <FlatList
+              data={products}
+              renderItem={renderProductCard}
+              keyExtractor={(item) => item._id}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalListContent}
+            />
+          ) : (
+            <Card style={[styles.emptyPetsCard, { borderColor: colors.border, backgroundColor: '#FFFFFF' }]}>
+              <Text style={[styles.emptyPetsTitle, { color: colors.text }]}>No products found</Text>
+            </Card>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
-  headerSection: {
+  topNavbar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
+    paddingVertical: Spacing.three,
+    borderBottomWidth: 1,
+  },
+  locationSelector: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: Spacing.three,
+  },
+  locIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: Spacing.two,
+  },
+  locTextWrap: {
+    flex: 1,
+  },
+  locHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  locCityText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  locAddressText: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  profileAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
+  },
+  headerSection: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
     paddingBottom: Spacing.four,
     borderBottomWidth: 1,
   },
@@ -268,14 +342,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.3,
-  },
-  profileAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
   },
   sectionContainer: {
     marginTop: Spacing.four,

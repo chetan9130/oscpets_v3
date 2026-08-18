@@ -20,8 +20,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 export default function PetsScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors.light;
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
 
