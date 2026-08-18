@@ -11,7 +11,7 @@ export const LocationIllustration: React.FC<LocationIllustrationProps> = ({ size
   return (
     <View style={[styles.container, { width: size, height: size }]}>
       <Image
-        source={require('../../../assets/images/Enable Location.jpg')}
+        source={require('../../../assets/images/delivey.png')}
         style={[styles.image, { width: size, height: size }]}
         resizeMode="contain"
       />

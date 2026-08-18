@@ -10,6 +10,7 @@ import {
   Platform,
   ScrollView,
   Alert,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -95,7 +96,16 @@ export default function LoginWithOTPScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Top OSCPETS Branding Header */}
-            <BrandHeader size="large" />
+            <BrandHeader size="medium" />
+
+            {/* Hero Artwork from assets/images */}
+            <View style={styles.artworkWrap}>
+              <Image
+                source={require('../../../assets/images/Good doggy-amico.png')}
+                style={styles.artworkImage}
+                resizeMode="contain"
+              />
+            </View>
 
             {/* White Form Card */}
             <View style={styles.card}>
@@ -277,5 +287,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     fontWeight: '600',
+  },
+  artworkWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  artworkImage: {
+    width: 170,
+    height: 140,
   },
 });

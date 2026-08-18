@@ -9,6 +9,7 @@ import {
   Platform,
   ScrollView,
   Alert,
+  Image,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -120,7 +121,16 @@ export default function VerifyOTPScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Top OSCPETS Branding Header */}
-            <BrandHeader size="large" />
+            <BrandHeader size="medium" />
+
+            {/* Hero Artwork from assets/images */}
+            <View style={styles.artworkWrap}>
+              <Image
+                source={require('../../../assets/images/Good doggy-rafiki.png')}
+                style={styles.artworkImage}
+                resizeMode="contain"
+              />
+            </View>
 
             {/* White Verification Card */}
             <View style={styles.card}>
@@ -293,5 +303,14 @@ const styles = StyleSheet.create({
     color: '#2167F3',
     fontWeight: '700',
     textDecorationLine: 'underline',
+  },
+  artworkWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  artworkImage: {
+    width: 170,
+    height: 140,
   },
 });

@@ -29,7 +29,7 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
         source={{ uri: staticMapUrl }}
         style={styles.mapImage}
         resizeMode="cover"
-        defaultSource={require('../../../assets/images/Enable Location-7.jpg')}
+        defaultSource={require('../../../assets/images/delivey.png')}
       />
 
       {/* Floating Weather / Info Tag (Top-Left) */}

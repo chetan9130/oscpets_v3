@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -161,6 +162,21 @@ export default function YourLocationSearchScreen() {
           {error && !isLoading && (
             <View style={styles.centerContainer}>
               <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          {/* Initial State with Artwork */}
+          {!isLoading && !error && !hasSearched && query.length === 0 && (
+            <View style={styles.initialCenterContainer}>
+              <Image
+                source={require('../../../assets/images/Good doggy-rafiki.png')}
+                style={styles.initialArtwork}
+                resizeMode="contain"
+              />
+              <Text style={styles.initialTitle}>Locate Your Pet Care Zone</Text>
+              <Text style={styles.initialSubtitle}>
+                Search your address, area, or city to find nearby verified vets and instant doorstep pet delivery.
+              </Text>
             </View>
           )}
 
@@ -322,5 +338,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#94A3B8',
     marginTop: 4,
+  },
+  initialCenterContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 20,
+  },
+  initialArtwork: {
+    width: 200,
+    height: 160,
+    marginBottom: 16,
+  },
+  initialTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  initialSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 19,
   },
 });

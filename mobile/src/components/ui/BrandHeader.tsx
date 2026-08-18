@@ -17,8 +17,8 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({ size = 'medium', light
       <View style={[styles.badgeOuter, { width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2 }]}>
         <View style={[styles.badgeInner, { width: badgeSize - 8, height: badgeSize - 8, borderRadius: (badgeSize - 8) / 2 }]}>
           <Image
-            source={require('../../../assets/images/logo-glow.png')}
-            style={{ width: badgeSize * 0.75, height: badgeSize * 0.75 }}
+            source={require('../../../assets/images/osclogo.png')}
+            style={{ width: badgeSize * 0.85, height: badgeSize * 0.85 }}
             resizeMode="contain"
           />
         </View>
