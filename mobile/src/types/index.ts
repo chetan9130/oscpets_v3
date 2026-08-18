@@ -74,10 +74,12 @@ export interface CartItem {
 }
 
 export interface OrderItem {
-  productId: string;
+  productId?: string;
   name: string;
   price: number;
   qty: number;
+  image?: string;
+  category?: string;
 }
 
 export interface Order {
@@ -88,11 +90,27 @@ export interface Order {
     name: string;
     phone: string;
     address: string;
+    city?: string;
+    postalCode?: string;
   };
   items: OrderItem[];
   totalAmount: number;
-  status: 'pending' | 'confirmed' | 'processing' | 'ready_to_pick' | 'shipped' | 'delivered' | 'cancelled';
-  agentId?: string;
+  status:
+    | 'pending'
+    | 'confirmed'
+    | 'processing'
+    | 'ready_to_pick'
+    | 'shipped'
+    | 'out_for_delivery'
+    | 'delivered'
+    | 'cancelled'
+    | 'returned';
+  paymentMethod?: 'cod' | 'card' | 'upi' | 'netbanking' | 'wallet' | string;
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded' | string;
+  trackingNumber?: string;
+  estimatedDelivery?: string;
+  cancelReason?: string;
+  agentId?: any;
   createdAt?: string;
   updatedAt?: string;
 }

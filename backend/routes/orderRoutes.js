@@ -42,8 +42,32 @@ router.post("/orders/checkout", async (req, res) => {
     const orders = [];
 
     for (const vendorId in vendorMap) {
-      const items = vendorMap[vendorId];
-      const totalAmount = items.reduce((sum, i) => sum + i.price * (i.qty || i.quantity || 1), 0);
+      const rawItems = vendorMap[vendorId];
+      const items = [];
+
+      for (const i of rawItems) {
+        let itemImg = i.image || i.imageUrl || "";
+        let itemCategory = i.category || "Pet Product";
+        
+        if (!itemImg) {
+          const prod = await Product.findById(i._id || i.productId).select("images imageUrl category").lean();
+          if (prod) {
+            itemImg = prod.imageUrl || (prod.images && prod.images[0]?.url) || "";
+            if (prod.category) itemCategory = prod.category;
+          }
+        }
+
+        items.push({
+          productId: i._id || i.productId,
+          name: i.name,
+          price: Number(i.price),
+          qty: Number(i.qty || i.quantity || 1),
+          image: itemImg,
+          category: itemCategory,
+        });
+      }
+
+      const totalAmount = items.reduce((sum, i) => sum + i.price * i.qty, 0);
 
       const order = await Order.create({
         vendorId,
@@ -55,7 +79,9 @@ router.post("/orders/checkout", async (req, res) => {
         },
         items,
         totalAmount,
-        status: "ready_to_pick",
+        paymentMethod: req.body.paymentMethod || "cod",
+        paymentStatus: req.body.paymentMethod === "online" ? "paid" : "pending",
+        status: "confirmed",
       });
 
       orders.push(order);
@@ -63,7 +89,7 @@ router.post("/orders/checkout", async (req, res) => {
 
     res.status(201).json({ success: true, orders });
   } catch (err) {
-    console.error(err);
+    console.error("Order checkout error:", err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -87,6 +113,21 @@ router.get("/orders/user/:userId", async (req, res) => {
       .populate("agentId")
       .sort({ createdAt: -1 });
     res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get Single Order by ID
+router.get("/orders/:id", async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id)
+      .populate("vendorId")
+      .populate("agentId");
+    if (!order) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+    res.json(order);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
