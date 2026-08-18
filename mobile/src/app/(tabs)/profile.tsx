@@ -1,10 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, StyleSheet, Text, ScrollView, TouchableOpacity, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../store/auth.store';
 import { useLocationStore } from '../../store/location.store';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
-import { useColorScheme } from 'react-native';
 import { Card } from '../../components/ui/Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { notificationService } from '../../services/notification.service';
@@ -16,21 +15,34 @@ export default function ProfileScreen() {
   const { user, clearAuth } = useAuthStore();
   const { location } = useLocationStore();
 
-  const handleLogout = () => {
-    Alert.alert(
-      'Log Out',
-      'Are you sure you want to log out of your OSCPETS account?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: async () => {
-            await clearAuth();
+  const handleLogout = async () => {
+    const doLogout = async () => {
+      try {
+        await clearAuth();
+        router.replace('/(auth)/login');
+      } catch (err) {
+        console.error('Logout error:', err);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm('Are you sure you want to log out of your OSCPETS account?')) {
+        await doLogout();
+      }
+    } else {
+      Alert.alert(
+        'Log Out',
+        'Are you sure you want to log out of your OSCPETS account?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Log Out',
+            style: 'destructive',
+            onPress: doLogout,
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   };
 
   const handleRegisterNotifications = async () => {
