@@ -8,8 +8,12 @@ const Vendor = require("../models/Vendor");
 const Order = require("../models/Order");
 const Pet = require("../models/Pets");
 
+const { authLimiter } = require("../middleware/rateLimiter");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
+
 // Admin Login
-router.post("/adminlogin", adminController.loginAdmin);
+router.post("/adminlogin", authLimiter, validate(schemas.roleLogin.adminLogin), adminController.loginAdmin);
 
 // Legacy admin endpoints
 router.post("/api/admin/add-agent", adminController.addAgent);

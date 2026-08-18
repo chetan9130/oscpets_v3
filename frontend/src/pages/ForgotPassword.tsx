@@ -1,0 +1,142 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
+import { motion } from "framer-motion";
+import axios from "../lib/axios";
+import { KeyRound, ArrowLeft, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+
+const ForgotPassword: React.FC = () => {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!email) {
+      setError("Email address is required.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await axios.post("/api/auth/forgot-password", { email });
+
+      if (res.data.success) {
+        toast.success("Password reset OTP sent to your email!");
+        setSuccess("Verification OTP sent! Redirecting...");
+        setTimeout(() => {
+          navigate(`/verify-reset-otp?email=${encodeURIComponent(email)}`);
+        }, 1200);
+      } else {
+        setError(res.data.error || "Failed to process request.");
+      }
+    } catch (err: any) {
+      setError(
+        err.response?.data?.error || "Error requesting password reset. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-white via-blue-50/30 to-sky-100/20 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 px-4 py-8 relative font-sans">
+      <Helmet>
+        <title>Forgot Password | OSCPETS</title>
+      </Helmet>
+
+      <motion.div
+        className="w-full max-w-md z-10"
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        <div className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl rounded-[24px] shadow-[0_12px_40px_0_rgba(59,130,246,0.06)] border border-white/40 dark:border-gray-700/30 px-6 py-8 md:px-8 md:py-10">
+          <div className="flex justify-center mb-4">
+            <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/40 text-osc-blue dark:text-blue-400 flex items-center justify-center shadow-inner">
+              <KeyRound className="w-8 h-8" />
+            </div>
+          </div>
+
+          <h2 className="text-2xl font-bold font-sora text-center text-osc-slate dark:text-white mb-2">
+            Forgot Password?
+          </h2>
+          <p className="text-center text-gray-500 dark:text-gray-400 text-sm mb-6 font-medium">
+            Enter your registered email address and we'll send you a 6-digit OTP code to reset your password.
+          </p>
+
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex items-center gap-2.5 p-3.5 mb-5 rounded-[14px] bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/20 text-xs font-semibold"
+            >
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />
+              <span>{error}</span>
+            </motion.div>
+          )}
+
+          {success && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex items-center gap-2.5 p-3.5 mb-5 rounded-[14px] bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-900/20 text-xs font-semibold"
+            >
+              <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+              <span>{success}</span>
+            </motion.div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label className="block text-sm font-bold text-osc-slate dark:text-gray-300 mb-1.5">
+                Email Address
+              </label>
+              <input
+                type="email"
+                placeholder="name@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
+              />
+            </div>
+
+            <motion.button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 bg-gradient-to-r from-osc-blue to-osc-cyan hover:opacity-95 text-white rounded-[16px] font-bold shadow-md shadow-blue-500/10 hover:shadow-lg transition-all duration-200 disabled:opacity-50 flex items-center justify-center gap-2"
+              whileTap={{ scale: 0.98 }}
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" /> Sending OTP...
+                </>
+              ) : (
+                "Send Reset Code"
+              )}
+            </motion.button>
+          </form>
+
+          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/50 flex justify-center">
+            <button
+              onClick={() => navigate("/login")}
+              className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-osc-blue font-semibold transition"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Login
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export default ForgotPassword;

@@ -2,13 +2,31 @@ const express = require("express");
 const router = express.Router();
 const Pet = require("../models/Pets");
 const upload = require("../middleware/upload");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Add a pet (with photo upload)
-router.post("/pets", upload.single("photo"), async (req, res) => {
+router.post("/pets", upload.single("photo"), validate(schemas.pet.create), async (req, res) => {
   try {
+    let photo = "";
+    if (req.file) {
+      if (process.env.CLOUDINARY_CLOUD_NAME) {
+        try {
+          const { uploadToCloudinary } = require("../config/cloudinary");
+          const uploadResult = await uploadToCloudinary(req.file.buffer, "pets");
+          photo = uploadResult.url;
+        } catch (cloudinaryErr) {
+          console.error("Cloudinary pet upload failed, falling back to base64:", cloudinaryErr);
+          photo = upload.getBase64(req.file);
+        }
+      } else {
+        photo = upload.getBase64(req.file);
+      }
+    }
+
     const petData = {
       ...req.body,
-      photo: req.file ? upload.getBase64(req.file) : "",
+      photo,
       vaccinated: req.body.vaccinated === "true" || req.body.vaccinated === true,
       dewormed: req.body.dewormed === "true" || req.body.dewormed === true,
       postedForBreeding: req.body.postedForBreeding === "true" || req.body.postedForBreeding === true,
@@ -70,7 +88,18 @@ router.put("/pets/:id", upload.single("photo"), async (req, res) => {
     };
 
     if (req.file) {
-      updatedData.photo = upload.getBase64(req.file);
+      if (process.env.CLOUDINARY_CLOUD_NAME) {
+        try {
+          const { uploadToCloudinary } = require("../config/cloudinary");
+          const uploadResult = await uploadToCloudinary(req.file.buffer, "pets");
+          updatedData.photo = uploadResult.url;
+        } catch (cloudinaryErr) {
+          console.error("Cloudinary pet upload failed, falling back to base64:", cloudinaryErr);
+          updatedData.photo = upload.getBase64(req.file);
+        }
+      } else {
+        updatedData.photo = upload.getBase64(req.file);
+      }
     }
 
     if (req.body.vaccinated !== undefined) {

@@ -10,24 +10,72 @@ const AddressSchema = new mongoose.Schema(
 
 const UserSchema = new mongoose.Schema(
   {
-    firstName: String,
-    lastName: String,
+    firstName: {
+      type: String,
+      required: [true, "First name is required"],
+      trim: true,
+    },
+    lastName: {
+      type: String,
+      required: [true, "Last name is required"],
+      trim: true,
+    },
 
     email: {
       type: String,
       unique: true,
-      required: true,
+      required: [true, "Email is required"],
+      lowercase: true,
+      trim: true,
     },
 
     phone: {
       type: String,
       unique: true,
-      required: true,
+      required: [true, "Phone number is required"],
+      trim: true,
     },
 
     password: {
       type: String,
-      required: true,
+      required: [true, "Password is required"],
+      select: true,
+    },
+
+    role: {
+      type: String,
+      enum: ["user", "vendor", "vet", "delivery", "agent", "admin"],
+      default: "user",
+    },
+
+    verified: {
+      type: Boolean,
+      default: false,
+    },
+
+    otp: {
+      type: String,
+      default: null,
+    },
+
+    otpExpires: {
+      type: Date,
+      default: null,
+    },
+
+    lastOtpSentAt: {
+      type: Date,
+      default: null,
+    },
+
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    accountLockedUntil: {
+      type: Date,
+      default: null,
     },
 
     addresses: {
@@ -38,10 +86,12 @@ const UserSchema = new mongoose.Schema(
       ],
       default: [],
     },
+
     isSeller: {
       type: Boolean,
       default: false,
     },
+
     sellerDetails: {
       shopName: { type: String, default: "" },
       businessPhone: { type: String, default: "" },
@@ -51,5 +101,10 @@ const UserSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Method to check if account is currently locked
+UserSchema.methods.isLocked = function () {
+  return !!(this.accountLockedUntil && this.accountLockedUntil > Date.now());
+};
 
 module.exports = mongoose.model("User", UserSchema);

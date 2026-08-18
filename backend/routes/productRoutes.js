@@ -3,9 +3,11 @@ const router = express.Router();
 const Product = require("../models/Product");
 const upload = require("../middleware/upload");
 const { uploadToCloudinary, deleteFromCloudinary } = require("../config/cloudinary");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Create product (vendor/seller endpoint)
-router.post("/products", upload.any(), async (req, res) => {
+router.post("/products", upload.any(), validate(schemas.product.create), async (req, res) => {
   try {
     const { vendorId, name, description, category, price, stock } = req.body;
 
@@ -170,7 +172,7 @@ router.get("/products/:id", async (req, res) => {
 });
 
 // Add review to a product
-router.post("/products/:id/reviews", async (req, res) => {
+router.post("/products/:id/reviews", validate(schemas.product.addReview), async (req, res) => {
   try {
     const { userId, userName, rating, comment } = req.body;
     if (!userId || !userName || !rating) {

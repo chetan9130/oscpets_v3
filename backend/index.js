@@ -8,6 +8,9 @@ const fs = require("fs");
 const http = require("http");
 const { Server } = require("socket.io");
 
+const { publicLimiter, authenticatedLimiter } = require("./middleware/rateLimiter");
+const errorHandler = require("./middleware/errorHandler");
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -18,11 +21,31 @@ const io = new Server(server, {
 app.use(express.json());
 app.use(cors());
 
+// Global Rate Limiting Dispatcher (Moderate for Public GETs, Looser for Authenticated Actions)
+app.use((req, res, next) => {
+  if (req.path.startsWith("/uploads")) return next();
+  if (req.headers.authorization || req.user) {
+    return authenticatedLimiter(req, res, next);
+  }
+  if (req.method === "GET") {
+    return publicLimiter(req, res, next);
+  }
+  return authenticatedLimiter(req, res, next);
+});
+
 // Ensure uploads folder exists
 if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
 
-// Serve uploads folder
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// Serve uploads folder safely (nosniff, script execution prevented)
+app.use(
+  "/uploads",
+  (req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'none';");
+    next();
+  },
+  express.static(path.join(__dirname, "uploads"))
+);
 
 // Store Socket.io instance on app to use in routers
 app.set("io", io);
@@ -72,8 +95,8 @@ io.on("connection", (socket) => {
   });
 });
 
-
 // Route Imports
+const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const agentRoutes = require("./routes/agentRoutes");
 const vetRoutes = require("./routes/vetRoutes");
@@ -85,7 +108,11 @@ const appointmentRoutes = require("./routes/appointmentRoutes");
 const userRoutes = require("./routes/userRoutes");
 const deliveryPartnerRoutes = require("./routes/deliveryPartnerRoutes");
 
-// Mount Routes (backward-compatible with root-level requests)
+// Mount Auth Routes (Primary `/api/auth` and root fallback for legacy frontends)
+app.use("/api/auth", authRoutes);
+app.use(authRoutes); // Fallback for root POST /login, POST /register, etc.
+
+// Mount Other Feature Routes
 app.use(adminRoutes);
 app.use(agentRoutes);
 app.use(vetRoutes);
@@ -96,6 +123,9 @@ app.use(petRoutes);
 app.use(appointmentRoutes);
 app.use(userRoutes);
 app.use(deliveryPartnerRoutes);
+
+// Global Error Handler Middleware
+app.use(errorHandler);
 
 // Start Server
 const PORT = process.env.PORT || 3001;

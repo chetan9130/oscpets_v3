@@ -1,7 +1,10 @@
 import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
-import axios from "../lib/axios";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import axios from "../lib/axios";
+import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 
 const Register: React.FC = () => {
   const [firstName, setFirstName] = useState("");
@@ -14,8 +17,10 @@ const Register: React.FC = () => {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const navigate = useNavigate();
+
   const validateEmail = (email: string) =>
-    /\S+@\S+\.\S+/.test(email);
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
   const validatePhone = (phone: string) =>
     /^[6-9]\d{9}$/.test(phone); // Indian mobile validation
@@ -48,25 +53,22 @@ const Register: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await axios.post("/register", {
+      const res = await axios.post("/api/auth/register", {
         firstName,
         lastName,
         email,
         phone,
         password,
+        role: "user",
       });
 
       if (res.data?.success) {
-        setSuccess("Registration successful! Redirecting to login...");
-        setFirstName("");
-        setLastName("");
-        setEmail("");
-        setPhone("");
-        setPassword("");
+        toast.success("Registration successful! Verification code sent to email.");
+        setSuccess("Registration successful! Redirecting to email verification...");
 
         setTimeout(() => {
-          window.location.href = "/login";
-        }, 1000);
+          navigate(`/verify-email?email=${encodeURIComponent(email)}`);
+        }, 1200);
       } else {
         setError(res.data?.error || "Registration failed.");
       }
@@ -81,28 +83,24 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-white via-blue-50/30 to-sky-100/20 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 px-4 font-sans">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-white via-blue-50/30 to-sky-100/20 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 px-4 py-8 font-sans">
       <Helmet>
         <title>Create Account | Register | OSCPETS</title>
       </Helmet>
+
       <motion.div
-        className="w-full max-w-lg"
-        initial={{ opacity: 0, y: 60 }}
+        className="w-full max-w-lg z-10"
+        initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8 }}
+        transition={{ duration: 0.6 }}
       >
-        <motion.div
-          className="backdrop-blur-xl bg-white/70 dark:bg-gray-800/70 rounded-[24px] shadow-[0_12px_40px_0_rgba(59,130,246,0.04)] border border-white/40 dark:border-gray-700/30 px-8 py-10"
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.6 }}
-        >
+        <div className="backdrop-blur-xl bg-white/70 dark:bg-gray-800/70 rounded-[24px] shadow-[0_12px_40px_0_rgba(59,130,246,0.04)] border border-white/40 dark:border-gray-700/30 px-8 py-10">
           {/* Logo */}
           <div className="flex justify-center mb-4">
             <img
               src="/lovable-uploads/oscnew.png"
               alt="OSCPETS Logo"
-              className="h-10 md:h-12"
+              className="h-10 md:h-12 object-contain"
             />
           </div>
 
@@ -115,15 +113,25 @@ const Register: React.FC = () => {
           </p>
 
           {error && (
-            <div className="mb-4 text-center text-sm text-red-600 font-bold p-3 bg-red-50 dark:bg-red-950/20 rounded-[12px] border border-red-100 dark:border-red-900/10">
-              {error}
-            </div>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex items-center gap-2.5 p-4 mb-4 rounded-[16px] bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/20 text-sm"
+            >
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              <span>{error}</span>
+            </motion.div>
           )}
 
           {success && (
-            <div className="mb-4 text-center text-sm text-green-600 font-bold p-3 bg-green-50 dark:bg-green-950/20 rounded-[12px] border border-green-100 dark:border-green-900/10">
-              {success}
-            </div>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex items-center gap-2.5 p-4 mb-4 rounded-[16px] bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-900/20 text-sm"
+            >
+              <CheckCircle2 className="h-5 w-5 flex-shrink-0" />
+              <span>{success}</span>
+            </motion.div>
           )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -133,7 +141,7 @@ const Register: React.FC = () => {
                 placeholder="First Name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
+                className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
                 required
               />
               <input
@@ -141,7 +149,7 @@ const Register: React.FC = () => {
                 placeholder="Last Name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
+                className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
                 required
               />
             </div>
@@ -151,37 +159,42 @@ const Register: React.FC = () => {
               placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
+              className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
               required
             />
 
             <input
               type="tel"
-              placeholder="Mobile Number"
+              placeholder="Mobile Number (10 digits)"
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
               maxLength={10}
-              className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
+              className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
               required
             />
 
             <input
               type="password"
-              placeholder="Password"
+              placeholder="Password (min 6 characters)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
+              className="w-full px-4 py-3.5 rounded-[16px] border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-osc-blue/20 transition-all duration-200"
               required
             />
 
             <motion.button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-3.5 rounded-[16px] bg-gradient-to-r from-osc-blue to-osc-cyan hover:opacity-95 text-white font-bold disabled:opacity-50 shadow-md shadow-blue-500/10 hover:shadow-lg hover:shadow-blue-500/15 transition-all duration-300"
+              className="w-full mt-2 py-3.5 rounded-[16px] bg-gradient-to-r from-osc-blue to-osc-cyan hover:opacity-95 text-white font-bold disabled:opacity-50 shadow-md shadow-blue-500/10 hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2"
               whileTap={{ scale: 0.97 }}
-              whileHover={{ scale: 1.01 }}
             >
-              {loading ? "Registering..." : "Sign Up"}
+              {loading ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" /> Registering...
+                </>
+              ) : (
+                "Sign Up"
+              )}
             </motion.button>
           </form>
 
@@ -194,7 +207,7 @@ const Register: React.FC = () => {
               Login here
             </a>
           </p>
-        </motion.div>
+        </div>
       </motion.div>
     </div>
   );

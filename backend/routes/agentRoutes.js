@@ -4,9 +4,12 @@ const agentController = require("../controllers/agentController");
 const Agent = require("../models/Agent");
 const upload = require("../middleware/upload");
 const bcrypt = require("bcryptjs");
+const { authLimiter } = require("../middleware/rateLimiter");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Agent Login
-router.post("/agent-login", agentController.loginAgent);
+router.post("/agent-login", authLimiter, validate(schemas.roleLogin.agentLogin), agentController.loginAgent);
 
 // Get agent's vendors
 router.get("/agents/:agentId/vendors", agentController.getAgentVendors);

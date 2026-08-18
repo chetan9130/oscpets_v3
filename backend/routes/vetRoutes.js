@@ -5,6 +5,9 @@ const Vet = require("../models/Vet");
 const Appointment = require("../models/Appointment");
 const VetSlot = require("../models/VetSlot");
 const upload = require("../middleware/upload");
+const { authLimiter } = require("../middleware/rateLimiter");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Get all vets
 router.get("/vets", async (req, res) => {
@@ -101,7 +104,7 @@ router.delete("/vets/:id", async (req, res) => {
 });
 
 // Vet Login
-router.post("/auth/vet/login", async (req, res) => {
+router.post("/auth/vet/login", authLimiter, validate(schemas.roleLogin.vetLogin), async (req, res) => {
   try {
     const { phone } = req.body;
 

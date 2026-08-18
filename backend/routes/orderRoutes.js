@@ -2,6 +2,8 @@ const express = require("express");
 const router = express.Router();
 const Order = require("../models/Order");
 const Product = require("../models/Product");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Create Order (Checkout)
 router.post("/orders/checkout", async (req, res) => {
@@ -91,7 +93,7 @@ router.get("/orders/user/:userId", async (req, res) => {
 });
 
 // Update Order Status
-router.put("/orders/:id", async (req, res) => {
+router.put("/orders/:id", validate(schemas.order.updateStatus), async (req, res) => {
   try {
     const { status } = req.body;
 

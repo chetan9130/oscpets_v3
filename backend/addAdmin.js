@@ -1,22 +1,25 @@
 require("dotenv").config();
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs'); // using bcryptjs for consistency
+const bcrypt = require('bcryptjs');
 const Admin = require('./models/Admin');
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/oscpets';
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/oscpets';
 mongoose.connect(MONGO_URI);
 
 const addAdmin = async () => {
-  const hashedPassword = await bcrypt.hash('admin123', 10);
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@oscpets.com';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@OSCPETS2026!';
+
+  const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
   const admin = new Admin({
     name: 'Super Admin',
-    email: 'admin@oscpets.com',
+    email: adminEmail,
     password: hashedPassword,
   });
 
   await admin.save();
-  console.log('Admin added');
+  console.log('Admin added successfully');
   mongoose.disconnect();
 };
 

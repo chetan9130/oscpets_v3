@@ -4,6 +4,9 @@ const Vendor = require("../models/Vendor");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
 const upload = require("../middleware/upload");
+const { authLimiter } = require("../middleware/rateLimiter");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // List vendors
 router.get("/vendors", async (req, res) => {
@@ -123,7 +126,7 @@ router.delete("/vendors/:id", async (req, res) => {
 });
 
 // Vendor login (mobile)
-router.post("/vendors/login", async (req, res) => {
+router.post("/vendors/login", authLimiter, validate(schemas.roleLogin.vendorLogin), async (req, res) => {
   try {
     const { mobile } = req.body;
     if (!mobile) return res.status(400).json({ error: "Mobile number is required" });
@@ -139,7 +142,7 @@ router.post("/vendors/login", async (req, res) => {
 });
 
 // Vendor login (alternative route used in frontend)
-router.post("/vendor-login", async (req, res) => {
+router.post("/vendor-login", authLimiter, validate(schemas.roleLogin.vendorLogin), async (req, res) => {
   try {
     const { phone } = req.body;
     const vendor = await Vendor.findOne({ mobile: phone });

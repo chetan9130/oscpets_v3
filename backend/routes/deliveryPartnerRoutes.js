@@ -3,9 +3,13 @@ const router = express.Router();
 const DeliveryPartner = require("../models/DeliveryPartner");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const generateToken = require("../utils/generateToken");
+const { authLimiter } = require("../middleware/rateLimiter");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Delivery Partner Login
-router.post("/delivery-login", async (req, res) => {
+router.post("/delivery-login", authLimiter, validate(schemas.roleLogin.deliveryLogin), async (req, res) => {
   try {
     const { emailOrPhone, password } = req.body;
     if (!emailOrPhone || !password) {
@@ -29,7 +33,7 @@ router.post("/delivery-login", async (req, res) => {
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: dp._id }, process.env.JWT_SECRET || "deliverypartnersecret");
+    const token = generateToken({ _id: dp._id, email: dp.email, role: "delivery" });
 
     res.json({
       success: true,

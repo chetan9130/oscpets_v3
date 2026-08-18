@@ -3,9 +3,11 @@ const router = express.Router();
 const Appointment = require("../models/Appointment");
 const VetSlot = require("../models/VetSlot");
 const mongoose = require("mongoose");
+const validate = require("../middleware/validate");
+const schemas = require("../validators/schemas");
 
 // Create Appointment
-router.post("/appointments", async (req, res) => {
+router.post("/appointments", validate(schemas.appointment.create), async (req, res) => {
   try {
     const appointment = new Appointment(req.body);
     await appointment.save();
@@ -60,7 +62,7 @@ router.get("/appointments/user/:userId", async (req, res) => {
 });
 
 // Update appointment status (and optionally prescription / notes)
-router.put("/appointments/:id", async (req, res) => {
+router.put("/appointments/:id", validate(schemas.appointment.updateStatus), async (req, res) => {
   try {
     const { id } = req.params;
     const { status, prescription, notes } = req.body;
