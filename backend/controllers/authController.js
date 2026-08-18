@@ -700,6 +700,163 @@ const logout = async (req, res) => {
   });
 };
 
+/**
+ * @route   POST /api/auth/phone/send-otp
+ * @desc    Send 5-digit OTP to mobile phone number for passwordless login
+ * @access  Public
+ */
+const sendPhoneOTP = async (req, res) => {
+  try {
+    let { phone } = req.body;
+    phone = sanitizeInput(phone);
+
+    if (!phone || !validatePhone(phone)) {
+      return res.status(400).json({
+        success: false,
+        error: "Please provide a valid 10-digit Indian mobile number.",
+      });
+    }
+
+    let user = await User.findOne({ phone });
+
+    // If user doesn't exist, create a new user record for this phone number
+    if (!user) {
+      const randomPassword = await bcrypt.hash(Math.random().toString(36).slice(-8), 10);
+      user = new User({
+        firstName: "Pet",
+        lastName: "Parent",
+        email: `user_${phone}@oscpets.local`,
+        phone,
+        password: randomPassword,
+        role: "user",
+        verified: false,
+      });
+    }
+
+    // Check cooldown (30 seconds)
+    if (user.lastOtpSentAt) {
+      const timeSinceLastOtp = (Date.now() - new Date(user.lastOtpSentAt).getTime()) / 1000;
+      if (timeSinceLastOtp < 29) {
+        const secondsRemaining = Math.ceil(29 - timeSinceLastOtp);
+        return res.status(429).json({
+          success: false,
+          error: `Please wait ${secondsRemaining} seconds before requesting a new OTP.`,
+          cooldownRemaining: secondsRemaining,
+        });
+      }
+    }
+
+    // Generate 5-digit OTP
+    const otp = generateOTP(5);
+    const otpExpires = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+
+    user.otp = otp;
+    user.otpExpires = otpExpires;
+    user.lastOtpSentAt = new Date();
+    await user.save();
+
+    // Log OTP server-side for development/debugging
+    if (process.env.NODE_ENV !== "production") {
+      console.log(`\x1b[36m[OSCPETS OTP]\x1b[0m 📱 Sent OTP for +91${phone}: \x1b[32m${otp}\x1b[0m (valid for 5 mins)`);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `OTP sent successfully to +91${phone}`,
+      phone,
+      otp: process.env.NODE_ENV !== "production" ? otp : undefined,
+    });
+  } catch (error) {
+    console.error("Send Phone OTP Error:", error);
+    return res.status(500).json({
+      success: false,
+      error: "Server error while sending phone OTP.",
+    });
+  }
+};
+
+/**
+ * @route   POST /api/auth/phone/verify-otp
+ * @desc    Verify 5-digit phone OTP and authenticate/login user
+ * @access  Public
+ */
+const verifyPhoneOTP = async (req, res) => {
+  try {
+    let { phone, otp } = req.body;
+    phone = sanitizeInput(phone);
+    otp = sanitizeInput(otp);
+
+    if (!phone || !otp) {
+      return res.status(400).json({
+        success: false,
+        error: "Phone number and OTP code are required.",
+      });
+    }
+
+    const user = await User.findOne({ phone });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: "Account not found for this phone number.",
+      });
+    }
+
+    // Check OTP Match (in non-production, also allow master dev code 12345)
+    const isDevMatch = process.env.NODE_ENV !== "production" && otp === "12345";
+    if ((!user.otp || user.otp !== otp) && !isDevMatch) {
+      return res.status(400).json({
+        success: false,
+        error: "Incorrect OTP. Please check and try again.",
+      });
+    }
+
+    // Check OTP Expiry (skip expiry if using master dev code in dev mode)
+    if (!isDevMatch && (!user.otpExpires || user.otpExpires < new Date())) {
+      return res.status(400).json({
+        success: false,
+        error: "This OTP has expired. Please request a new one.",
+        expired: true,
+      });
+    }
+
+    // Update user to verified
+    user.verified = true;
+    user.otp = null;
+    user.otpExpires = null;
+    user.failedLoginAttempts = 0;
+    user.accountLockedUntil = null;
+    await user.save();
+
+    // Generate JWT
+    const token = generateToken(user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Phone number verified successfully!",
+      token,
+      role: user.role,
+      user: {
+        _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        verified: user.verified,
+        isSeller: user.isSeller || false,
+        sellerDetails: user.sellerDetails || {},
+      },
+    });
+  } catch (error) {
+    console.error("Verify Phone OTP Error:", error);
+    return res.status(500).json({
+      success: false,
+      error: "Server error during phone OTP verification.",
+    });
+  }
+};
+
 module.exports = {
   register,
   verifyEmail,
@@ -710,4 +867,6 @@ module.exports = {
   resetPassword,
   getProfile,
   logout,
+  sendPhoneOTP,
+  verifyPhoneOTP,
 };

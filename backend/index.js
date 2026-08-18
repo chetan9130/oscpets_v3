@@ -51,7 +51,7 @@ app.use(
 app.set("io", io);
 
 // MongoDB Connection
-const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/oscpets";
+const MONGO_URI = process.env.MONGO_URI || process.env.ATLAS_URI || "mongodb://127.0.0.1:27017/oscpets";
 mongoose.connect(MONGO_URI)
   .then(() => console.log("MongoDB connected successfully"))
   .catch((err) => console.error("MongoDB connection error:", err));
@@ -112,17 +112,35 @@ const deliveryPartnerRoutes = require("./routes/deliveryPartnerRoutes");
 app.use("/api/auth", authRoutes);
 app.use(authRoutes); // Fallback for root POST /login, POST /register, etc.
 
-// Mount Other Feature Routes
-app.use(adminRoutes);
-app.use(agentRoutes);
-app.use(vetRoutes);
-app.use(vendorRoutes);
-app.use(productRoutes);
-app.use(orderRoutes);
-app.use(petRoutes);
-app.use(appointmentRoutes);
-app.use(userRoutes);
-app.use(deliveryPartnerRoutes);
+// Health Check endpoint for Mobile & Frontend
+app.get(["/health", "/api/health"], (req, res) => {
+  res.json({
+    status: "ok",
+    service: "OSCPETS Backend API",
+    database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Feature Routers list
+const featureRouters = [
+  adminRoutes,
+  agentRoutes,
+  vetRoutes,
+  vendorRoutes,
+  productRoutes,
+  orderRoutes,
+  petRoutes,
+  appointmentRoutes,
+  userRoutes,
+  deliveryPartnerRoutes,
+];
+
+// Mount on both `/api` (for modern Mobile & Web apps) and root (for legacy routes)
+featureRouters.forEach((router) => {
+  app.use("/api", router);
+  app.use(router);
+});
 
 // Global Error Handler Middleware
 app.use(errorHandler);

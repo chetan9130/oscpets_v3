@@ -11,7 +11,7 @@ import { Card } from '../../components/ui/Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 const SERVICES = [
-  { id: 'vets', label: 'Veterinary', icon: 'stethoscope', color: '#10B981', path: '/vets' },
+  { id: 'vets', label: 'Veterinary', icon: 'medkit', color: '#10B981', path: '/vets' },
   { id: 'store', label: 'Pet Store', icon: 'cart', color: '#208AEF', path: '/(tabs)/store' },
   { id: 'adoption', label: 'Adoption', icon: 'heart', color: '#EC4899', path: '/adoption' },
   { id: 'breeding', label: 'Breeding', icon: 'git-branch', color: '#8B5CF6', path: '/breeding' },

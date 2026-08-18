@@ -1,257 +1,281 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Alert,
+} from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuthStore } from '../../store/auth.store';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandHeader } from '../../components/ui/BrandHeader';
 import { authService } from '../../services/auth.service';
-import { Colors, Spacing } from '../../constants/theme';
-import { useColorScheme } from 'react-native';
-import { Input } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
 
-const ROLES = [
-  { id: 'user', label: 'User' },
-  { id: 'vet', label: 'Vet' },
-  { id: 'vendor', label: 'Vendor' },
-  { id: 'delivery', label: 'Delivery' },
-  { id: 'admin', label: 'Admin' },
-];
-
-export default function LoginScreen() {
+export default function LoginWithOTPScreen() {
   const router = useRouter();
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-  
-  const setAuth = useAuthStore((state) => state.setAuth);
-
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState('user');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = async () => {
-    if (!identifier) {
-      setError('Email or phone number is required.');
+  const handlePhoneChange = (text: string) => {
+    // Only accept numeric digits, max 10
+    const clean = text.replace(/[^0-9]/g, '').slice(0, 10);
+    setPhoneNumber(clean);
+    if (error) setError(null);
+  };
+
+  const handleReceiveOTP = async () => {
+    if (!phoneNumber || phoneNumber.length !== 10 || !/^[6-9]\d{9}$/.test(phoneNumber)) {
+      setError('Please enter a valid 10-digit Indian mobile number.');
       return;
     }
-    if (role !== 'vet' && role !== 'vendor' && !password) {
-      // Vets and Vendors can bypass password check in fallback auth, but other roles require it
-      setError('Password is required.');
-      return;
-    }
 
-    setError('');
+    setError(null);
     setIsLoading(true);
 
     try {
-      const response = await authService.login({
-        emailOrPhone: identifier,
-        password,
-        role,
-      });
+      // Call backend sendPhoneOtp API
+      const res = await authService.sendPhoneOtp(phoneNumber);
 
-      if (response.success && response.token) {
-        await setAuth(response.token, response.user);
-        // Auth store listener in root layout will automatically route to /(tabs)
-      } else {
-        setError(response.message || 'Login failed.');
-      }
+      // Navigate to OTP verification screen with phone number parameter
+      router.push({
+        pathname: '/(auth)/verify-otp' as any,
+        params: { phone: phoneNumber },
+      });
     } catch (err: any) {
-      console.error('Login error:', err);
-      const errMsg = err.userFriendlyMessage || 'Invalid credentials or server error.';
-      
-      // Handle non-verified error code 403 specifically
-      if (err.response?.status === 403 && err.response?.data?.requiresVerification) {
+      console.error('Send OTP Error:', err);
+      const msg =
+        err.response?.data?.error ||
+        err.userFriendlyMessage ||
+        'Unable to send OTP. Please check your internet connection.';
+
+      // Handle cooldown (429) gracefully
+      if (err.response?.status === 429) {
+        // Still allow user to proceed to verification screen if OTP was already recently sent
         Alert.alert(
-          'Verification Required',
-          'Your email is not verified yet. Let\'s verify it now.',
+          'OTP Already Sent',
+          msg,
           [
             {
-              text: 'Verify Now',
-              onPress: () => router.push({ pathname: '/(auth)/verify-email', params: { email: err.response.data.email } }),
+              text: 'Enter Existing OTP',
+              onPress: () =>
+                router.push({
+                  pathname: '/(auth)/verify-otp' as any,
+                  params: { phone: phoneNumber },
+                }),
             },
+            { text: 'OK', style: 'cancel' },
           ]
         );
       } else {
-        setError(errMsg);
+        setError(msg);
       }
     } finally {
       setIsLoading(false);
     }
   };
 
+  const isButtonDisabled = isLoading || phoneNumber.length !== 10;
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        {/* Header Section */}
-        <View style={styles.header}>
-          <Text style={[styles.brandText, { color: colors.primary }]}>OSCPETS</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Your premium pet companion app
-          </Text>
-        </View>
-
-        {/* Form Container */}
-        <View style={[styles.formCard, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
-          <Text style={[styles.title, { color: colors.text }]}>Log In</Text>
-
-          {error ? <Text style={[styles.errorBox, { color: colors.danger }]}>{error}</Text> : null}
-
-          {/* Role selector */}
-          <Text style={[styles.roleLabel, { color: colors.textSecondary }]}>Login As</Text>
-          <View style={styles.roleContainer}>
-            {ROLES.map((r) => (
-              <TouchableOpacity
-                key={r.id}
-                onPress={() => setRole(r.id)}
-                style={[
-                  styles.roleButton,
-                  {
-                    backgroundColor: role === r.id ? colors.primary : colors.background,
-                    borderColor: role === r.id ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.roleText,
-                    {
-                      color: role === r.id ? '#FFFFFF' : colors.text,
-                      fontWeight: role === r.id ? '600' : '400',
-                    },
-                  ]}
-                >
-                  {r.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Input
-            label="Email or Phone Number"
-            placeholder="Enter email or mobile number"
-            value={identifier}
-            onChangeText={setIdentifier}
-            keyboardType="email-address"
-          />
-
-          <Input
-            label="Password"
-            placeholder="Enter password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-          />
-
-          <TouchableOpacity
-            onPress={() => router.push('/(auth)/forgot-password')}
-            style={styles.forgotPasswordButton}
+    <View style={styles.background}>
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.keyboardContainer}
+        >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <Text style={[styles.forgotPasswordText, { color: colors.primary }]}>
-              Forgot Password?
-            </Text>
-          </TouchableOpacity>
+            {/* Top OSCPETS Branding Header */}
+            <BrandHeader size="large" />
 
-          <Button title="Log In" onPress={handleLogin} isLoading={isLoading} style={styles.loginBtn} />
+            {/* White Form Card */}
+            <View style={styles.card}>
+              <Text style={styles.title}>Login With OTP</Text>
 
-          <View style={styles.footerLinkContainer}>
-            <Text style={{ color: colors.textSecondary }}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-              <Text style={[styles.signUpLink, { color: colors.primary }]}>Sign Up</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+              {/* Phone Input with Flag & Country Code */}
+              <View style={styles.inputContainer}>
+                <View style={styles.flagBox}>
+                  <Text style={styles.flagEmoji}>🇮🇳</Text>
+                </View>
+
+                <View style={styles.phoneBox}>
+                  <Text style={styles.countryCode}>+91</Text>
+                  <TextInput
+                    style={styles.phoneInput}
+                    placeholder="Phone Number"
+                    placeholderTextColor="#94A3B8"
+                    value={phoneNumber}
+                    onChangeText={handlePhoneChange}
+                    keyboardType="number-pad"
+                    maxLength={10}
+                    autoFocus
+                  />
+                </View>
+              </View>
+
+              {/* Receive OTP Button */}
+              <TouchableOpacity
+                style={[styles.receiveButton, isButtonDisabled && styles.receiveButtonDisabled]}
+                onPress={handleReceiveOTP}
+                disabled={isButtonDisabled}
+                activeOpacity={0.85}
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.receiveButtonText}>Receive OTP</Text>
+                )}
+              </TouchableOpacity>
+
+              {/* Location indicator */}
+              <TouchableOpacity
+                style={styles.changeLocationButton}
+                onPress={() => router.push('/location' as any)}
+              >
+                <Text style={styles.changeLocationText}>📍 Change delivery location</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  background: {
+    flex: 1,
+    backgroundColor: '#387CF6',
+  },
+  safeArea: {
+    flex: 1,
+  },
+  keyboardContainer: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: Spacing.four,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
   },
-  header: {
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 32,
+    paddingHorizontal: 24,
+    paddingTop: 32,
+    paddingBottom: 28,
     alignItems: 'center',
-    marginBottom: Spacing.five,
-  },
-  brandText: {
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
-  subtitle: {
-    fontSize: 15,
-    marginTop: Spacing.one,
-    fontWeight: '500',
-  },
-  formCard: {
-    borderRadius: 24,
-    padding: Spacing.four,
-    borderWidth: 1,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.04,
-    shadowRadius: 20,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 8,
+    marginTop: 10,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: Spacing.four,
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 24,
+    textAlign: 'center',
+    letterSpacing: -0.5,
   },
-  errorBox: {
-    fontSize: 14,
-    fontWeight: '500',
-    backgroundColor: '#FEE2E2',
-    padding: Spacing.three,
-    borderRadius: 12,
-    marginBottom: Spacing.three,
-  },
-  roleLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: Spacing.two,
-  },
-  roleContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-    marginBottom: Spacing.four,
-  },
-  roleButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  roleText: {
+  errorText: {
     fontSize: 13,
-  },
-  forgotPasswordButton: {
-    alignSelf: 'flex-end',
-    marginBottom: Spacing.four,
-  },
-  forgotPasswordText: {
-    fontSize: 14,
     fontWeight: '600',
+    color: '#EF4444',
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginBottom: 16,
+    textAlign: 'center',
+    width: '100%',
   },
-  loginBtn: {
-    marginTop: Spacing.two,
-  },
-  footerLinkContainer: {
+  inputContainer: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: Spacing.four,
+    alignItems: 'center',
+    width: '100%',
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    borderColor: '#374151',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    marginBottom: 20,
   },
-  signUpLink: {
+  flagBox: {
+    width: 60,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRightWidth: 1.2,
+    borderRightColor: '#374151',
+    backgroundColor: '#FFFFFF',
+  },
+  flagEmoji: {
+    fontSize: 24,
+  },
+  phoneBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: '100%',
+  },
+  countryCode: {
+    fontSize: 18,
     fontWeight: '700',
+    color: '#111827',
+    marginRight: 10,
+  },
+  phoneInput: {
+    flex: 1,
+    fontSize: 18,
+    color: '#111827',
+    fontWeight: '600',
+    height: '100%',
+  },
+  receiveButton: {
+    backgroundColor: '#2167F3',
+    width: '100%',
+    height: 54,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#2167F3',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 4,
+    marginBottom: 16,
+  },
+  receiveButtonDisabled: {
+    opacity: 0.6,
+  },
+  receiveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  changeLocationButton: {
+    paddingVertical: 6,
+  },
+  changeLocationText: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '600',
   },
 });

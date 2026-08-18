@@ -6,8 +6,8 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Validates 10-digit Indian mobile number starting with 6, 7, 8, or 9
 const PHONE_REGEX = /^[6-9]\d{9}$/;
-// Validates 6-digit numeric OTP
-const OTP_REGEX = /^\d{6}$/;
+// Validates 5 to 6-digit numeric OTP
+const OTP_REGEX = /^\d{5,6}$/;
 // Validates 24-character hexadecimal MongoDB ObjectId
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 

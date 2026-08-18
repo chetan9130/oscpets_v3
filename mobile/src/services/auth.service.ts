@@ -68,4 +68,14 @@ export const authService = {
     const response = await api.get('/auth/profile');
     return response.data;
   },
+
+  sendPhoneOtp: async (phone: string): Promise<{ success: boolean; message: string; phone: string }> => {
+    const response = await api.post('/auth/phone/send-otp', { phone });
+    return response.data;
+  },
+
+  verifyPhoneOtp: async (phone: string, otp: string): Promise<LoginResponse> => {
+    const response = await api.post('/auth/phone/verify-otp', { phone, otp });
+    return response.data;
+  },
 };

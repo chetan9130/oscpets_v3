@@ -15,6 +15,8 @@ router.post("/logout", authController.logout);
 router.post("/forgot-password", authLimiter, validate(schemas.auth.forgotPassword), authController.forgotPassword);
 router.post("/verify-reset-otp", authLimiter, validate(schemas.auth.verifyResetOTP), authController.verifyResetOTP);
 router.post("/reset-password", authLimiter, validate(schemas.auth.resetPassword), authController.resetPassword);
+router.post("/phone/send-otp", authLimiter, validate(schemas.auth.phoneSendOtp), authController.sendPhoneOTP);
+router.post("/phone/verify-otp", authLimiter, validate(schemas.auth.phoneVerifyOtp), authController.verifyPhoneOTP);
 router.get("/profile", authenticate, authController.getProfile);
 
 module.exports = router;

@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 import axios from 'axios';
 
 const DEFAULT_API_KEY = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY || '';
@@ -7,7 +7,7 @@ const DEFAULT_MODEL = 'openrouter/free';
 export const aiService = {
   getSavedApiKey: async (): Promise<string> => {
     try {
-      const savedKey = await SecureStore.getItemAsync('oscpets_api_key');
+      const savedKey = await storage.getItem('oscpets_api_key');
       return savedKey || DEFAULT_API_KEY;
     } catch {
       return DEFAULT_API_KEY;
@@ -16,7 +16,7 @@ export const aiService = {
 
   saveApiKey: async (key: string): Promise<void> => {
     try {
-      await SecureStore.setItemAsync('oscpets_api_key', key);
+      await storage.setItem('oscpets_api_key', key);
     } catch (e) {
       console.error('Failed to save API key:', e);
     }

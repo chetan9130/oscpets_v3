@@ -98,6 +98,10 @@ const UserSchema = new mongoose.Schema(
       businessEmail: { type: String, default: "" },
       businessAddress: { type: String, default: "" },
     },
+    pushToken: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true }
 );

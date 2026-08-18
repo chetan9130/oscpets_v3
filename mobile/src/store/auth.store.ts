@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 import { User } from '../types';
 
 interface AuthState {
@@ -20,29 +20,31 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setAuth: async (token, user) => {
     try {
-      await SecureStore.setItemAsync('auth_token', token);
-      await SecureStore.setItemAsync('auth_user', JSON.stringify(user));
+      await storage.setItem('auth_token', token);
+      await storage.setItem('auth_user', JSON.stringify(user));
       set({ token, user, isAuthenticated: true, isLoading: false });
     } catch (error) {
-      console.error('Error saving auth to secure store:', error);
+      console.error('Error saving auth to storage:', error);
+      set({ token, user, isAuthenticated: true, isLoading: false });
     }
   },
 
   clearAuth: async () => {
     try {
-      await SecureStore.deleteItemAsync('auth_token');
-      await SecureStore.deleteItemAsync('auth_user');
+      await storage.deleteItem('auth_token');
+      await storage.deleteItem('auth_user');
       set({ token: null, user: null, isAuthenticated: false, isLoading: false });
     } catch (error) {
-      console.error('Error clearing auth from secure store:', error);
+      console.error('Error clearing auth from storage:', error);
+      set({ token: null, user: null, isAuthenticated: false, isLoading: false });
     }
   },
 
   loadStoredAuth: async () => {
     set({ isLoading: true });
     try {
-      const token = await SecureStore.getItemAsync('auth_token');
-      const userStr = await SecureStore.getItemAsync('auth_user');
+      const token = await storage.getItem('auth_token');
+      const userStr = await storage.getItem('auth_user');
       if (token && userStr) {
         const user = JSON.parse(userStr) as User;
         set({ token, user, isAuthenticated: true, isLoading: false });
@@ -50,7 +52,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         set({ token: null, user: null, isAuthenticated: false, isLoading: false });
       }
     } catch (error) {
-      console.error('Error loading auth from secure store:', error);
+      console.error('Error loading auth from storage:', error);
       set({ token: null, user: null, isAuthenticated: false, isLoading: false });
     }
   },

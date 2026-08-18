@@ -53,6 +53,17 @@ const schemas = {
         newPassword: { type: "string", required: true, min: 6, max: 128 },
       },
     },
+    phoneSendOtp: {
+      body: {
+        phone: { type: "phone", required: true },
+      },
+    },
+    phoneVerifyOtp: {
+      body: {
+        phone: { type: "phone", required: true },
+        otp: { type: "otp", required: true },
+      },
+    },
   },
 
   // Role Login Schemas

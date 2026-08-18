@@ -225,13 +225,22 @@ router.post("/users/:id/become-seller", async (req, res) => {
   }
 });
 
-// Get User Details (excluding password)
-router.get("/users/:id", async (req, res) => {
+// Register Push Notification Token
+router.post("/users/push-token", async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("-password");
-    if (!user) return res.status(404).json({ error: "User not found" });
-    res.json(user);
+    const { userId, pushToken } = req.body;
+    if (!userId || !pushToken) {
+      return res.status(400).json({ error: "userId and pushToken are required" });
+    }
+
+    const user = await User.findByIdAndUpdate(userId, { pushToken }, { new: true });
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    res.json({ success: true, message: "Push token registered successfully" });
   } catch (err) {
+    console.error("Push token registration error:", err);
     res.status(500).json({ error: err.message });
   }
 });
