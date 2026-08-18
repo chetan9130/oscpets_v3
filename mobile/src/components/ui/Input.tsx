@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, TextInput, Text, StyleSheet, StyleProp, ViewStyle, TextStyle } from 'react-native';
-import { Colors, Spacing } from '../../constants/theme';
+import { Colors, Spacing, BorderRadius } from '../../constants/theme';
 import { useColorScheme } from 'react-native';
 
 interface InputProps {
@@ -30,6 +30,7 @@ export function Input({
 }: InputProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const [isFocused, setIsFocused] = useState(false);
 
   return (
     <View style={[styles.container, style]}>
@@ -38,16 +39,22 @@ export function Input({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={colors.textMuted}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
         style={[
           styles.input,
           {
             color: colors.text,
             backgroundColor: colors.background,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error
+              ? colors.danger
+              : isFocused
+              ? colors.primary
+              : colors.border,
           },
           inputStyle,
         ]}
@@ -64,15 +71,15 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
     marginBottom: Spacing.one,
   },
   input: {
-    height: 50,
+    height: 52,
     borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: Spacing.three,
-    fontSize: 16,
+    borderRadius: BorderRadius.md, // 16px (Frontend standard)
+    paddingHorizontal: Spacing.four,
+    fontSize: 15,
   },
   errorText: {
     fontSize: 12,

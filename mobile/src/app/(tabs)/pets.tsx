@@ -1,10 +1,19 @@
 import React from 'react';
-import { View, StyleSheet, Text, FlatList, Image, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Text,
+  FlatList,
+  Image,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
 import { petService } from '../../services/pet.service';
-import { Colors, Spacing } from '../../constants/theme';
+import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { useColorScheme } from 'react-native';
 import { Card } from '../../components/ui/Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -51,36 +60,42 @@ export default function PetsScreen() {
   };
 
   const renderPetItem = ({ item }: { item: any }) => (
-    <Card style={[styles.petCard, { borderColor: colors.border }]}>
+    <Card
+      style={[
+        styles.petCard,
+        { borderColor: colors.border, backgroundColor: colors.backgroundElement },
+        Shadows.sm,
+      ]}
+    >
       <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => router.push(`/pets/${item._id}`)}
+        activeOpacity={0.85}
+        onPress={() => router.push(`/pets/${item._id}` as any)}
         style={styles.petContent}
       >
         {item.photo ? (
           <Image source={{ uri: item.photo }} style={styles.petImage} />
         ) : (
-          <View style={[styles.petImagePlaceholder, { backgroundColor: colors.backgroundSelected }]}>
-            <Ionicons name="paw" size={40} color={colors.textSecondary} />
+          <View style={[styles.petImagePlaceholder, { backgroundColor: colors.paleBlue }]}>
+            <Ionicons name="paw" size={36} color={colors.primary} />
           </View>
         )}
         <View style={styles.petInfo}>
           <Text style={[styles.petName, { color: colors.text }]}>{item.name}</Text>
           <Text style={[styles.petDetail, { color: colors.textSecondary }]}>
-            {item.type} • {item.breed}
+            {item.type || 'Pet'} • {item.breed || 'Breed'}
           </Text>
           <Text style={[styles.petDetail, { color: colors.textSecondary }]}>
-            Age: {item.age} years • Weight: {item.weight} kg
+            Age: {item.age || 0} yrs • Weight: {item.weight || 0} kg
           </Text>
-          
+
           <View style={styles.badgeRow}>
             {item.vaccinated && (
-              <View style={[styles.badge, { backgroundColor: `${colors.success}15` }]}>
-                <Text style={[styles.badgeText, { color: colors.success }]}>Vaccinated</Text>
+              <View style={[styles.badge, { backgroundColor: '#DCFCE7' }]}>
+                <Text style={[styles.badgeText, { color: '#166534' }]}>Vaccinated</Text>
               </View>
             )}
             {item.dewormed && (
-              <View style={[styles.badge, { backgroundColor: `${colors.primary}15` }]}>
+              <View style={[styles.badge, { backgroundColor: colors.paleBlue }]}>
                 <Text style={[styles.badgeText, { color: colors.primary }]}>Dewormed</Text>
               </View>
             )}
@@ -90,16 +105,16 @@ export default function PetsScreen() {
 
       <View style={styles.actionsColumn}>
         <TouchableOpacity
-          onPress={() => router.push(`/pets/edit?id=${item._id}`)}
-          style={[styles.actionButton, { backgroundColor: colors.backgroundSelected }]}
+          onPress={() => router.push(`/pets/edit?id=${item._id}` as any)}
+          style={[styles.actionButton, { backgroundColor: colors.paleBlue }]}
         >
-          <Ionicons name="pencil" size={16} color={colors.text} />
+          <Ionicons name="pencil" size={16} color={colors.primary} />
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => handleDeleteConfirm(item._id, item.name)}
           style={[styles.actionButton, { backgroundColor: '#FEE2E2' }]}
         >
-          <Ionicons name="trash" size={16} color={colors.danger} />
+          <Ionicons name="trash-outline" size={16} color={colors.danger} />
         </TouchableOpacity>
       </View>
     </Card>
@@ -107,6 +122,26 @@ export default function PetsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.topBanner,
+          { backgroundColor: colors.backgroundElement, borderBottomColor: colors.border },
+        ]}
+      >
+        <View>
+          <Text style={[styles.bannerTitle, { color: colors.text }]}>My Pet Passports</Text>
+          <Text style={[styles.bannerSubtitle, { color: colors.textSecondary }]}>
+            Track medical records, vaccines, and diet logs
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => router.push('/pets/create' as any)}
+          style={[styles.addPetBtn, { backgroundColor: colors.primary }, Shadows.sm]}
+        >
+          <Text style={styles.addPetBtnText}>+ Add Pet</Text>
+        </TouchableOpacity>
+      </View>
+
       {isLoading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -115,35 +150,25 @@ export default function PetsScreen() {
         <FlatList
           data={pets}
           renderItem={renderPetItem}
-          keyExtractor={(item) => item._id || ''}
+          keyExtractor={(item) => item._id || Math.random().toString()}
           contentContainerStyle={styles.listContent}
           onRefresh={refetch}
           refreshing={isLoading}
         />
       ) : (
         <View style={styles.centerContainer}>
-          <Ionicons name="paw" size={80} color={colors.textSecondary} style={{ marginBottom: Spacing.three }} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No pets registered yet</Text>
-          <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-            Add your pets to keep track of their vaccination schedules, medical history, and book vet appointments easily.
+          <Ionicons name="paw" size={64} color={colors.textSecondary} style={{ marginBottom: Spacing.two }} />
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>No Pets Added Yet</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+            Add your pets to store their digital health passport, vaccines, and medical history.
           </Text>
           <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: colors.primary }]}
-            onPress={() => router.push('/pets/create')}
+            onPress={() => router.push('/pets/create' as any)}
+            style={[styles.emptyActionBtn, { backgroundColor: colors.primary }, Shadows.md]}
           >
-            <Text style={styles.addBtnText}>+ Register Your Pet</Text>
+            <Text style={styles.emptyActionBtnText}>Create Pet Passport</Text>
           </TouchableOpacity>
         </View>
-      )}
-
-      {pets && pets.length > 0 && (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[styles.fab, { backgroundColor: colors.primary }]}
-          onPress={() => router.push('/pets/create')}
-        >
-          <Ionicons name="add" size={28} color="#FFFFFF" />
-        </TouchableOpacity>
       )}
     </View>
   );
@@ -153,116 +178,126 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  topBanner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+    borderBottomWidth: 1,
+  },
+  bannerTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  bannerSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  addPetBtn: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
+    borderRadius: BorderRadius.full,
+  },
+  addPetBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  listContent: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  petCard: {
+    borderRadius: BorderRadius.lg, // 24px
+    padding: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    marginBottom: Spacing.two,
+  },
+  petContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  petImage: {
+    width: 76,
+    height: 76,
+    borderRadius: BorderRadius.md,
+  },
+  petImagePlaceholder: {
+    width: 76,
+    height: 76,
+    borderRadius: BorderRadius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  petInfo: {
+    flex: 1,
+    marginLeft: Spacing.three,
+  },
+  petName: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  petDetail: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    gap: Spacing.one,
+    marginTop: Spacing.one,
+  },
+  badge: {
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  actionsColumn: {
+    gap: Spacing.two,
+    marginLeft: Spacing.two,
+  },
+  actionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.five,
   },
-  listContent: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-  },
-  petCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.three,
-  },
-  petContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  petImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    marginRight: Spacing.three,
-  },
-  petImagePlaceholder: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    marginRight: Spacing.three,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  petInfo: {
-    flex: 1,
-    paddingRight: Spacing.two,
-  },
-  petName: {
-    fontSize: 17,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  petDetail: {
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.one,
-    marginTop: Spacing.one,
-  },
-  badge: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  actionsColumn: {
-    justifyContent: 'center',
-    gap: Spacing.two,
-  },
-  actionButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: Spacing.two,
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: Spacing.one,
   },
-  emptyDesc: {
+  emptySubtitle: {
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
-    paddingHorizontal: Spacing.four,
-    marginBottom: Spacing.five,
+    marginBottom: Spacing.four,
   },
-  addBtn: {
-    paddingVertical: 14,
+  emptyActionBtn: {
     paddingHorizontal: Spacing.five,
-    borderRadius: 12,
+    paddingVertical: Spacing.three,
+    borderRadius: BorderRadius.full,
   },
-  addBtnText: {
+  emptyActionBtnText: {
     color: '#FFFFFF',
-    fontWeight: '700',
     fontSize: 15,
-  },
-  fab: {
-    position: 'absolute',
-    bottom: Spacing.four,
-    right: Spacing.four,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 6,
+    fontWeight: '700',
   },
 });

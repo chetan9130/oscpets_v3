@@ -1,10 +1,18 @@
 import React from 'react';
-import { View, StyleSheet, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
 import { appointmentService } from '../../services/appointment.service';
-import { Colors, Spacing } from '../../constants/theme';
+import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { useColorScheme } from 'react-native';
 import { Card } from '../../components/ui/Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -49,81 +57,105 @@ export default function AppointmentsScreen() {
     );
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'scheduled': return colors.primary;
-      case 'in-progress': return '#8B5CF6'; // purple
-      case 'completed': return colors.success;
-      case 'cancelled': return colors.danger;
-      default: return colors.textSecondary;
+      case 'scheduled':
+        return { color: colors.primary, bg: colors.paleBlue, label: 'SCHEDULED' };
+      case 'in-progress':
+        return { color: '#8B5CF6', bg: '#EDE9FE', label: 'IN PROGRESS' };
+      case 'completed':
+        return { color: colors.success, bg: '#DCFCE7', label: 'COMPLETED' };
+      case 'cancelled':
+        return { color: colors.danger, bg: '#FEE2E2', label: 'CANCELLED' };
+      default:
+        return { color: colors.textSecondary, bg: colors.backgroundSelected, label: status.toUpperCase() };
     }
   };
 
-  const renderAppointmentItem = ({ item }: { item: any }) => (
-    <Card style={[styles.apptCard, { borderColor: colors.border }]}>
-      <View style={styles.cardHeader}>
-        <View>
-          <Text style={[styles.vetName, { color: colors.text }]}>
-            Dr. {typeof item.vetId === 'object' ? item.vetId.name : 'Veterinarian'}
-          </Text>
-          <Text style={[styles.apptType, { color: colors.textSecondary }]}>
-            🩺 {item.appointmentType || 'General Consultation'} • {item.petName} ({item.petType})
-          </Text>
-        </View>
-        <View style={[styles.statusBadge, { backgroundColor: `${getStatusColor(item.status)}15` }]}>
-          <Text style={[styles.statusText, { color: getStatusColor(item.status) }]}>
-            {item.status.toUpperCase()}
-          </Text>
-        </View>
-      </View>
+  const renderAppointmentItem = ({ item }: { item: any }) => {
+    const badge = getStatusBadge(item.status);
 
-      <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-      <View style={styles.timeRow}>
-        <View style={styles.timeBlock}>
-          <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} style={{ marginRight: 6 }} />
-          <Text style={[styles.timeText, { color: colors.text }]}>
-            {new Date(item.date).toLocaleDateString()}
-          </Text>
+    return (
+      <Card
+        style={[
+          styles.apptCard,
+          { borderColor: colors.border, backgroundColor: colors.backgroundElement },
+          Shadows.sm,
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={{ flex: 1, paddingRight: Spacing.two }}>
+            <Text style={[styles.vetName, { color: colors.text }]}>
+              Dr. {typeof item.vetId === 'object' ? item.vetId.name : 'Veterinarian'}
+            </Text>
+            <Text style={[styles.apptType, { color: colors.textSecondary }]}>
+              🩺 {item.appointmentType || 'General Consultation'} • {item.petName} ({item.petType})
+            </Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[styles.statusText, { color: badge.color }]}>{badge.label}</Text>
+          </View>
         </View>
-        <View style={styles.timeBlock}>
-          <Ionicons name="time-outline" size={16} color={colors.textSecondary} style={{ marginRight: 6 }} />
-          <Text style={[styles.timeText, { color: colors.text }]}>{item.time}</Text>
-        </View>
-      </View>
 
-      {item.status === 'scheduled' && (
-        <View style={styles.actionButtons}>
-          <TouchableOpacity
-            onPress={() => router.push(`/appointments/${item._id}`)}
-            style={[styles.joinBtn, { backgroundColor: colors.primary }]}
-          >
-            <Ionicons name="videocam" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text style={styles.joinBtnText}>Join Consultation</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => handleCancelAppointment(item._id)}
-            style={[styles.cancelBtn, { borderColor: colors.danger }]}
-          >
-            <Text style={[styles.cancelBtnText, { color: colors.danger }]}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-      {item.status === 'completed' && (
-        <TouchableOpacity
-          onPress={() => router.push(`/appointments/${item._id}`)}
-          style={[styles.viewReportBtn, { backgroundColor: colors.backgroundSelected }]}
-        >
-          <Ionicons name="document-text-outline" size={16} color={colors.text} style={{ marginRight: 6 }} />
-          <Text style={[styles.viewReportText, { color: colors.text }]}>View Prescription & Notes</Text>
-        </TouchableOpacity>
-      )}
-    </Card>
-  );
+        <View style={styles.timeRow}>
+          <View style={styles.timeBlock}>
+            <Ionicons name="calendar-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            <Text style={[styles.timeText, { color: colors.text }]}>
+              {new Date(item.date).toLocaleDateString()}
+            </Text>
+          </View>
+          <View style={styles.timeBlock}>
+            <Ionicons name="time-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            <Text style={[styles.timeText, { color: colors.text }]}>{item.time}</Text>
+          </View>
+        </View>
+
+        {item.status === 'scheduled' && (
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              onPress={() => router.push(`/appointments/${item._id}` as any)}
+              style={[styles.joinBtn, { backgroundColor: colors.primary }, Shadows.sm]}
+            >
+              <Ionicons name="videocam" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.joinBtnText}>Join Consultation</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => handleCancelAppointment(item._id)}
+              style={[styles.cancelBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+            >
+              <Text style={[styles.cancelBtnText, { color: colors.danger }]}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </Card>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.topBanner,
+          { backgroundColor: colors.backgroundElement, borderBottomColor: colors.border },
+        ]}
+      >
+        <View>
+          <Text style={[styles.bannerTitle, { color: colors.text }]}>Veterinary Consultations</Text>
+          <Text style={[styles.bannerSubtitle, { color: colors.textSecondary }]}>
+            Book & join video consultations with licensed pet doctors
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => router.push('/vets' as any)}
+          style={[styles.bookNewBtn, { backgroundColor: colors.primary }, Shadows.sm]}
+        >
+          <Text style={styles.bookNewBtnText}>+ Book Vet</Text>
+        </TouchableOpacity>
+      </View>
+
       {isLoading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -139,28 +171,23 @@ export default function AppointmentsScreen() {
         />
       ) : (
         <View style={styles.centerContainer}>
-          <Ionicons name="calendar-outline" size={80} color={colors.textSecondary} style={{ marginBottom: Spacing.three }} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No bookings found</Text>
-          <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-            You haven't scheduled any online video consultations with our certified veterinarians yet.
+          <Ionicons
+            name="calendar-outline"
+            size={64}
+            color={colors.textSecondary}
+            style={{ marginBottom: Spacing.two }}
+          />
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>No Appointments Booked</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+            Need a health checkup or vaccination for your pet? Book a video consultation today.
           </Text>
           <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: colors.primary }]}
-            onPress={() => router.push('/vets')}
+            onPress={() => router.push('/vets' as any)}
+            style={[styles.emptyActionBtn, { backgroundColor: colors.primary }, Shadows.md]}
           >
-            <Text style={styles.addBtnText}>Find Certified Vets</Text>
+            <Text style={styles.emptyActionBtnText}>Browse Available Veterinarians</Text>
           </TouchableOpacity>
         </View>
-      )}
-
-      {appointments && appointments.length > 0 && (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[styles.fab, { backgroundColor: colors.primary }]}
-          onPress={() => router.push('/vets')}
-        >
-          <Ionicons name="add" size={28} color="#FFFFFF" />
-        </TouchableOpacity>
       )}
     </View>
   );
@@ -170,20 +197,42 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  topBanner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.five,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+    borderBottomWidth: 1,
+  },
+  bannerTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  bannerSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  bookNewBtn: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: BorderRadius.full,
+  },
+  bookNewBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   listContent: {
     padding: Spacing.four,
     gap: Spacing.three,
-    paddingBottom: Spacing.six,
   },
   apptCard: {
-    padding: Spacing.three,
+    borderRadius: BorderRadius.lg, // 24px
+    padding: Spacing.four,
     borderWidth: 1,
+    marginBottom: Spacing.two,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -192,115 +241,93 @@ const styles = StyleSheet.create({
   },
   vetName: {
     fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 4,
+    fontWeight: '800',
+    marginBottom: Spacing.half,
   },
   apptType: {
     fontSize: 13,
   },
   statusBadge: {
+    paddingHorizontal: Spacing.two,
     paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
+    borderRadius: BorderRadius.full,
   },
   statusText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   divider: {
     height: 1,
-    marginVertical: Spacing.two,
+    marginVertical: Spacing.three,
   },
   timeRow: {
     flexDirection: 'row',
     gap: Spacing.four,
-    marginBottom: Spacing.two,
   },
   timeBlock: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   timeText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   actionButtons: {
     flexDirection: 'row',
     gap: Spacing.two,
-    marginTop: Spacing.two,
+    marginTop: Spacing.three,
   },
   joinBtn: {
     flex: 2,
-    height: 40,
-    borderRadius: 8,
+    height: 44,
+    borderRadius: BorderRadius.full,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
   },
   joinBtnText: {
     color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '700',
-    fontSize: 13,
   },
   cancelBtn: {
     flex: 1,
-    height: 40,
-    borderRadius: 8,
+    height: 44,
+    borderRadius: BorderRadius.full,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
   cancelBtnText: {
-    fontWeight: '700',
     fontSize: 13,
+    fontWeight: '700',
   },
-  viewReportBtn: {
-    height: 40,
-    borderRadius: 8,
-    flexDirection: 'row',
+  centerContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: Spacing.two,
-  },
-  viewReportText: {
-    fontWeight: '700',
-    fontSize: 13,
+    padding: Spacing.five,
   },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: Spacing.two,
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: Spacing.one,
   },
-  emptyDesc: {
+  emptySubtitle: {
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
-    paddingHorizontal: Spacing.four,
-    marginBottom: Spacing.five,
+    marginBottom: Spacing.four,
   },
-  addBtn: {
-    paddingVertical: 14,
+  emptyActionBtn: {
     paddingHorizontal: Spacing.five,
-    borderRadius: 12,
+    paddingVertical: Spacing.three,
+    borderRadius: BorderRadius.full,
   },
-  addBtnText: {
+  emptyActionBtnText: {
     color: '#FFFFFF',
-    fontWeight: '700',
     fontSize: 15,
-  },
-  fab: {
-    position: 'absolute',
-    bottom: Spacing.four,
-    right: Spacing.four,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 6,
+    fontWeight: '700',
   },
 });
