@@ -162,12 +162,12 @@ router.get("/orders/user/:userId", async (req, res) => {
   }
 });
 
-// Get all orders available for delivery (only those marked "ready to pick" by vendor)
+// Get all orders available for delivery (orders ready to pick or confirmed and unassigned)
 router.get("/orders/available-delivery", async (req, res) => {
   try {
     const orders = await Order.find({
-      status: "ready_to_pick",
-      agentId: null,
+      status: { $in: ["ready_to_pick", "confirmed", "processing"] },
+      $or: [{ agentId: null }, { agentId: { $exists: false } }],
     })
       .populate("vendorId")
       .sort({ createdAt: -1 });
