@@ -166,7 +166,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    let localUser: UserProfile | null = null;
+    let localToken: string | null = null;
+    try {
+      const storedUser = localStorage.getItem("osc_user") || localStorage.getItem("user");
+      const storedToken = localStorage.getItem("osc_token") || localStorage.getItem("token");
+      if (storedUser) localUser = JSON.parse(storedUser);
+      if (storedToken) localToken = storedToken;
+    } catch (e) {
+      // ignore
+    }
+
+    return {
+      user: localUser,
+      token: localToken,
+      role: localUser?.role || null,
+      isAuthenticated: !!localToken && !!localUser,
+      loading: false,
+      login: () => {},
+      logout: () => {},
+      updateUser: () => {},
+      getDashboardRoute: () => "/userprofile",
+    };
   }
   return context;
 };

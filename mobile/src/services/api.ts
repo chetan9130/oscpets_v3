@@ -12,16 +12,19 @@ import { useAuthStore } from '../store/auth.store';
  * 5. iOS Simulator: localhost:3001
  */
 const getBaseApiUrl = (): string => {
-  if (process.env.EXPO_PUBLIC_API_URL) {
-    const customUrl = process.env.EXPO_PUBLIC_API_URL.trim();
-    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
-  }
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 
   if (Platform.OS === 'web') {
+    if (envUrl) return envUrl.endsWith('/api') ? envUrl : `${envUrl}/api`;
     return 'http://localhost:3001/api';
   }
 
-  // Attempt to extract LAN IP from Expo hostUri (e.g. "192.168.1.10:8081" -> "192.168.1.10")
+  // If envUrl is explicitly provided and does NOT use localhost, use it
+  if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')) {
+    return envUrl.endsWith('/api') ? envUrl : `${envUrl}/api`;
+  }
+
+  // Attempt to extract LAN IP from Expo hostUri (e.g. "192.168.1.12:8081" -> "192.168.1.12")
   const hostUri =
     Constants.expoConfig?.hostUri ||
     (Constants as any).manifest2?.extra?.expoGo?.debuggerHost ||

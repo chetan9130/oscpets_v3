@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Menu, X, Search, Heart, ShoppingCart, ChevronDown, Activity, ShoppingBag, Stethoscope } from "lucide-react";
+import { Menu, X, Search, Heart, ShoppingCart, ChevronDown, Activity, ShoppingBag, Stethoscope, Bell } from "lucide-react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
+import { NotificationBell } from "./NotificationBell";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -250,6 +251,9 @@ const Header = () => {
             <Heart size={20} />
           </Link>
 
+          {/* Realtime Notification Bell */}
+          <NotificationBell />
+
           {/* Cart Icon with Counter */}
           <Link to="/cart" className="text-[#334155] hover:text-[#0066FF] transition-colors relative">
             <ShoppingCart size={20} />
@@ -396,6 +400,17 @@ const Header = () => {
             >
               Contact
             </Link>
+
+            <Link
+              to="/notifications"
+              className={cn("text-base font-bold hover:text-[#0066FF] flex items-center justify-between", location.pathname === "/notifications" ? "text-[#0066FF]" : "text-gray-800")}
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <span className="flex items-center gap-2">
+                <Bell size={18} /> Notifications
+              </span>
+            </Link>
+
             <Link
               to="/cart"
               className="text-base font-bold text-gray-800 hover:text-[#0066FF] flex items-center justify-between"

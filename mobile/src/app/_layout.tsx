@@ -6,6 +6,8 @@ import { useLocationStore } from '../store/location.store';
 import { Colors } from '../constants/theme';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+import { ToastProvider } from '../components/ui/Toast';
+
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
@@ -64,11 +66,13 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="location" />
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
+      <ToastProvider>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="location" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+        </Stack>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

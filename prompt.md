@@ -1,955 +1,945 @@
-# OSCPETS Mobile — Location + OTP Login Flow
+# OSCPETS — Complete Notification System Implementation
 
-You are working inside the existing **OSCPETS v2** project.
+You are working on the existing **OSCPETS v2** full-stack monorepo.
 
-The repository already contains:
+## Project Structure
 
 ```text
-oscpets_v2/
-├── backend/       # Express + MongoDB
-├── frontend/      # React + Vite
-└── mobile/        # Expo + React Native + TypeScript
+OSCPETS/
+├── backend/          # Node.js + Express.js + MongoDB
+├── frontend/         # React + Vite + TypeScript
+└── mobile/           # Expo + React Native
 ```
 
-The task is to implement the **OSCPETS mobile Location + OTP authentication flow** in the existing Expo application.
+### Existing Technology Stack
 
-Do NOT create a new Expo project.
-
-Do NOT rebuild the backend.
-
-Reuse the existing backend authentication APIs wherever possible.
-
-The uploaded reference screenshots are the source of truth for the visual design.
+* Backend: Node.js, Express.js, MongoDB, Mongoose
+* Authentication: JWT
+* Realtime: Socket.io
+* Video consultation: WebRTC + Socket.io
+* File uploads: Multer + Cloudinary
+* Email: Nodemailer
+* Frontend: React 18, Vite, TypeScript
+* Styling: Tailwind CSS
+* UI: Radix UI / Lucide Icons
+* Data fetching: TanStack React Query
+* Mobile: React Native + Expo
 
 ---
 
-# 1. Screens to implement
+# Objective
 
-Implement these screens:
+Implement a **centralized, production-ready notification system** across OSCPETS.
 
-1. Enable Location
-2. Native location permission handling
-3. Your Location / address search
-4. Search results
-5. Location Information
-6. Login With OTP
-7. OTP verification
-8. OTP resend countdown
-9. Edit phone number
+The notification system must support:
 
-The UI should closely reproduce the supplied screenshots.
+1. In-app realtime notifications
+2. Notification history
+3. Unread notification count
+4. Socket.io realtime delivery
+5. Browser push notifications where practical
+6. Mobile push notifications through Expo
+7. Email notifications where appropriate
+8. Scheduled reminders
+9. Role-based notifications
+10. Deep-link navigation to the related resource
+11. User notification preferences
 
----
+Do NOT create separate notification implementations for every module.
 
-# 2. Visual design
-
-Use the screenshots as the visual source of truth.
-
-Overall OSCPETS visual language:
-
-* Blue gradient background
-* White cards
-* Rounded corners
-* Blue primary buttons
-* Dark blue text
-* Large bold headings
-* Subtle shadows
-* Clean spacing
-* Modern mobile-first design
-* OSCPETS branding
-* Large touch-friendly controls
-
-Primary colors should approximately follow the reference:
-
-```text
-Primary Blue:       #2167F3
-Dark Blue:          #16489E
-Background Blue:    #3D82F5
-Background Cyan:    #BDEBF3
-White:              #FFFFFF
-Text:               #111111
-Secondary Text:     #777777
-Border:             #1D65E8
-```
-
-Do not blindly use these values if existing OSCPETS design tokens already exist. Reuse existing project tokens where available.
+Create one reusable **Notification Service** that every module can call.
 
 ---
 
-# 3. Enable Location screen
-
-Create the first screen matching the supplied screenshot.
-
-Layout:
-
-```text
-┌─────────────────────────────┐
-│                             │
-│       Blue gradient         │
-│                             │
-│   ┌─────────────────────┐   │
-│   │                     │   │
-│   │   Enable Location   │   │
-│   │                     │   │
-│   │ Please enable       │   │
-│   │ location for better │   │
-│   │ delivery experience │   │
-│   │                     │   │
-│   │     LOCATION        │   │
-│   │    ILLUSTRATION     │   │
-│   │                     │   │
-│   └─────────────────────┘   │
-│                             │
-│ ┌─────────────────────────┐ │
-│ │ ◎ Use Current Location  │ │
-│ └─────────────────────────┘ │
-│                             │
-│ ┌─────────────────────────┐ │
-│ │ 🗺 Set From Map          │ │
-│ └─────────────────────────┘ │
-│                             │
-└─────────────────────────────┘
-```
-
-Requirements:
-
-* Rounded outer screen corners if the existing design system supports them.
-* White content card.
-* Location illustration centered.
-* Primary blue gradient button.
-* Secondary outlined button.
-* Icons should match the reference.
-* Use proper safe-area handling.
-
-Do not create fake location permission dialogs.
-
----
-
-# 4. Current location
-
-When the user taps:
-
-```text
-Use Current Location
-```
-
-request the actual device location permission.
-
-Use Expo's location APIs.
-
-Install/use the appropriate Expo package rather than manually creating native permission logic.
-
-The flow should be:
-
-```text
-Button
- ↓
-Check permission
- ↓
-Request permission if needed
- ↓
-Get current coordinates
- ↓
-Reverse geocode
- ↓
-Show Location Information
-```
-
-Handle:
-
-* Permission granted
-* Permission denied
-* Permission denied permanently
-* Approximate location
-* Precise location
-* Location services disabled
-* Network failure
-* Reverse-geocoding failure
-
-Never pretend the user granted permission.
-
----
-
-# 5. Native permission screen
-
-The screenshots show the native OS permission dialog:
-
-```text
-Allow Oscpets to access this
-device's location?
-
-Precise
-Approximate
-
-While using the app
-Only this time
-Don't allow
-```
-
-Do NOT attempt to recreate this dialog using React Native.
-
-The operating system must display the real permission dialog.
-
-Configure the Expo app correctly so the application name appears as:
-
-```text
-Oscpets
-```
-
-or the existing official OSCPETS app name configured in the project.
-
-Request foreground location permission only when the user presses "Use Current Location".
-
-Do not request location permission immediately on app launch unless the existing product requirements explicitly require it.
-
----
-
-# 6. Location precision
-
-Support both:
-
-```text
-Precise
-Approximate
-```
-
-Use the actual permission result from the operating system.
-
-Do not create a fake Precise/Approximate selector.
-
-If the platform reports reduced/approximate accuracy, continue gracefully.
-
----
-
-# 7. Set From Map
-
-When the user taps:
-
-```text
-Set From Map
-```
-
-navigate to:
-
-```text
-Your Location
-```
-
-screen.
-
-The screen should have:
-
-* Back button
-* Centered title
-* Search field
-* Large white content area
-* Safe-area support
-
-Search field:
-
-```text
-┌─────────────────────────────┐
-│ 🔍  Search a new address    │
-└─────────────────────────────┘
-```
-
-Use a native React Native TextInput.
-
----
-
-# 8. Address search
-
-When the user enters an address such as:
-
-```text
-Dhule
-```
-
-display results similar to:
-
-```text
-📍 Dhule
-   Dhule, Maharashtra,
-   India
-─────────────────────────
-📍 Dhule Bus Stand
-   Dhule, Maharashtra,
-   India
-─────────────────────────
-```
-
-Requirements:
-
-* Debounce search input.
-* Don't call the API on every keystroke.
-* Show loading state.
-* Show empty state.
-* Show network error state.
-* Allow selecting a result.
-* Keyboard must behave correctly.
-* Use KeyboardAvoidingView where necessary.
-
-Do not hardcode "Dhule" as the only location.
-
----
-
-# 9. Address search provider
-
-Create an abstraction:
-
-```text
-mobile/src/services/location.service.ts
-```
-
-with methods conceptually like:
-
-```text
-requestLocationPermission()
-getCurrentLocation()
-reverseGeocode()
-searchAddresses()
-getPlaceDetails()
-```
-
-The implementation must use a real location/geocoding provider.
-
-Keep API keys and credentials out of source code.
-
-If the existing project already has a Google Maps/Places configuration, reuse it.
-
-Otherwise create the service interface cleanly and document the required API configuration.
-
-Do not use fake search results in production.
-
----
-
-# 10. Location Information screen
-
-After selecting a location, navigate to:
-
-```text
-Location Information
-```
-
-Screen structure:
-
-```text
-┌─────────────────────────────┐
-│ ←     Location Information  │
-├─────────────────────────────┤
-│                             │
-│       MAP PREVIEW           │
-│                             │
-│                             │
-│                             │
-│ ┌─────────────────────────┐ │
-│ │ Dhule                   │ │
-│ │                         │ │
-│ │ 7/8/9, Pratap Chowk     │ │
-│ │ 424311 Dhule, India     │ │
-│ └─────────────────────────┘ │
-│                             │
-│ ┌─────────────────────────┐ │
-│ │ Confirm & Continue      │ │
-│ └─────────────────────────┘ │
-└─────────────────────────────┘
-```
-
-Use a real map component.
-
-The map must center on the selected coordinates.
-
-Show:
-
-* Selected location
-* Map
-* Address
-* City
-* State
-* Postal code where available
-* Country
-
-Do not hardcode Dhule.
-
----
-
-# 11. Save selected location
-
-When the user taps:
-
-```text
-Confirm & Continue
-```
-
-save the location.
-
-Store appropriate information such as:
-
-```text
-latitude
-longitude
-formattedAddress
-city
-state
-country
-postalCode
-accuracy
-```
-
-For temporary local persistence, use an appropriate Expo storage solution.
-
-If the backend has a user-address/location API, synchronize the location with the backend after authentication.
-
-Do not store sensitive information insecurely.
-
----
-
-# 12. OTP Login screen
-
-Create the screen matching the supplied OSCPETS screenshot.
-
-Header:
-
-```text
-OSCPETS logo
-ONE STEP CARE FOR PETS
-```
-
-Card:
-
-```text
-Login With OTP
-
-┌───────────────────────────┐
-│ 🇮🇳 │ +91  Phone Number   │
-└───────────────────────────┘
-
-┌───────────────────────────┐
-│       Receive OTP         │
-└───────────────────────────┘
-```
-
-Requirements:
-
-* India country code initially.
-* Phone number input.
-* Numeric keyboard.
-* Proper phone number validation.
-* Loading state.
-* Error state.
-* Disabled state when invalid.
-* Accessible input.
-
-Do not hardcode the example phone number.
-
----
-
-# 13. OTP request
-
-When the user taps:
-
-```text
-Receive OTP
-```
-
-call the existing backend authentication endpoint.
-
-Before implementing:
-
-1. Inspect the existing backend auth routes.
-2. Find the OTP login endpoint.
-3. Inspect request body.
-4. Inspect response.
-5. Reuse the existing endpoint.
-
-Do not invent an endpoint if one already exists.
-
-Expected conceptual flow:
-
-```text
-Phone Number
-      ↓
-POST OTP endpoint
-      ↓
-Backend
-      ↓
-Generate OTP
-      ↓
-Send OTP
-      ↓
-Mobile navigates to Verify OTP
-```
-
----
-
-# 14. OTP verification screen
-
-Match the supplied screenshot.
-
-Display:
-
-```text
-You Will Receive OTP on +91XXXXXXXXXX
-
-Edit phone number
-
-[ ] [ ] [ ] [ ] [ ]
-```
-
-Then:
-
-```text
-Submit
-```
-
-and:
-
-```text
-Resend OTP in 29sec
-```
-
-Requirements:
-
-* 5-digit OTP.
-* Automatically move focus between inputs.
-* Support backspace correctly.
-* Numeric keyboard.
-* Auto-submit optionally after the final digit if appropriate.
-* Mask phone number where appropriate.
-* Disable Submit until OTP is complete.
-* Loading state during verification.
-* Error message for incorrect OTP.
-* Resend countdown.
-
-Do not log OTP values.
-
----
-
-# 15. OTP countdown
-
-Implement a proper countdown:
-
-```text
-Resend OTP in 29sec
-```
-
-After it reaches zero:
-
-```text
-Resend OTP
-```
-
-When resend is pressed:
-
-```text
-Resend OTP
- ↓
-Backend OTP endpoint
- ↓
-Reset countdown
-```
-
-Prevent rapid repeated OTP requests.
-
----
-
-# 16. Edit phone number
-
-When the user taps:
-
-```text
-Edit phone number
-```
-
-return to the phone number screen.
-
-Preserve the location state.
-
-Do not restart the entire authentication flow unnecessarily.
-
----
-
-# 17. Authentication success
-
-After successful OTP verification:
-
-```text
-OTP Verified
-      ↓
-JWT/token returned
-      ↓
-SecureStore
-      ↓
-Update Auth State
-      ↓
-Navigate to Home
-```
-
-Use the existing JWT implementation from the backend.
-
-Do not create a second authentication mechanism.
-
-Persist the session securely.
-
----
-
-# 18. Auth architecture
-
-Use a centralized authentication store/context.
-
-Suggested:
-
-```text
-mobile/src/store/auth.store.ts
-```
-
-State:
-
-```text
-user
-token
-isAuthenticated
-isLoading
-```
-
-Actions:
-
-```text
-login()
-verifyOTP()
-logout()
-restoreSession()
-```
-
-Keep authentication logic separate from UI screens.
-
----
-
-# 19. Location state
+# 1. Backend Architecture
 
 Create:
 
 ```text
-mobile/src/store/location.store.ts
+backend/
+├── models/
+│   └── Notification.js
+├── services/
+│   └── notificationService.js
+├── controllers/
+│   └── notificationController.js
+├── routes/
+│   └── notificationRoutes.js
+├── jobs/
+│   └── notificationJobs.js
+└── sockets/
+    └── notificationSocket.js
 ```
 
-Store:
+Adapt the structure to the existing project if equivalent folders already exist.
 
-```text
-latitude
-longitude
-address
-city
-state
-country
-postalCode
-accuracy
-```
-
-Expose actions:
-
-```text
-setLocation()
-clearLocation()
-restoreLocation()
-```
+Do NOT duplicate existing infrastructure.
 
 ---
 
-# 20. Navigation protection
+# 2. Notification MongoDB Model
 
-The app should determine:
+Create a Mongoose Notification model containing at minimum:
 
 ```text
-Is authenticated?
-Is location required?
-Is onboarding completed?
+recipient
+type
+category
+title
+message
+referenceId
+referenceType
+metadata
+isRead
+priority
+channels
+scheduledFor
+sentAt
+createdAt
+expiresAt
 ```
 
-Then route appropriately.
+Use appropriate indexes.
+
+Important indexes should include:
+
+* recipient + createdAt
+* recipient + isRead
+* scheduledFor
+* type
+* category
+
+Support notification types such as:
+
+```text
+APPOINTMENT_BOOKED
+APPOINTMENT_CONFIRMED
+APPOINTMENT_CANCELLED
+
+MEETING_REMINDER
+MEETING_STARTED
+MEETING_ENDED
+VET_JOINED_MEETING
+
+ORDER_PLACED
+ORDER_CONFIRMED
+ORDER_PROCESSING
+ORDER_SHIPPED
+ORDER_OUT_FOR_DELIVERY
+ORDER_DELIVERED
+ORDER_CANCELLED
+
+PAYMENT_SUCCESS
+PAYMENT_FAILED
+
+ADOPTION_REQUEST
+ADOPTION_ACCEPTED
+ADOPTION_REJECTED
+
+BREEDING_REQUEST
+BREEDING_ACCEPTED
+BREEDING_REJECTED
+
+NEW_MESSAGE
+
+PRESCRIPTION_READY
+
+VENDOR_STOCK_LOW
+
+SYSTEM_ALERT
+```
+
+Keep the model extensible so new notification types can be added later.
+
+---
+
+# 3. Central Notification Service
+
+Create:
+
+```text
+services/notificationService.js
+```
+
+Expose reusable functions similar to:
+
+```text
+createNotification()
+sendNotification()
+sendBulkNotification()
+sendToUser()
+sendToRole()
+markAsRead()
+markAllAsRead()
+deleteNotification()
+```
+
+The service should:
+
+1. Validate the recipient
+2. Create the notification in MongoDB
+3. Emit it through Socket.io
+4. Trigger push notification when configured
+5. Trigger email when configured
+6. Respect user notification preferences
+7. Avoid duplicate notifications where possible
+8. Handle errors without crashing the main business operation
+
+Example conceptual usage:
+
+```text
+await notificationService.sendToUser({
+    userId,
+    type: "ORDER_PLACED",
+    category: "order",
+    title: "Order Placed 🛒",
+    message: "Your order has been placed successfully.",
+    referenceId: order._id,
+    referenceType: "Order"
+});
+```
+
+Do not tightly couple notification logic to controllers.
+
+---
+
+# 4. Socket.io Realtime Notifications
+
+Use the existing Socket.io server.
+
+Do NOT create a second Socket.io server.
+
+When a user connects, place them into a room:
+
+```text
+user:{userId}
+```
 
 Example:
 
 ```text
-Fresh install
-   ↓
-Enable Location
-   ↓
-Location confirmed
-   ↓
-OTP Login
-   ↓
-OTP verified
-   ↓
-Home
+user:65abc123
 ```
 
-If location is already saved:
+Emit notifications to the user's room.
+
+Event:
 
 ```text
-Saved Location
-   ↓
-OTP Login
+notification:new
 ```
 
-If the user is already authenticated:
+Also support:
 
 ```text
-Valid Session
-   ↓
-Home
+notification:read
+notification:read-all
+notification:deleted
 ```
 
-Do not unnecessarily show onboarding every time the app opens.
+Handle disconnected users gracefully.
+
+The notification must remain stored in MongoDB even if the user is offline.
 
 ---
 
-# 21. Responsive design
+# 5. Notification REST API
 
-The reference screenshots are approximately:
-
-```text
-360 × 800
-```
-
-but the implementation must work on:
-
-* small Android phones
-* large Android phones
-* iPhone SE
-* modern iPhones
-* tablets where practical
-
-Use:
-
-* SafeAreaView / safe-area-context
-* responsive dimensions
-* Flexbox
-* ScrollView where necessary
-* KeyboardAvoidingView
-* dynamic font scaling where appropriate
-
-Never rely on absolute positioning for the entire screen.
-
----
-
-# 22. Assets
-
-Use the provided OSCPETS artwork and branding assets if they already exist in:
+Create routes such as:
 
 ```text
-mobile/assets/
+GET    /api/notifications
+GET    /api/notifications/unread-count
+GET    /api/notifications/:id
+PATCH  /api/notifications/:id/read
+PATCH  /api/notifications/read-all
+DELETE /api/notifications/:id
+DELETE /api/notifications
 ```
 
-Before adding assets:
+Protect all routes with the existing JWT authentication middleware.
 
-1. Search the repository.
-2. Reuse existing logo/illustrations.
-3. Do not duplicate existing assets.
-4. Optimize large images.
+Users must only be able to access their own notifications.
 
-If an asset from the reference is missing, add it to the appropriate assets directory and reference it cleanly.
+Admins should have appropriate access only if the existing authorization system requires it.
 
----
+Support pagination:
 
-# 23. Icons
+```text
+?page=1&limit=20
+```
 
-Use the existing icon library in the mobile project if available.
-
-Icons required include:
-
-* location
-* map
-* search
-* back
-* clear
-* navigation
-* OTP/input related icons
-
-Do not create unnecessary custom SVGs if an existing icon library provides an accurate equivalent.
+Return unread count efficiently.
 
 ---
 
-# 24. Error states
+# 6. Order Notifications
 
-Implement user-friendly errors.
+Integrate notifications into the EXISTING order lifecycle.
+
+Do not create duplicate order logic.
+
+Trigger notifications when:
+
+### Order placed
+
+User:
+
+```text
+🛒 Order Placed
+Your order #{orderNumber} has been placed successfully.
+```
+
+### Order confirmed
+
+```text
+✅ Order Confirmed
+Your order #{orderNumber} has been confirmed.
+```
+
+### Processing
+
+```text
+📦 Order Processing
+Your order #{orderNumber} is being prepared.
+```
+
+### Shipped
+
+```text
+🚚 Order Shipped
+Your order #{orderNumber} has been shipped.
+```
+
+### Out for delivery
+
+```text
+🏠 Out for Delivery
+Your order #{orderNumber} is out for delivery.
+```
+
+### Delivered
+
+```text
+🎉 Order Delivered
+Your order #{orderNumber} has been delivered.
+```
+
+### Cancelled
+
+```text
+❌ Order Cancelled
+Your order #{orderNumber} has been cancelled.
+```
+
+Also notify the appropriate:
+
+* Vendor
+* Delivery agent
+* Admin
+
+where applicable.
+
+Use the actual OSCPETS order/user/vendor/delivery models and fields.
+
+---
+
+# 7. Veterinary Appointment Notifications
+
+Integrate with the existing veterinary appointment system.
+
+Notify the pet owner when:
+
+```text
+Appointment booked
+Appointment confirmed
+Appointment rescheduled
+Appointment cancelled
+Vet joins consultation
+Consultation starts
+Consultation ends
+Prescription becomes available
+```
+
+Notify the veterinarian when:
+
+```text
+New appointment booked
+Appointment cancelled
+Appointment reminder
+Patient joins consultation
+```
+
+Do not modify existing appointment business logic unnecessarily.
+
+---
+
+# 8. Meeting Reminders
+
+Implement scheduled reminders for veterinary video consultations.
+
+Send reminders:
+
+```text
+24 hours before
+1 hour before
+15 minutes before
+```
+
+Only send a reminder if:
+
+* Appointment still exists
+* Appointment is not cancelled
+* Appointment has not already ended
+* Reminder has not already been sent
+
+Avoid duplicate reminders.
+
+Use a reliable scheduling mechanism compatible with the current backend.
+
+If a scheduler/queue already exists in the project, reuse it.
+
+Otherwise implement a lightweight scheduler that can safely run in the backend.
+
+Do NOT rely only on frontend timers.
+
+---
+
+# 9. Adoption Notifications
+
+Integrate with the existing adoption marketplace.
 
 Examples:
 
 ```text
-Location permission denied
-"Location permission is required to find nearby services."
-
-Location disabled
-"Please turn on location services and try again."
-
-Address search failed
-"Unable to search locations. Please try again."
-
-Invalid phone number
-"Please enter a valid phone number."
-
-OTP expired
-"This OTP has expired. Please request a new one."
-
-Invalid OTP
-"Incorrect OTP. Please check and try again."
-
-Network error
-"Unable to connect. Please check your internet connection."
+New adoption request
+Adoption request accepted
+Adoption request rejected
+Pet listing approved
+Pet listing rejected
 ```
 
-Never display raw backend errors.
+Notify the appropriate users based on the existing ownership/request model.
 
 ---
 
-# 25. Security
+# 10. Breeding Notifications
 
-Do not:
+Integrate with the existing breeding match system.
 
-* hardcode API secrets
-* hardcode OTPs
-* log OTPs
-* log JWTs
-* store JWTs in plain AsyncStorage
-* expose Google/Places private keys in source code
+Support:
+
+```text
+New breeding request
+Request accepted
+Request rejected
+New match
+```
+
+---
+
+# 11. Messaging Notifications
+
+When a user receives a new message:
+
+```text
+💬 New Message
+You have a new message from {senderName}.
+```
+
+Do not send unnecessary notifications if the recipient is actively viewing the same conversation, if presence information is already available.
+
+Reuse existing Socket.io messaging infrastructure.
+
+---
+
+# 12. Prescription Notifications
+
+When a veterinarian publishes a prescription:
+
+```text
+🩺 Prescription Ready
+Your prescription from Dr. {vetName} is ready.
+```
+
+Clicking the notification should open the prescription/consultation page.
+
+---
+
+# 13. Frontend Notification UI
+
+Add a notification bell to the existing OSCPETS navbar/header.
+
+Example:
+
+```text
+🔔
+```
+
+Display unread count:
+
+```text
+🔔 3
+```
+
+Clicking it opens a notification dropdown.
+
+Each notification should display:
+
+* Icon
+* Title
+* Message
+* Relative time
+* Read/unread state
+* Category
+* Optional priority indicator
+
+Example:
+
+```text
+┌───────────────────────────────────────┐
+│ Notifications                    Mark │
+│                                  all  │
+├───────────────────────────────────────┤
+│ 🚚 Order Shipped                      │
+│ Your order #OS1234 is on the way.     │
+│ 10 minutes ago                        │
+├───────────────────────────────────────┤
+│ 🩺 Consultation Reminder              │
+│ Your consultation starts in 15 min.   │
+│ 15 minutes ago                        │
+└───────────────────────────────────────┘
+```
+
+Use the project's existing UI components and design language.
+
+Do not introduce another UI framework.
+
+---
+
+# 14. Notification Center
+
+Create a full notification page:
+
+```text
+/notifications
+```
+
+Features:
+
+* All notifications
+* Unread notifications
+* Mark as read
+* Mark all as read
+* Delete notification
+* Pagination/infinite loading
+* Empty state
+* Loading state
+* Error state
+
+Add filters:
+
+```text
+All
+Orders
+Appointments
+Messages
+Adoption
+Breeding
+System
+```
+
+---
+
+# 15. Deep Linking
+
+Every notification related to a resource should contain enough information to navigate to it.
+
+Examples:
+
+```text
+ORDER_PLACED
+→ /orders/{orderId}
+
+ORDER_SHIPPED
+→ /orders/{orderId}
+
+MEETING_REMINDER
+→ /consultation/{appointmentId}
+
+APPOINTMENT_BOOKED
+→ /appointments/{appointmentId}
+
+ADOPTION_REQUEST
+→ /adoption/requests/{requestId}
+
+NEW_MESSAGE
+→ /messages/{conversationId}
+
+PRESCRIPTION_READY
+→ /prescriptions/{prescriptionId}
+```
+
+Use the project's existing routing structure.
+
+Do not invent routes if equivalent routes already exist.
+
+Inspect the existing frontend routes first.
+
+---
+
+# 16. React Notification Hook
+
+Create a reusable hook such as:
+
+```text
+useNotifications()
+```
+
+It should provide:
+
+```text
+notifications
+unreadCount
+isLoading
+markAsRead()
+markAllAsRead()
+deleteNotification()
+refreshNotifications()
+```
+
+Integrate it with TanStack React Query if already used.
+
+---
+
+# 17. Socket.io Frontend Integration
+
+Create a reusable notification Socket.io listener.
+
+When:
+
+```text
+notification:new
+```
+
+is received:
+
+1. Update React Query cache
+2. Increase unread count
+3. Show notification immediately
+4. Optionally show a toast
+5. Play a notification sound only if the user has enabled it
+
+Do not require page refresh.
+
+---
+
+# 18. Push Notifications
+
+Prepare the architecture for:
+
+### Web
+
+Use browser notification APIs/Web Push where practical.
+
+### Mobile
+
+Use Expo Notifications.
+
+Store device push tokens against the user/device.
+
+Create an appropriate model such as:
+
+```text
+PushToken
+├── userId
+├── token
+├── platform
+├── deviceId
+├── isActive
+└── lastUsedAt
+```
+
+Do not break the web application if mobile push configuration is not available.
+
+---
+
+# 19. Email Notifications
+
+Reuse the existing Nodemailer configuration.
+
+Email should be used for important events such as:
+
+```text
+Order placed
+Payment successful
+Appointment confirmation
+Appointment cancellation
+Prescription available
+Password/security notifications
+```
+
+Do not email every realtime event.
+
+Respect user preferences.
+
+---
+
+# 20. Notification Preferences
+
+Create user preferences such as:
+
+```text
+orderNotifications
+appointmentNotifications
+meetingReminders
+messageNotifications
+adoptionNotifications
+breedingNotifications
+marketingNotifications
+emailNotifications
+pushNotifications
+soundNotifications
+```
+
+Allow users to enable/disable notification categories.
+
+Do not break existing User documents.
+
+Use sensible defaults.
+
+---
+
+# 21. Role-Based Notifications
+
+Respect OSCPETS roles.
+
+Possible roles:
+
+```text
+USER
+VET
+VENDOR
+DELIVERY_AGENT
+ADMIN
+```
+
+Examples:
+
+```text
+Order placed
+→ User + Vendor
+
+Order accepted
+→ User + Vendor
+
+Order ready for delivery
+→ Delivery Agent + User
+
+New vet appointment
+→ Vet + User
+
+Adoption request
+→ Pet owner
+
+System alert
+→ Admin
+```
+
+Use the existing role system instead of creating a new authentication/role architecture.
+
+---
+
+# 22. Reliability Requirements
+
+The notification system must NOT break core business operations.
+
+For example:
+
+```text
+Order placement
+    ↓
+Order successfully created
+    ↓
+Attempt notification
+    ↓
+Notification failure should NOT cancel the order
+```
+
+Wrap notification delivery in safe error handling.
+
+Log failures clearly.
+
+Prevent duplicate notifications.
+
+Use idempotency where appropriate.
+
+---
+
+# 23. Security
+
+Ensure:
+
+* JWT authentication is required
+* Users cannot read another user's notifications
+* Users cannot modify another user's notifications
+* Validate notification IDs
+* Sanitize notification content
+* Do not expose sensitive medical/payment information unnecessarily
+* Do not trust client-provided recipient IDs
+* Derive recipient identity from authenticated user/context wherever possible
+
+---
+
+# 24. Performance
+
+Optimize for potentially large notification volumes.
 
 Use:
 
-```text
-.env
-expo-secure-store
-```
+* MongoDB indexes
+* Pagination
+* Lean queries where appropriate
+* Efficient unread count queries
+* Socket.io rooms
+* Background processing for email/push
+* TTL/expiration for old temporary notifications where appropriate
 
-appropriately.
-
----
-
-# 26. Code quality
-
-Use:
-
-* TypeScript
-* reusable components
-* hooks
-* services
-* stores
-* proper error handling
-* strict typing
-* clean navigation
-
-Avoid:
-
-```text
-any
-huge screen components
-duplicated API calls
-duplicated styling
-hardcoded business logic
-hardcoded addresses
-fake API responses
-```
+Do not fetch thousands of notifications on page load.
 
 ---
 
-# 27. Required components
+# 25. Existing Code Integration
 
-Create reusable components where appropriate:
+Before making changes:
 
-```text
-LocationIllustration
-PrimaryButton
-SecondaryButton
-PhoneInput
-OTPInput
-LocationSearchInput
-LocationResult
-LocationCard
-MapPreview
-LoadingOverlay
-ErrorMessage
-```
+1. Inspect the complete backend structure.
+2. Inspect existing User model.
+3. Inspect Order model and order routes/controllers.
+4. Inspect Appointment/Vet models.
+5. Inspect Socket.io initialization.
+6. Inspect authentication middleware.
+7. Inspect existing messaging implementation.
+8. Inspect frontend routing.
+9. Inspect navbar/header.
+10. Inspect existing toast/UI system.
+11. Inspect mobile notification setup.
 
-Keep screen-specific logic inside screens/hooks and reusable UI inside components.
+Then integrate with the existing architecture.
 
----
+**Do not rewrite working modules unnecessarily.**
 
-# 28. Final flow
-
-The completed experience must work like this:
-
-```text
-                 APP LAUNCH
-                     │
-                     ▼
-            ┌─────────────────┐
-            │ Enable Location  │
-            └────────┬────────┘
-                     │
-            ┌────────┴─────────┐
-            ▼                  ▼
-      Current Location     Set From Map
-            │                  │
-            ▼                  ▼
-      OS Permission       Search Address
-            │                  │
-            ▼                  ▼
-      Coordinates         Search Results
-            │                  │
-            └────────┬─────────┘
-                     ▼
-            Location Information
-                     │
-                     ▼
-             Confirm & Continue
-                     │
-                     ▼
-               Login With OTP
-                     │
-                     ▼
-               Phone Number
-                     │
-                     ▼
-                 Receive OTP
-                     │
-                     ▼
-                Verify OTP
-                     │
-                     ▼
-              Save JWT Securely
-                     │
-                     ▼
-                 OSCPETS HOME
-```
+Do not create duplicate models, authentication systems, Socket.io servers, or API clients.
 
 ---
 
-# 29. Important
+# 26. Environment Variables
 
-Do not stop after creating the UI.
+If required, add documented environment variables for:
 
-The screens must actually work.
+```text
+MONGODB_URI
+JWT_SECRET
+CLIENT_URL
+API_URL
 
-Implement:
+SMTP_HOST
+SMTP_PORT
+SMTP_USER
+SMTP_PASSWORD
 
-* navigation
-* permissions
-* location
-* geocoding
-* address search
-* backend OTP request
-* OTP verification
-* token persistence
-* authentication state
-* loading states
-* errors
-* keyboard handling
-* responsive layout
+PUSH_NOTIFICATION configuration
+```
 
-Use the supplied screenshots as the visual reference, but implement them as proper native React Native screens rather than screenshots or static images.
+Never hard-code credentials.
 
-Before modifying anything, inspect the existing `mobile/` and `backend/` implementation and integrate with the current architecture.
+Update `.env.example`, not the real `.env`.
 
-Do not break the existing React web application or Express backend.
+---
 
-At the end, run TypeScript/lint/build checks and fix all errors introduced by the implementation.
+# 27. Testing
+
+Test at minimum:
+
+### Notifications
+
+* Create notification
+* Retrieve notifications
+* Pagination
+* Unread count
+* Mark read
+* Mark all read
+* Delete notification
+
+### Socket.io
+
+* User connects
+* User joins room
+* Notification arrives instantly
+* Offline user receives notification after reconnecting from DB
+
+### Orders
+
+Test every order status.
+
+### Appointments
+
+Test booking, cancellation and reminders.
+
+### Security
+
+Verify User A cannot access User B's notifications.
+
+### Duplicate prevention
+
+Verify the same event does not create duplicate notifications.
+
+---
+
+# 28. Final Deliverables
+
+After implementation provide:
+
+1. Files created
+2. Files modified
+3. MongoDB models added
+4. API endpoints
+5. Socket.io events
+6. Notification types
+7. Scheduler/reminder implementation
+8. Environment variables required
+9. Frontend components added
+10. Mobile changes
+11. Testing performed
+12. Any remaining configuration/setup required
+
+Also run:
+
+```text
+npm install
+npm run build
+```
+
+for the relevant frontend/backend projects where applicable.
+
+Fix any errors introduced by the implementation.
+
+---
+
+# Important Rules
+
+* Work with the EXISTING OSCPETS v2 codebase.
+* Inspect before modifying.
+* Reuse existing models and services.
+* Reuse existing Socket.io.
+* Reuse existing authentication.
+* Reuse existing routing.
+* Reuse existing UI components.
+* Do not duplicate functionality.
+* Do not replace working modules unnecessarily.
+* Do not expose secrets.
+* Do not hard-code user IDs.
+* Do not make notification failures break orders, appointments, payments, or consultations.
+* Keep the implementation modular and production-ready.
+
+The final result should feel like a native part of OSCPETS rather than a separate notification application.

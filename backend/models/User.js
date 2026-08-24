@@ -102,6 +102,18 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    notificationPreferences: {
+      orderNotifications: { type: Boolean, default: true },
+      appointmentNotifications: { type: Boolean, default: true },
+      meetingReminders: { type: Boolean, default: true },
+      messageNotifications: { type: Boolean, default: true },
+      adoptionNotifications: { type: Boolean, default: true },
+      breedingNotifications: { type: Boolean, default: true },
+      marketingNotifications: { type: Boolean, default: true },
+      emailNotifications: { type: Boolean, default: true },
+      pushNotifications: { type: Boolean, default: true },
+      soundNotifications: { type: Boolean, default: true },
+    },
   },
   { timestamps: true }
 );

@@ -107,6 +107,12 @@ const petRoutes = require("./routes/petRoutes");
 const appointmentRoutes = require("./routes/appointmentRoutes");
 const userRoutes = require("./routes/userRoutes");
 const deliveryPartnerRoutes = require("./routes/deliveryPartnerRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const { initNotificationSocket } = require("./sockets/notificationSocket");
+const { startNotificationJobs } = require("./jobs/notificationJobs");
+
+// Initialize Notification Socket Handlers
+initNotificationSocket(io);
 
 // Mount Auth Routes (Primary `/api/auth` and root fallback for legacy frontends)
 app.use("/api/auth", authRoutes);
@@ -134,6 +140,7 @@ const featureRouters = [
   appointmentRoutes,
   userRoutes,
   deliveryPartnerRoutes,
+  notificationRoutes,
 ];
 
 // Mount on both `/api` (for modern Mobile & Web apps) and root (for legacy routes)
@@ -145,8 +152,10 @@ featureRouters.forEach((router) => {
 // Global Error Handler Middleware
 app.use(errorHandler);
 
-// Start Server
+// Start Server & Background Schedulers
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  startNotificationJobs();
 });
+

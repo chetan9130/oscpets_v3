@@ -1,21 +1,34 @@
 import React, { useState } from 'react';
-import { View, TextInput, Text, StyleSheet, StyleProp, ViewStyle, TextStyle } from 'react-native';
+import {
+  View,
+  TextInput,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  StyleProp,
+  ViewStyle,
+  TextStyle,
+  useColorScheme,
+  TextInputProps,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, BorderRadius } from '../../constants/theme';
-import { useColorScheme } from 'react-native';
 
-interface InputProps {
+export interface InputProps extends Omit<TextInputProps, 'style'> {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   secureTextEntry?: boolean;
-  keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad';
+  showPasswordToggle?: boolean;
+  clearable?: boolean;
   error?: string;
   label?: string;
+  helperText?: string;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
-  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
-  multiline?: boolean;
-  numberOfLines?: number;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function Input({
@@ -23,48 +36,121 @@ export function Input({
   onChangeText,
   placeholder,
   secureTextEntry = false,
+  showPasswordToggle = false,
+  clearable = false,
   keyboardType = 'default',
   error,
   label,
+  helperText,
+  leftIcon,
+  rightIcon,
   style,
   inputStyle,
+  containerStyle,
   autoCapitalize = 'none',
   multiline = false,
   numberOfLines = 1,
+  editable = true,
+  onFocus,
+  onBlur,
+  ...rest
 }: InputProps) {
-  const colors = Colors.light;
+  const scheme = useColorScheme();
+  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+
   const [isFocused, setIsFocused] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(!secureTextEntry);
+
+  const shouldSecureText = secureTextEntry && !isPasswordVisible;
 
   return (
-    <View style={[styles.container, style]}>
-      {label && <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textMuted}
-        secureTextEntry={secureTextEntry}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        multiline={multiline}
-        numberOfLines={numberOfLines}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+    <View style={[styles.container, containerStyle]}>
+      {label && (
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+      )}
+
+      <View
         style={[
-          styles.input,
+          styles.inputWrapper,
           {
-            color: colors.text,
-            backgroundColor: colors.background,
+            backgroundColor: editable ? colors.backgroundElement : colors.backgroundSelected,
             borderColor: error
               ? colors.danger
               : isFocused
               ? colors.primary
               : colors.border,
           },
-          inputStyle,
+          !editable && styles.disabled,
+          style,
         ]}
-      />
-      {error && <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text>}
+      >
+        {leftIcon && <View style={styles.leftIconWrapper}>{leftIcon}</View>}
+
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
+          secureTextEntry={shouldSecureText}
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          multiline={multiline}
+          numberOfLines={numberOfLines}
+          editable={editable}
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
+          style={[
+            styles.textInput,
+            {
+              color: colors.text,
+            },
+            inputStyle,
+          ]}
+          {...rest}
+        />
+
+        {clearable && !!value && editable && (
+          <TouchableOpacity
+            onPress={() => onChangeText('')}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.actionIcon}
+          >
+            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
+
+        {showPasswordToggle && secureTextEntry && (
+          <TouchableOpacity
+            onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.actionIcon}
+          >
+            <Ionicons
+              name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+        )}
+
+        {rightIcon && <View style={styles.rightIconWrapper}>{rightIcon}</View>}
+      </View>
+
+      {error ? (
+        <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text>
+      ) : helperText ? (
+        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+          {helperText}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -79,16 +165,39 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: Spacing.one,
   },
-  input: {
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     height: 52,
     borderWidth: 1.5,
     borderRadius: BorderRadius.md, // 16px (Frontend standard)
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
+  },
+  textInput: {
+    flex: 1,
+    height: '100%',
     fontSize: 15,
+    paddingVertical: 0,
+  },
+  disabled: {
+    opacity: 0.6,
+  },
+  leftIconWrapper: {
+    marginRight: Spacing.two,
+  },
+  rightIconWrapper: {
+    marginLeft: Spacing.two,
+  },
+  actionIcon: {
+    padding: Spacing.one,
   },
   errorText: {
     fontSize: 12,
     marginTop: Spacing.half,
     fontWeight: '500',
+  },
+  helperText: {
+    fontSize: 12,
+    marginTop: Spacing.half,
   },
 });

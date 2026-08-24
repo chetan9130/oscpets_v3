@@ -26,6 +26,50 @@ router.post("/appointments", validate(schemas.appointment.create), async (req, r
       req.app.get("io").emit("vet:update", { vetId: appointment.vetId.toString() });
     }
 
+    // Trigger Appointment Notifications safely
+    try {
+      const notificationService = require("../services/notificationService");
+      const Vet = require("../models/Vet");
+      const vet = await Vet.findById(appointment.vetId).lean();
+      const vetName = vet?.name ? `Dr. ${vet.name}` : "your vet";
+
+      // 1. Notify Pet Owner / Patient
+      await notificationService.sendToUser({
+        userId: appointment.userId,
+        type: "APPOINTMENT_BOOKED",
+        category: "appointment",
+        title: "🩺 Appointment Confirmed",
+        message: `Your appointment with ${vetName} for ${appointment.petName || "your pet"} is booked for ${new Date(appointment.date).toLocaleDateString()} at ${appointment.time}.`,
+        referenceId: appointment._id,
+        referenceType: "Appointment",
+        metadata: {
+          appointmentId: appointment._id,
+          vetId: appointment.vetId,
+          date: appointment.date,
+          time: appointment.time,
+        },
+        channels: ["in-app", "socket", "push", "email"],
+      });
+
+      // 2. Notify Veterinarian
+      if (appointment.vetId) {
+        await notificationService.sendNotification({
+          recipient: vet?.userId || appointment.vetId,
+          recipientRole: "vet",
+          type: "APPOINTMENT_BOOKED",
+          category: "appointment",
+          title: "🩺 New Consultation Booked",
+          message: `New appointment booked by ${appointment.ownerName || "a patient"} for ${appointment.petName || "pet"} on ${new Date(appointment.date).toLocaleDateString()} at ${appointment.time}.`,
+          referenceId: appointment._id,
+          referenceType: "Appointment",
+          metadata: { appointmentId: appointment._id },
+          channels: ["in-app", "socket", "push"],
+        });
+      }
+    } catch (notifErr) {
+      console.warn("⚠️ Non-fatal appointment notification error:", notifErr.message);
+    }
+
     res.status(201).json({
       success: true,
       message: "Appointment booked successfully",
@@ -67,12 +111,13 @@ router.put("/appointments/:id", validate(schemas.appointment.updateStatus), asyn
     const { id } = req.params;
     const { status, prescription, notes } = req.body;
 
-    const appointment = await Appointment.findById(id);
+    const appointment = await Appointment.findById(id).populate("vetId", "name");
     if (!appointment) {
       return res.status(404).json({ message: "Appointment not found" });
     }
 
     const oldStatus = appointment.status;
+    const oldPrescription = appointment.prescription;
 
     if (status) appointment.status = status;
     if (prescription !== undefined) appointment.prescription = prescription;
@@ -96,6 +141,46 @@ router.put("/appointments/:id", validate(schemas.appointment.updateStatus), asyn
       req.app.get("io").emit("vet:update", { vetId: updatedAppointment.vetId.toString() });
     }
 
+    // Trigger Notification for Status Change / Prescription safely
+    try {
+      const notificationService = require("../services/notificationService");
+      const vetName = updatedAppointment.vetId?.name ? `Dr. ${updatedAppointment.vetId.name}` : "your vet";
+
+      // 1. Cancellation Notification
+      if (status === "cancelled" && oldStatus !== "cancelled" && updatedAppointment.userId) {
+        await notificationService.sendToUser({
+          userId: updatedAppointment.userId,
+          type: "APPOINTMENT_CANCELLED",
+          category: "appointment",
+          title: "❌ Appointment Cancelled",
+          message: `Your appointment with ${vetName} has been cancelled.`,
+          referenceId: updatedAppointment._id,
+          referenceType: "Appointment",
+          priority: "high",
+          metadata: { appointmentId: updatedAppointment._id },
+          channels: ["in-app", "socket", "push", "email"],
+        });
+      }
+
+      // 2. Prescription Ready Notification
+      if (prescription && prescription !== oldPrescription && updatedAppointment.userId) {
+        await notificationService.sendToUser({
+          userId: updatedAppointment.userId,
+          type: "PRESCRIPTION_READY",
+          category: "prescription",
+          title: "🩺 Prescription Ready",
+          message: `Your medical prescription from ${vetName} is now available.`,
+          referenceId: updatedAppointment._id,
+          referenceType: "Appointment",
+          priority: "high",
+          metadata: { appointmentId: updatedAppointment._id, prescription },
+          channels: ["in-app", "socket", "push", "email"],
+        });
+      }
+    } catch (notifErr) {
+      console.warn("⚠️ Non-fatal appointment update notification error:", notifErr.message);
+    }
+
     res.json({
       success: true,
       appointment: updatedAppointment,
@@ -116,7 +201,7 @@ router.post("/appointments/:id/reschedule", async (req, res) => {
       return res.status(400).json({ message: "newDate and newTime are required" });
     }
 
-    const appointment = await Appointment.findById(id);
+    const appointment = await Appointment.findById(id).populate("vetId", "name");
     if (!appointment) {
       return res.status(404).json({ message: "Appointment not found" });
     }
@@ -150,6 +235,28 @@ router.post("/appointments/:id/reschedule", async (req, res) => {
     if (req.app.get("io")) {
       req.app.get("io").emit("dashboard:update", { event: "appointment:updated", data: updated });
       req.app.get("io").emit("vet:update", { vetId: appointment.vetId.toString() });
+    }
+
+    // Trigger Reschedule Notification safely
+    try {
+      const notificationService = require("../services/notificationService");
+      const vetName = appointment.vetId?.name ? `Dr. ${appointment.vetId.name}` : "your vet";
+
+      if (appointment.userId) {
+        await notificationService.sendToUser({
+          userId: appointment.userId,
+          type: "APPOINTMENT_RESCHEDULED",
+          category: "appointment",
+          title: "🗓️ Appointment Rescheduled",
+          message: `Your consultation with ${vetName} is rescheduled to ${new Date(newDate).toLocaleDateString()} at ${newTime}.`,
+          referenceId: appointment._id,
+          referenceType: "Appointment",
+          metadata: { appointmentId: appointment._id, newDate, newTime },
+          channels: ["in-app", "socket", "push", "email"],
+        });
+      }
+    } catch (notifErr) {
+      console.warn("⚠️ Non-fatal reschedule notification error:", notifErr.message);
     }
 
     res.json({

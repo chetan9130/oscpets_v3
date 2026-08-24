@@ -85,6 +85,50 @@ router.post("/orders/checkout", async (req, res) => {
       });
 
       orders.push(order);
+
+      // Trigger Order Notifications safely
+      try {
+        const notificationService = require("../services/notificationService");
+        
+        // Notify Customer
+        await notificationService.sendToUser({
+          userId: customer.userId,
+          type: "ORDER_PLACED",
+          category: "order",
+          title: "🛒 Order Placed Successfully",
+          message: `Your order #${order.trackingNumber} for ${items.length} item(s) (₹${totalAmount}) has been placed.`,
+          referenceId: order._id,
+          referenceType: "Order",
+          metadata: {
+            orderId: order._id,
+            trackingNumber: order.trackingNumber,
+            totalAmount,
+            itemsCount: items.length,
+          },
+          channels: ["in-app", "socket", "push", "email"],
+        });
+
+        // Notify Vendor
+        if (vendorId) {
+          const Vendor = require("../models/Vendor");
+          const vendorDoc = await Vendor.findById(vendorId).select("userId").lean();
+          const vendorUserId = vendorDoc?.userId || vendorId;
+          await notificationService.sendNotification({
+            recipient: vendorUserId,
+            recipientRole: "vendor",
+            type: "ORDER_PLACED",
+            category: "order",
+            title: "📦 New Order Received",
+            message: `New order #${order.trackingNumber} received from ${customer.name || "a customer"}.`,
+            referenceId: order._id,
+            referenceType: "Order",
+            metadata: { orderId: order._id, trackingNumber: order.trackingNumber },
+            channels: ["in-app", "socket", "push"],
+          });
+        }
+      } catch (notifErr) {
+        console.warn("⚠️ Non-fatal order notification error:", notifErr.message);
+      }
     }
 
     res.status(201).json({ success: true, orders });
@@ -118,9 +162,43 @@ router.get("/orders/user/:userId", async (req, res) => {
   }
 });
 
+// Get all orders available for delivery (only those marked "ready to pick" by vendor)
+router.get("/orders/available-delivery", async (req, res) => {
+  try {
+    const orders = await Order.find({
+      status: "ready_to_pick",
+      agentId: null,
+    })
+      .populate("vendorId")
+      .sort({ createdAt: -1 });
+    res.json(orders);
+  } catch (err) {
+    console.error("Available Delivery Error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get orders assigned to a specific delivery partner (agent)
+router.get("/orders/agent/:agentId", async (req, res) => {
+  try {
+    const orders = await Order.find({ agentId: req.params.agentId })
+      .populate("vendorId")
+      .sort({ updatedAt: -1 });
+    res.json(orders);
+  } catch (err) {
+    console.error("Agent Orders Error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Get Single Order by ID
+const mongoose = require("mongoose");
 router.get("/orders/:id", async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ error: "Invalid order ID" });
+    }
+
     const order = await Order.findById(req.params.id)
       .populate("vendorId")
       .populate("agentId");
@@ -142,6 +220,10 @@ router.put("/orders/:id", validate(schemas.order.updateStatus), async (req, res)
       return res.status(400).json({ error: "Status is required" });
     }
 
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ error: "Invalid order ID" });
+    }
+
     const order = await Order.findByIdAndUpdate(
       req.params.id,
       { status },
@@ -152,37 +234,41 @@ router.put("/orders/:id", validate(schemas.order.updateStatus), async (req, res)
       return res.status(404).json({ error: "Order not found" });
     }
 
+    // Trigger Order Status Notifications safely
+    try {
+      const notificationService = require("../services/notificationService");
+      const statusMeta = {
+        confirmed: { title: "✅ Order Confirmed", message: `Your order #${order.trackingNumber} has been confirmed.`, type: "ORDER_CONFIRMED" },
+        processing: { title: "📦 Order Processing", message: `Your order #${order.trackingNumber} is being prepared.`, type: "ORDER_PROCESSING" },
+        ready_to_pick: { title: "📦 Ready for Pickup", message: `Order #${order.trackingNumber} is packed and ready for delivery.`, type: "ORDER_READY_TO_PICK" },
+        shipped: { title: "🚚 Order Shipped", message: `Your order #${order.trackingNumber} has been shipped!`, type: "ORDER_SHIPPED" },
+        out_for_delivery: { title: "🏠 Out for Delivery", message: `Your order #${order.trackingNumber} is out for delivery today.`, type: "ORDER_OUT_FOR_DELIVERY" },
+        delivered: { title: "🎉 Order Delivered", message: `Your order #${order.trackingNumber} has been delivered successfully!`, type: "ORDER_DELIVERED" },
+        cancelled: { title: "❌ Order Cancelled", message: `Your order #${order.trackingNumber} has been cancelled.`, type: "ORDER_CANCELLED" },
+      };
+
+      const meta = statusMeta[status];
+      if (meta && order.customer?.userId) {
+        await notificationService.sendToUser({
+          userId: order.customer.userId,
+          type: meta.type,
+          category: "order",
+          title: meta.title,
+          message: meta.message,
+          referenceId: order._id,
+          referenceType: "Order",
+          priority: status === "cancelled" || status === "delivered" ? "high" : "normal",
+          metadata: { orderId: order._id, trackingNumber: order.trackingNumber, status },
+          channels: ["in-app", "socket", "push", "email"],
+        });
+      }
+    } catch (notifErr) {
+      console.warn("⚠️ Non-fatal order status notification error:", notifErr.message);
+    }
+
     res.json(order);
   } catch (err) {
     console.error("Update Order Error:", err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-const Vendor = require("../models/Vendor");
-const DeliveryPartner = require("../models/DeliveryPartner");
-
-// Get all orders available for delivery (only those marked "ready to pick" by vendor)
-router.get("/orders/available-delivery", async (req, res) => {
-  try {
-    const orders = await Order.find({
-      status: "ready_to_pick",
-      agentId: null
-    }).populate("vendorId").sort({ createdAt: -1 });
-    res.json(orders);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Get orders assigned to a specific delivery partner (agent)
-router.get("/orders/agent/:agentId", async (req, res) => {
-  try {
-    const orders = await Order.find({ agentId: req.params.agentId })
-      .populate("vendorId")
-      .sort({ updatedAt: -1 });
-    res.json(orders);
-  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
@@ -193,6 +279,10 @@ router.put("/orders/:id/accept-delivery", async (req, res) => {
     const { agentId } = req.body;
     if (!agentId) {
       return res.status(400).json({ error: "Agent ID is required" });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ error: "Invalid order ID" });
     }
 
     const order = await Order.findByIdAndUpdate(
