@@ -26,6 +26,28 @@ const appointmentSchema = new mongoose.Schema(
       type: Number,
       default: 500,
     },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "failed", "refunded", "free"],
+      default: "pending",
+    },
+    paymentMethod: {
+      type: String,
+      default: "online",
+    },
+    paymentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Payment",
+      default: null,
+    },
+    platformCommission: {
+      type: Number,
+      default: 0,
+    },
+    providerAmount: {
+      type: Number,
+      default: 0,
+    },
     status: {
       type: String,
       enum: ["scheduled", "in-progress", "completed", "cancelled"],

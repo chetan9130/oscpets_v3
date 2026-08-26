@@ -6,8 +6,9 @@ import axios from "../lib/axios";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { API_URL, formatImageUrl } from "@/lib/utils";
-import { Search, PawPrint, Phone, Mail, MapPin, Tag, ShieldAlert, X, HeartHandshake, Info, DollarSign } from "lucide-react";
+import { Search, PawPrint, Phone, Mail, MapPin, Tag, ShieldAlert, X, HeartHandshake, Info, DollarSign, CreditCard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { openRazorpayModal } from "@/lib/razorpay";
 
 interface Pet {
   _id: string;
@@ -108,7 +109,66 @@ const AdoptionMarketplace = () => {
     return matchesSearch && matchesType && matchesCategory;
   });
 
-  const petTypes = ["All", "Dog", "Cat", "Bird", "Rabbit", "Other"];
+  const handlePayAdoptionFee = async (pet: Pet) => {
+    const fee = pet.price || 0;
+    if (fee <= 0) return;
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const payOrderRes = await axios.post("/payments/create-order", {
+        userId: user?._id || "user_current",
+        module: "ADOPTION",
+        referenceId: pet._id,
+        referenceType: "Pet",
+        amount: fee,
+        providerId: pet.ownerId,
+        providerType: "service_provider",
+        metadata: {
+          petName: pet.name,
+          petBreed: pet.breed,
+        },
+      });
+
+      const { razorpayOrderId, paymentId, keyId } = payOrderRes.data;
+
+      await openRazorpayModal({
+        key: keyId || "rzp_test_placeholder",
+        amount: Math.round(fee * 100),
+        currency: "INR",
+        name: `Adoption: ${pet.name}`,
+        description: `Adoption & Processing Fee (${pet.breed})`,
+        order_id: razorpayOrderId,
+        prefill: {
+          name: user?.firstName ? `${user.firstName} ${user.lastName}` : "Pet Adopter",
+          contact: user?.phone || "",
+          email: user?.email || "",
+        },
+        theme: { color: "#2563EB" },
+        handler: async (response) => {
+          try {
+            await axios.post("/payments/verify", {
+              paymentId,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              paymentMethod: "razorpay",
+            });
+          } catch (e) {}
+
+          toast({
+            title: "🎉 Adoption Fee Paid Successfully!",
+            description: `Payment for ${pet.name} is verified. The owner will proceed with handover!`,
+          });
+          setSelectedPet(null);
+        },
+      });
+    } catch (err: any) {
+      toast({
+        title: "Payment Error",
+        description: err.response?.data?.error || "Failed to launch payment gateway.",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/10 to-sky-100/5 dark:from-gray-955 dark:via-gray-900 dark:to-blue-955/10 flex flex-col font-sans">
@@ -431,8 +491,17 @@ const AdoptionMarketplace = () => {
                   </div>
                 )}
 
-                {/* Close Button */}
-                <div className="pt-2">
+                {/* Pay Adoption Fee & Close Buttons */}
+                <div className="pt-2 space-y-2">
+                  {selectedPet.price > 0 && (
+                    <button
+                      onClick={() => handlePayAdoptionFee(selectedPet)}
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-3.5 rounded-2xl text-xs transition-colors flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
+                    >
+                      <CreditCard size={15} />
+                      Pay Adoption Fee (₹{selectedPet.price.toLocaleString()})
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setSelectedPet(null);

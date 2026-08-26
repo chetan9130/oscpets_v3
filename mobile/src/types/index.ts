@@ -150,6 +150,8 @@ export interface Appointment {
     reason?: string;
   };
   amount: number;
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded' | 'free' | string;
+  paymentMethod?: string;
   status: 'scheduled' | 'in-progress' | 'completed' | 'cancelled';
   prescription?: string;
   notes?: string;

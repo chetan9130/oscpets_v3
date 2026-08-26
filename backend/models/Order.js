@@ -48,7 +48,7 @@ const OrderSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ["cod", "card", "upi", "netbanking", "wallet"],
+      enum: ["cod", "card", "upi", "netbanking", "wallet", "online", "razorpay"],
       default: "cod",
     },
 
@@ -56,6 +56,22 @@ const OrderSchema = new mongoose.Schema(
       type: String,
       enum: ["pending", "paid", "failed", "refunded"],
       default: "pending",
+    },
+
+    paymentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Payment",
+      default: null,
+    },
+
+    platformCommission: {
+      type: Number,
+      default: 0,
+    },
+
+    providerAmount: {
+      type: Number,
+      default: 0,
     },
 
     status: {

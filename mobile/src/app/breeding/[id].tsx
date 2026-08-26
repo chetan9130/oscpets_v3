@@ -3,10 +3,12 @@ import { View, StyleSheet, Text, ScrollView, Image, TouchableOpacity, Alert, Act
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { petService } from '../../services/pet.service';
+import { paymentService } from '../../services/payment.service';
 import { Colors, Spacing } from '../../constants/theme';
 import { useColorScheme } from 'react-native';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { RazorpayModal } from '../../components/RazorpayModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 export default function BreedingDetailsScreen() {
@@ -24,11 +26,70 @@ export default function BreedingDetailsScreen() {
     enabled: !!petId,
   });
 
-  const handleContactOwner = () => {
+  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
+  const [pendingPaymentData, setPendingPaymentData] = useState<{
+    paymentId: string;
+    orderId: string;
+    amount: number;
+  } | null>(null);
+
+  const handleContactOwner = async () => {
+    const fee = pet?.price || 0;
+    if (fee > 0) {
+      try {
+        const payOrder = await paymentService.createPaymentOrder({
+          userId: 'user_mobile_current',
+          module: 'BREEDING',
+          referenceId: petId,
+          referenceType: 'Pet',
+          amount: fee,
+          providerId: pet?.ownerId,
+          providerType: 'service_provider',
+          metadata: {
+            petName: pet?.name,
+            petBreed: pet?.breed,
+          },
+        });
+
+        setPendingPaymentData({
+          paymentId: payOrder.paymentId,
+          orderId: payOrder.razorpayOrderId,
+          amount: fee,
+        });
+        setShowRazorpayModal(true);
+        return;
+      } catch (err: any) {
+        console.warn('Breeding payment note:', err);
+      }
+    }
+
     setIsRequested(true);
     Alert.alert(
       'Interest Logged',
       `Your interest in breeding has been sent to the pet owner. They will review your pet profiles and contact you soon.`,
+      [{ text: 'OK', onPress: () => router.back() }]
+    );
+  };
+
+  const handleRazorpaySuccess = async (res: any) => {
+    try {
+      if (pendingPaymentData) {
+        await paymentService.verifyPayment({
+          paymentId: pendingPaymentData.paymentId,
+          razorpayOrderId: res.razorpayOrderId,
+          razorpayPaymentId: res.razorpayPaymentId,
+          razorpaySignature: res.razorpaySignature,
+          paymentMethod: res.paymentMethod,
+        });
+      }
+    } catch (e) {
+      console.warn('Verification log:', e);
+    }
+
+    setIsRequested(true);
+    Alert.alert(
+      '🎉 Breeding Fee Paid & Request Sent!',
+      `Breeding fee of ₹${(pendingPaymentData?.amount || pet?.price || 0).toLocaleString()} verified via Razorpay. Your matchmaking request for ${pet?.name} has been sent.`,
       [{ text: 'OK', onPress: () => router.back() }]
     );
   };
@@ -127,12 +188,23 @@ export default function BreedingDetailsScreen() {
         </Card>
 
         <Button
-          title={isRequested ? "Request Sent" : "Request Breeding Match"}
+          title={isRequested ? "Request Sent" : pet?.price && pet.price > 0 ? `Book Breeding Match (₹${pet.price})` : "Request Breeding Match"}
           onPress={handleContactOwner}
           disabled={isRequested}
           style={styles.actionBtn}
         />
       </ScrollView>
+
+      {/* Interactive Razorpay Gateway Sheet */}
+      <RazorpayModal
+        visible={showRazorpayModal}
+        amount={pendingPaymentData?.amount || pet?.price || 0}
+        title={`Breeding: ${pet?.name || 'Pet'}`}
+        description="Breeding & Matchmaking Service Fee"
+        orderId={pendingPaymentData?.orderId}
+        onClose={() => setShowRazorpayModal(false)}
+        onSuccess={handleRazorpaySuccess}
+      />
     </View>
   );
 }

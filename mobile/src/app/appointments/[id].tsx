@@ -157,8 +157,15 @@ export default function AppointmentDetailsScreen() {
             <Text style={[styles.vetTitle, { color: colors.text }]}>
               Dr. {appointment.vetId && typeof appointment.vetId === 'object' && appointment.vetId.name ? appointment.vetId.name : 'Veterinarian'}
             </Text>
-            <View style={[styles.statusBadge, { backgroundColor: `${colors.primary}15` }]}>
-              <Text style={[styles.statusText, { color: colors.primary }]}>{appointment.status.toUpperCase()}</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={[styles.statusBadge, { backgroundColor: `${colors.primary}15` }]}>
+                <Text style={[styles.statusText, { color: colors.primary }]}>{appointment.status.toUpperCase()}</Text>
+              </View>
+              <View style={[styles.statusBadge, { backgroundColor: appointment.paymentStatus === 'paid' || appointment.paymentStatus === 'free' ? '#DCFCE7' : '#FEF3C7' }]}>
+                <Text style={[styles.statusText, { color: appointment.paymentStatus === 'paid' || appointment.paymentStatus === 'free' ? '#15803D' : '#D97706' }]}>
+                  {(appointment.paymentStatus || 'PAID').toUpperCase()}
+                </Text>
+              </View>
             </View>
           </View>
           <Text style={[styles.subLabel, { color: colors.textSecondary, marginTop: 4 }]}>

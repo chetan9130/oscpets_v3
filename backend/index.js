@@ -108,6 +108,8 @@ const appointmentRoutes = require("./routes/appointmentRoutes");
 const userRoutes = require("./routes/userRoutes");
 const deliveryPartnerRoutes = require("./routes/deliveryPartnerRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const adminPaymentRoutes = require("./routes/adminPaymentRoutes");
 const { initNotificationSocket } = require("./sockets/notificationSocket");
 const { startNotificationJobs } = require("./jobs/notificationJobs");
 
@@ -141,6 +143,8 @@ const featureRouters = [
   userRoutes,
   deliveryPartnerRoutes,
   notificationRoutes,
+  paymentRoutes,
+  adminPaymentRoutes,
 ];
 
 // Mount on both `/api` (for modern Mobile & Web apps) and root (for legacy routes)

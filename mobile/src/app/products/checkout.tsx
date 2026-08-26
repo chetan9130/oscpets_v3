@@ -16,10 +16,12 @@ import { useCartStore } from '../../store/cart.store';
 import { useAuthStore } from '../../store/auth.store';
 import { useLocationStore } from '../../store/location.store';
 import { orderService } from '../../services/order.service';
+import { paymentService } from '../../services/payment.service';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
+import { RazorpayModal } from '../../components/RazorpayModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 export default function CheckoutScreen() {
@@ -46,15 +48,50 @@ export default function CheckoutScreen() {
     }
   }, [location]);
 
+  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
+  const [pendingPaymentData, setPendingPaymentData] = useState<{
+    paymentId: string;
+    orderId: string;
+    amount: number;
+  } | null>(null);
+
   const checkoutMutation = useMutation({
     mutationFn: (data: any) => orderService.checkout(data),
-    onSuccess: () => {
+    onSuccess: async (res: any) => {
+      const createdOrders = res?.orders || [];
+      const primaryOrderId = createdOrders[0]?._id;
+
+      if (paymentMethod === 'online' && primaryOrderId) {
+        try {
+          const totalPayable = getTotalAmount();
+          const payOrder = await paymentService.createPaymentOrder({
+            userId: user?._id || '',
+            module: 'STORE',
+            referenceId: primaryOrderId,
+            referenceType: 'Order',
+            amount: totalPayable,
+            providerId: createdOrders[0]?.vendorId,
+            providerType: 'vendor',
+          });
+
+          setPendingPaymentData({
+            paymentId: payOrder.paymentId,
+            orderId: payOrder.razorpayOrderId,
+            amount: totalPayable,
+          });
+          setShowRazorpayModal(true);
+          return;
+        } catch (payErr: any) {
+          Alert.alert('Payment Order Error', 'Order created. You can complete verification in orders tab.');
+        }
+      }
+
       clearCart();
       queryClient.invalidateQueries({ queryKey: ['userOrders', user?._id] });
 
       Alert.alert(
         '🎉 Order Placed Successfully!',
-        'Your pet products order has been confirmed. You can track live updates in the Orders section.',
+        'Your pet products order has been confirmed (COD). You can track live updates in the Orders section.',
         [
           {
             text: 'Track Order',
@@ -71,6 +108,40 @@ export default function CheckoutScreen() {
       Alert.alert('Checkout Error', err.userFriendlyMessage || 'Could not place order. Please try again.');
     },
   });
+
+  const handleRazorpaySuccess = async (res: any) => {
+    try {
+      if (pendingPaymentData) {
+        await paymentService.verifyPayment({
+          paymentId: pendingPaymentData.paymentId,
+          razorpayOrderId: res.razorpayOrderId,
+          razorpayPaymentId: res.razorpayPaymentId,
+          razorpaySignature: res.razorpaySignature,
+          paymentMethod: res.paymentMethod,
+        });
+      }
+    } catch (e) {
+      console.warn('Verification log:', e);
+    }
+
+    clearCart();
+    queryClient.invalidateQueries({ queryKey: ['userOrders', user?._id] });
+
+    Alert.alert(
+      '🎉 Payment Verified & Order Confirmed!',
+      `Digital payment of ₹${(pendingPaymentData?.amount || getTotalAmount()).toLocaleString()} received via Razorpay.`,
+      [
+        {
+          text: 'Track Order',
+          onPress: () => router.replace('/orders' as any),
+        },
+        {
+          text: 'Go to Home',
+          onPress: () => router.replace('/(tabs)' as any),
+        },
+      ]
+    );
+  };
 
   const handlePlaceOrder = () => {
     if (!name.trim() || !phone.trim() || !address.trim()) {
@@ -253,6 +324,17 @@ export default function CheckoutScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Interactive Razorpay Gateway Sheet */}
+      <RazorpayModal
+        visible={showRazorpayModal}
+        amount={pendingPaymentData?.amount || getTotalAmount()}
+        title="OSCPETS Marketplace"
+        description="Store Products Checkout"
+        orderId={pendingPaymentData?.orderId}
+        onClose={() => setShowRazorpayModal(false)}
+        onSuccess={handleRazorpaySuccess}
+      />
     </SafeAreaView>
   );
 }

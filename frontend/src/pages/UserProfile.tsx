@@ -50,7 +50,9 @@ const UserProfile = () => {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [pets, setPets] = useState<any[]>([]);
   const [loadingPets, setLoadingPets] = useState(true);
-  const [activeSubTab, setActiveSubTab] = useState<"info" | "addresses" | "quick" | "pets" | "seller">("info");
+  const [payments, setPayments] = useState<any[]>([]);
+  const [loadingPayments, setLoadingPayments] = useState(false);
+  const [activeSubTab, setActiveSubTab] = useState<"info" | "addresses" | "quick" | "pets" | "seller" | "payments">("info");
   
   // Edit mode details
   const [isEditing, setIsEditing] = useState(false);
@@ -170,6 +172,25 @@ const UserProfile = () => {
       setLoadingPets(false);
     }
   };
+
+  const loadPayments = async () => {
+    if (!user?._id) return;
+    setLoadingPayments(true);
+    try {
+      const res = await axios.get(`/payments/user/${user._id}`);
+      setPayments(res.data.payments || []);
+    } catch (err) {
+      console.error("Failed to load payments", err);
+    } finally {
+      setLoadingPayments(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeSubTab === "payments") {
+      loadPayments();
+    }
+  }, [activeSubTab, user?._id]);
 
   const handleDeletePet = async (petId: string) => {
     if (!confirm("Are you sure you want to delete this pet profile?")) return;
@@ -477,6 +498,17 @@ const UserProfile = () => {
                 }`}
               >
                 <Briefcase size={18} /> Seller Portal
+              </button>
+
+              <button
+                onClick={() => setActiveSubTab("payments")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-[16px] text-sm font-bold transition-all ${
+                  activeSubTab === "payments"
+                    ? "bg-white dark:bg-gray-800 text-osc-blue shadow-sm border border-gray-100/60 dark:border-gray-700/50"
+                    : "text-gray-500 hover:text-osc-blue hover:bg-white/40 dark:hover:bg-gray-700/20"
+                }`}
+              >
+                <CreditCard size={18} /> Payments & Receipts
               </button>
 
               <div className="pt-2 border-t border-gray-100 dark:border-gray-750/50">
@@ -1197,6 +1229,92 @@ const UserProfile = () => {
                         )}
                       </div>
                     )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* SUBTAB: PAYMENTS & TRANSACTION HISTORY */}
+            {activeSubTab === "payments" && (
+              <div className="glass-card p-6 md:p-8 border border-white/40 dark:border-gray-700/20 space-y-6">
+                <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-750 pb-4">
+                  <div>
+                    <h3 className="text-xl font-bold font-sora text-osc-slate dark:text-white">Payment Receipts & History</h3>
+                    <p className="text-xs text-gray-500 mt-1">Verified digital receipts and transactions captured via Razorpay</p>
+                  </div>
+                  <button
+                    onClick={loadPayments}
+                    disabled={loadingPayments}
+                    className="text-xs font-bold text-osc-blue hover:underline"
+                  >
+                    Refresh
+                  </button>
+                </div>
+
+                {loadingPayments ? (
+                  <div className="py-12 text-center text-gray-400">
+                    <Loader2 size={24} className="animate-spin mx-auto mb-2 text-osc-blue" />
+                    <p className="text-xs font-bold">Loading payment receipts...</p>
+                  </div>
+                ) : payments.length === 0 ? (
+                  <div className="py-12 text-center text-gray-400 space-y-2">
+                    <CreditCard size={36} className="mx-auto text-gray-300 dark:text-gray-600" />
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No payment transactions found</p>
+                    <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                      Transactions for Store orders, Vet consultations, and Pet services will appear here with downloadable receipt records.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-gray-100 dark:border-gray-800 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                          <th className="pb-3">Transaction / ID</th>
+                          <th className="pb-3">Module</th>
+                          <th className="pb-3">Amount</th>
+                          <th className="pb-3">Method</th>
+                          <th className="pb-3">Date</th>
+                          <th className="pb-3 text-right">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+                        {payments.map((p: any) => (
+                          <tr key={p._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                            <td className="py-3.5">
+                              <p className="font-bold text-slate-800 dark:text-slate-200 font-mono text-[11px]">
+                                {p.razorpayPaymentId || p._id.slice(-8)}
+                              </p>
+                              <p className="text-[10px] text-gray-400">Order: {p.razorpayOrderId || "N/A"}</p>
+                            </td>
+                            <td className="py-3.5">
+                              <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-bold text-[10px] uppercase">
+                                {p.module}
+                              </span>
+                            </td>
+                            <td className="py-3.5 font-extrabold text-sm text-slate-900 dark:text-white">
+                              ₹{p.amount?.toLocaleString()}
+                            </td>
+                            <td className="py-3.5 uppercase text-gray-500 font-semibold text-[11px]">
+                              {p.paymentMethod || "Razorpay"}
+                            </td>
+                            <td className="py-3.5 text-gray-500 text-[11px]">
+                              {new Date(p.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-3.5 text-right">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                                p.status === "PAID"
+                                  ? "bg-green-50 text-green-600 dark:bg-green-950/20"
+                                  : p.status === "PENDING"
+                                  ? "bg-amber-50 text-amber-600 dark:bg-amber-950/20"
+                                  : "bg-red-50 text-red-600 dark:bg-red-950/20"
+                              }`}>
+                                {p.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>

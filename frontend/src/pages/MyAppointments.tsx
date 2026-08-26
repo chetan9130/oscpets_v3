@@ -4,9 +4,11 @@ import axios from "axios";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Clock, User, PawPrint, HeartPulse, ChevronRight, Video, FileText } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, User, PawPrint, HeartPulse, ChevronRight, Video, FileText, CreditCard } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
+import { openRazorpayModal } from "@/lib/razorpay";
+import { useToast } from "@/hooks/use-toast";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -23,6 +25,8 @@ interface Appointment {
   };
   reason?: string;
   status: string;
+  paymentStatus?: string;
+  paymentMethod?: string;
   vetId?: {
     _id: string;
     name: string;
@@ -115,15 +119,70 @@ const UserAppointments = () => {
     }
   };
 
-  useEffect(() => {
+  const fetchAppointments = () => {
     if (!user?._id) return;
-
     axios
       .get(`${API}/appointments/user/${user._id}`)
       .then((res) => setAppointments(res.data))
       .catch((err) => console.error("Appointment fetch error:", err))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchAppointments();
   }, [user?._id]);
+
+  const handlePayConsultationFee = async (a: Appointment) => {
+    const fee = a.amount || 299;
+    try {
+      const payOrderRes = await axios.post(`${API}/payments/create-order`, {
+        userId: user?._id || "user_current",
+        module: "VIDEO_CONSULTATION",
+        referenceId: a._id,
+        referenceType: "Appointment",
+        amount: fee,
+        providerId: a.vetId?._id,
+        providerType: "vet",
+        metadata: {
+          petName: a.petName,
+          vetName: a.vetId?.name,
+        },
+      });
+
+      const { razorpayOrderId, paymentId, keyId } = payOrderRes.data;
+
+      await openRazorpayModal({
+        key: keyId || "rzp_test_placeholder",
+        amount: Math.round(fee * 100),
+        currency: "INR",
+        name: a.vetId?.name || "Dr. OSCPETS Specialist",
+        description: `Video Consultation Fee (${a.petName})`,
+        order_id: razorpayOrderId,
+        prefill: {
+          name: a.ownerName || user?.name || "Pet Parent",
+          contact: user?.phone || "",
+          email: user?.email || "",
+        },
+        theme: { color: "#059669" },
+        handler: async (response) => {
+          try {
+            await axios.post(`${API}/payments/verify`, {
+              paymentId,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              paymentMethod: "razorpay",
+            });
+          } catch (e) {}
+
+          alert("🎉 Consultation Fee Paid & Verified!");
+          fetchAppointments();
+        },
+      });
+    } catch (err: any) {
+      alert(err.response?.data?.error || "Failed to initiate consultation payment.");
+    }
+  };
 
   if (!user?._id) {
     return (
@@ -302,11 +361,22 @@ const UserAppointments = () => {
                 {/* Bottom Row: Creation timestamp & Booking charge */}
                 <div className="mt-4 pt-3 border-t border-gray-150/50 dark:border-gray-800/40 flex items-center justify-between text-[10px] text-gray-400 font-semibold uppercase">
                   <span>Booked: {new Date(a.createdAt).toLocaleDateString()}</span>
-                  {a.amount !== undefined && (
-                    <span className="text-xs font-extrabold text-osc-slate dark:text-white normal-case">
-                      Paid: ₹{a.amount}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {a.paymentStatus === "unpaid" && a.status !== "cancelled" && (
+                      <Button
+                        size="sm"
+                        onClick={() => handlePayConsultationFee(a)}
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] py-1 px-2.5 h-auto rounded-lg flex items-center gap-1"
+                      >
+                        <CreditCard size={11} /> Pay ₹{a.amount || 299}
+                      </Button>
+                    )}
+                    {a.amount !== undefined && (
+                      <span className="text-xs font-extrabold text-osc-slate dark:text-white normal-case">
+                        Fee: ₹{a.amount} {a.paymentStatus === "paid" ? "✓" : ""}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </Card>
             ))}

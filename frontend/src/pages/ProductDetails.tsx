@@ -273,6 +273,19 @@ const ProductDetails = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Payment Methods Available Banner */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50/70 to-indigo-50/70 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-100/60 dark:border-blue-900/30 space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-green-500" />
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    Payment Options: Online UPI / Cards & Cash on Delivery (COD)
+                  </p>
+                </div>
+                <p className="text-[11px] text-gray-500">
+                  Instant secure payment via Razorpay (GPay, PhonePe, Cards) or pay upon doorstep arrival. 7 Days Replacement guaranteed.
+                </p>
+              </div>
             </div>
 
           </div>

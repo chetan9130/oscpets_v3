@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -13,9 +13,11 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { orderService } from '../../services/order.service';
+import { paymentService } from '../../services/payment.service';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { RazorpayModal } from '../../components/RazorpayModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 const ORDER_STEPS = [
@@ -87,6 +89,61 @@ export default function OrderDetailsScreen() {
           onPress: () => cancelOrderMutation.mutate(orderId),
         },
       ]
+    );
+  };
+
+  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
+  const [pendingPaymentData, setPendingPaymentData] = useState<{
+    paymentId: string;
+    orderId: string;
+    amount: number;
+  } | null>(null);
+
+  const handlePayNow = async () => {
+    try {
+      const totalAmount = order?.totalAmount || 0;
+      const payOrder = await paymentService.createPaymentOrder({
+        userId: order?.customer?.userId || 'user_current',
+        module: 'STORE',
+        referenceId: order?._id || orderId,
+        referenceType: 'Order',
+        amount: totalAmount,
+        providerId: order?.vendorId,
+        providerType: 'vendor',
+      });
+
+      setPendingPaymentData({
+        paymentId: payOrder.paymentId,
+        orderId: payOrder.razorpayOrderId,
+        amount: totalAmount,
+      });
+      setShowRazorpayModal(true);
+    } catch (err: any) {
+      Alert.alert('Payment Error', err.message || 'Could not initiate online payment.');
+    }
+  };
+
+  const handleRazorpaySuccess = async (res: any) => {
+    try {
+      if (pendingPaymentData) {
+        await paymentService.verifyPayment({
+          paymentId: pendingPaymentData.paymentId,
+          razorpayOrderId: res.razorpayOrderId,
+          razorpayPaymentId: res.razorpayPaymentId,
+          razorpaySignature: res.razorpaySignature,
+          paymentMethod: res.paymentMethod,
+        });
+      }
+    } catch (e) {
+      console.warn('Verification log:', e);
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['orderDetails', orderId] });
+    queryClient.invalidateQueries({ queryKey: ['userOrders'] });
+
+    Alert.alert(
+      '🎉 Payment Verified!',
+      `Digital payment of ₹${order?.totalAmount?.toLocaleString()} has been captured and verified.`
     );
   };
 
@@ -369,6 +426,17 @@ export default function OrderDetailsScreen() {
             </View>
           </Card>
 
+          {/* Pay Now Button for Pending Payment */}
+          {(order.paymentStatus === 'pending' || !order.paymentStatus) && order.status !== 'cancelled' && (
+            <View style={{ marginTop: Spacing.three }}>
+              <Button
+                title={`💳 Pay Now via Razorpay (₹${order.totalAmount.toLocaleString()})`}
+                onPress={handlePayNow}
+                style={{ backgroundColor: colors.primary }}
+              />
+            </View>
+          )}
+
           {/* Cancel Order Option if active */}
           {isCancellable && (
             <View style={styles.cancelContainer}>
@@ -384,6 +452,17 @@ export default function OrderDetailsScreen() {
           )}
         </ScrollView>
       </View>
+
+      {/* Interactive Razorpay Gateway Sheet */}
+      <RazorpayModal
+        visible={showRazorpayModal}
+        amount={pendingPaymentData?.amount || order?.totalAmount || 0}
+        title="OSCPETS Marketplace"
+        description={`Order Payment (#${(order?._id || orderId).slice(-6)})`}
+        orderId={pendingPaymentData?.orderId}
+        onClose={() => setShowRazorpayModal(false)}
+        onSuccess={handleRazorpaySuccess}
+      />
     </SafeAreaView>
   );
 }

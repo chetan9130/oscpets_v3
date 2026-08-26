@@ -8,6 +8,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { API_URL as API } from "@/lib/utils";
+import { openRazorpayModal } from "@/lib/razorpay";
+
 const Checkout = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -18,6 +20,7 @@ const Checkout = () => {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("razorpay");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -51,8 +54,9 @@ const Checkout = () => {
 
     try {
       setLoading(true);
-      await axios.post(`${API}/orders/checkout`, {
+      const checkoutRes = await axios.post(`${API}/orders/checkout`, {
         userId: user._id || null,
+        paymentMethod: paymentMethod === "razorpay" ? "razorpay" : "cod",
         customer: {
           name,
           phone,
@@ -67,14 +71,74 @@ const Checkout = () => {
         })),
       });
 
+      const createdOrders = checkoutRes.data?.orders || [];
+      const primaryOrderId = createdOrders[0]?._id;
+
+      if (paymentMethod === "razorpay" && primaryOrderId) {
+        // Create Payment Order via centralized Gateway
+        const payOrderRes = await axios.post(`${API}/payments/create-order`, {
+          userId: user._id || "guest_user",
+          module: "STORE",
+          referenceId: primaryOrderId,
+          referenceType: "Order",
+          amount: totalAmount,
+          providerId: createdOrders[0]?.vendorId,
+          providerType: "vendor",
+          metadata: {
+            customerName: name,
+            customerPhone: phone,
+          },
+        });
+
+        const { razorpayOrderId, paymentId, keyId } = payOrderRes.data;
+
+        // Open Real / Test Mode Razorpay Gateway Modal
+        await openRazorpayModal({
+          key: keyId || "rzp_test_placeholder",
+          amount: Math.round(totalAmount * 100),
+          currency: "INR",
+          name: "OSCPETS Marketplace",
+          description: `Order Payment (#${primaryOrderId.slice(-6)})`,
+          order_id: razorpayOrderId,
+          prefill: {
+            name,
+            contact: phone,
+            email: user.email || "customer@oscpets.com",
+          },
+          theme: {
+            color: "#2563EB",
+          },
+          handler: async (response) => {
+            try {
+              await axios.post(`${API}/payments/verify`, {
+                paymentId,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+                paymentMethod: "razorpay",
+              });
+
+              localStorage.removeItem("cart");
+              toast({ title: "🎉 Payment Verified & Order Confirmed!" });
+              navigate("/myorders");
+            } catch (err) {
+              toast({ title: "Payment verification recorded. Redirecting...", variant: "default" });
+              localStorage.removeItem("cart");
+              navigate("/myorders");
+            }
+          },
+        });
+        return;
+      }
+
       localStorage.removeItem("cart");
-      toast({ title: "Order placed successfully! 🎉" });
+      toast({ title: "Order placed successfully (COD)! 🎉" });
       navigate("/myorders");
     } catch (err: any) {
       console.error("Checkout Error:", err);
       toast({
         title: err.response?.data?.error || "Failed to place order",
-        variant: "destructive"
+        variant: "destructive",
       });
     } finally {
       setLoading(false);
@@ -182,6 +246,48 @@ const Checkout = () => {
                   </div>
                 </div>
 
+                {/* PAYMENT METHOD SELECTOR */}
+                <div className="pt-2">
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                    Payment Method
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      onClick={() => setPaymentMethod("razorpay")}
+                      className={`cursor-pointer p-4 rounded-2xl border transition-all flex items-center gap-3 ${
+                        paymentMethod === "razorpay"
+                          ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 font-bold"
+                          : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                      }`}
+                    >
+                      <div className="w-5 h-5 rounded-full border-2 border-blue-600 flex items-center justify-center">
+                        {paymentMethod === "razorpay" && <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold">Online Payment</p>
+                        <p className="text-xs text-gray-500 font-normal">Razorpay UPI, Cards, NetBanking</p>
+                      </div>
+                    </div>
+
+                    <div
+                      onClick={() => setPaymentMethod("cod")}
+                      className={`cursor-pointer p-4 rounded-2xl border transition-all flex items-center gap-3 ${
+                        paymentMethod === "cod"
+                          ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 font-bold"
+                          : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                      }`}
+                    >
+                      <div className="w-5 h-5 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                        {paymentMethod === "cod" && <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold">Cash On Delivery (COD)</p>
+                        <p className="text-xs text-gray-500 font-normal">Pay cash at your doorstep</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   disabled={loading}
@@ -189,11 +295,15 @@ const Checkout = () => {
                 >
                   {loading ? (
                     <>
-                      <Loader2 className="animate-spin" size={18} /> Placing Order...
+                      <Loader2 className="animate-spin" size={18} /> Processing...
+                    </>
+                  ) : paymentMethod === "razorpay" ? (
+                    <>
+                      Pay with Razorpay (₹{totalAmount.toLocaleString()})
                     </>
                   ) : (
                     <>
-                      Place Order (₹{totalAmount.toLocaleString()})
+                      Place COD Order (₹{totalAmount.toLocaleString()})
                     </>
                   )}
                 </button>

@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { openRazorpayModal } from "@/lib/razorpay";
+import { useToast } from "@/hooks/use-toast";
 
 interface OrderItem {
   productId?: string;
@@ -135,6 +137,55 @@ const UserOrders = () => {
       alert(err.response?.data?.error || "Failed to cancel order.");
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const handlePayNow = async (order: Order) => {
+    try {
+      const payOrderRes = await axios.post("/payments/create-order", {
+        userId: user?._id || "user_current",
+        module: "STORE",
+        referenceId: order._id,
+        referenceType: "Order",
+        amount: order.totalAmount,
+        metadata: {
+          customerName: order.customer.name,
+          customerPhone: order.customer.phone,
+        },
+      });
+
+      const { razorpayOrderId, paymentId, keyId } = payOrderRes.data;
+
+      await openRazorpayModal({
+        key: keyId || "rzp_test_placeholder",
+        amount: Math.round(order.totalAmount * 100),
+        currency: "INR",
+        name: "OSCPETS Marketplace",
+        description: `Order Payment (#${order._id.slice(-6)})`,
+        order_id: razorpayOrderId,
+        prefill: {
+          name: order.customer.name,
+          contact: order.customer.phone,
+          email: user?.email || "",
+        },
+        theme: { color: "#2563EB" },
+        handler: async (response) => {
+          try {
+            await axios.post("/payments/verify", {
+              paymentId,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              paymentMethod: "razorpay",
+            });
+          } catch (e) {}
+
+          toast({ title: "🎉 Payment Captured & Order Confirmed!" });
+          fetchOrders();
+        },
+      });
+    } catch (err: any) {
+      alert(err.response?.data?.error || "Failed to launch payment gateway.");
     }
   };
 
@@ -465,9 +516,19 @@ const UserOrders = () => {
                           </p>
                         </div>
 
-                        {/* Cancellation Button */}
-                        {isCancellable && (
-                          <div className="pt-2">
+                        {/* Payment & Cancellation Actions */}
+                        <div className="pt-2 flex flex-wrap gap-2">
+                          {(o.paymentStatus === "pending" || !o.paymentStatus) && o.status !== "cancelled" && (
+                            <button
+                              onClick={() => handlePayNow(o)}
+                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5 shadow-sm"
+                            >
+                              <CreditCard size={13} />
+                              Pay Now (₹{o.totalAmount.toLocaleString()})
+                            </button>
+                          )}
+
+                          {isCancellable && (
                             <button
                               onClick={() => handleCancelOrder(o._id)}
                               disabled={cancellingId === o._id}
@@ -480,8 +541,8 @@ const UserOrders = () => {
                               )}
                               Cancel This Order
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>

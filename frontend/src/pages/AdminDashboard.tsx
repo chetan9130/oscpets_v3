@@ -17,7 +17,10 @@ import {
   X,
   FileCode,
   UserCheck,
-  Truck
+  Truck,
+  IndianRupee,
+  ShieldCheck,
+  AlertCircle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -34,7 +37,7 @@ interface Stats {
 
 const AdminDashboard: React.FC = () => {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<"overview" | "vets" | "agents" | "vendors" | "delivery">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "vets" | "agents" | "vendors" | "delivery" | "financials">("overview");
 
   // State Lists
   const [vets, setVets] = useState<any[]>([]);
@@ -49,6 +52,19 @@ const AdminDashboard: React.FC = () => {
     ordersCount: 0,
     totalRevenue: 0
   });
+
+  // Financials & Settlements State
+  const [financialOverview, setFinancialOverview] = useState({
+    totalGrossRevenue: 0,
+    totalPlatformCommission: 0,
+    totalProviderEarnings: 0,
+    totalRefunded: 0,
+    paidTransactionsCount: 0,
+    recentPayments: [] as any[],
+  });
+  const [settlements, setSettlements] = useState<any[]>([]);
+  const [commissionConfigs, setCommissionConfigs] = useState<any[]>([]);
+  const [editingCommission, setEditingCommission] = useState<any | null>(null);
 
   // Modal / Add Form States
   const [showAddVet, setShowAddVet] = useState(false);
@@ -89,6 +105,22 @@ const AdminDashboard: React.FC = () => {
 
       const dpRes = await axios.get("/delivery-partners");
       setDeliveryPartners(dpRes.data);
+
+      // Load Financials
+      const finRes = await axios.get("/admin/financial-overview").catch(() => ({ data: { overview: {} } }));
+      if (finRes.data?.overview) {
+        setFinancialOverview(finRes.data.overview);
+      }
+
+      const settleRes = await axios.get("/admin/settlements").catch(() => ({ data: { settlements: [] } }));
+      if (settleRes.data?.settlements) {
+        setSettlements(settleRes.data.settlements);
+      }
+
+      const commRes = await axios.get("/admin/commission-configs").catch(() => ({ data: { configs: [] } }));
+      if (commRes.data?.configs) {
+        setCommissionConfigs(commRes.data.configs);
+      }
     } catch (err) {
       console.error("Failed to load admin dashboard data", err);
     }
@@ -260,6 +292,47 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleProcessSettlement = async (settlementId: string) => {
+    try {
+      setLoading(true);
+      await axios.post(`/admin/settlements/${settlementId}/process`, {
+        referenceNumber: "TXN_DISBURSE_" + Date.now(),
+      });
+      toast({ title: "✅ Settlement Disbursed & Ledger Debited!" });
+      loadDashboardData();
+    } catch (err: any) {
+      toast({
+        title: err.response?.data?.error || "Failed to process settlement",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveCommissionConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCommission) return;
+    try {
+      setLoading(true);
+      await axios.put(`/admin/commission-configs/${editingCommission.module}`, {
+        commissionPercentage: Number(editingCommission.commissionPercentage),
+        fixedFee: Number(editingCommission.fixedFee || 0),
+        isActive: Boolean(editingCommission.isActive),
+      });
+      toast({ title: "✅ Platform Commission Rule Updated!" });
+      setEditingCommission(null);
+      loadDashboardData();
+    } catch (err: any) {
+      toast({
+        title: err.response?.data?.error || "Failed to update commission config",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       <Helmet>
@@ -332,6 +405,17 @@ const AdminDashboard: React.FC = () => {
               }`}
             >
               <Truck size={20} /> Delivery
+            </button>
+
+            <button
+              onClick={() => setActiveTab("financials")}
+              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
+                activeTab === "financials"
+                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
+                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
+              }`}
+            >
+              <IndianRupee size={20} /> Financials & Settlements
             </button>
           </nav>
         </div>
@@ -1091,6 +1175,268 @@ const AdminDashboard: React.FC = () => {
                   className="w-full mt-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 transition"
                 >
                   {loading ? "Adding..." : "Add Delivery Partner"}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* FINANCIALS & SETTLEMENTS MANAGEMENT */}
+        {activeTab === "financials" && (
+          <div className="space-y-8 animate-fadeIn pb-12">
+            
+            {/* KPI STATS ROW */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Gross Revenue</p>
+                  <p className="text-2xl font-extrabold text-osc-slate dark:text-white mt-1">
+                    ₹{financialOverview.totalGrossRevenue.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-green-600 font-semibold mt-1">
+                    {financialOverview.paidTransactionsCount} paid transactions
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center font-bold text-xl">
+                  ₹
+                </div>
+              </div>
+
+              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Platform Commission</p>
+                  <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1">
+                    ₹{financialOverview.totalPlatformCommission.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">Direct platform retained fee</p>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center">
+                  <TrendingUp size={24} />
+                </div>
+              </div>
+
+              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Provider Earnings</p>
+                  <p className="text-2xl font-extrabold text-green-600 dark:text-green-400 mt-1">
+                    ₹{financialOverview.totalProviderEarnings.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">In vendor/vet ledgers</p>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-green-50 dark:bg-green-900/30 text-green-600 flex items-center justify-center">
+                  <ShieldCheck size={24} />
+                </div>
+              </div>
+
+              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Refunds & Reversals</p>
+                  <p className="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">
+                    ₹{financialOverview.totalRefunded.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">Reversed to customers</p>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-900/30 text-red-600 flex items-center justify-center">
+                  <AlertCircle size={24} />
+                </div>
+              </div>
+            </div>
+
+            {/* DYNAMIC COMMISSION RULES CONFIGURATION */}
+            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
+              <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-4">
+                <div>
+                  <h3 className="text-lg font-bold">Platform Commission Matrix</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">Manage automated percentage fee or fixed fee by marketplace service</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {commissionConfigs.map((config: any) => (
+                  <div
+                    key={config._id}
+                    className="p-5 rounded-2xl border border-gray-100 dark:border-gray-700 bg-white/50 dark:bg-gray-800/50 space-y-3 relative group"
+                  >
+                    <div className="flex justify-between items-start">
+                      <span className="px-2.5 py-1 text-[11px] font-extrabold rounded-md uppercase bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                        {config.module}
+                      </span>
+                      <button
+                        onClick={() => setEditingCommission(config)}
+                        className="text-xs text-blue-600 font-bold hover:underline"
+                      >
+                        Edit Rule
+                      </button>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-2xl font-black text-osc-slate dark:text-white">
+                        {config.commissionPercentage}%
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        Fixed base fee: ₹{config.fixedFee || 0}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-gray-100 dark:border-gray-750 flex justify-between items-center text-xs">
+                      <span className="text-gray-400 font-medium">Status</span>
+                      <span className={`font-bold ${config.isActive ? "text-green-600" : "text-red-500"}`}>
+                        {config.isActive ? "● Active" : "○ Disabled"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* PROVIDER SETTLEMENT QUEUE */}
+            <div className="glass-card overflow-hidden border border-white/40 dark:border-gray-700/20">
+              <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
+                <div>
+                  <h3 className="text-lg font-bold">Provider Settlement Queue</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">Automated hold period disbursements for Vendors and Veterinarians</p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
+                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Provider</th>
+                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Type</th>
+                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Net Payable</th>
+                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Hold Release</th>
+                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Status</th>
+                      <th className="p-4 font-bold text-gray-500 text-xs uppercase text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {settlements.map((s: any) => (
+                      <tr key={s._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
+                        <td className="p-4 font-semibold text-sm">
+                          {s.providerId?.name || s.providerId?.shopName || s.providerId?._id || "Verified Provider"}
+                        </td>
+                        <td className="p-4">
+                          <span className="px-2 py-0.5 text-xs font-bold rounded-md bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 uppercase">
+                            {s.providerType}
+                          </span>
+                        </td>
+                        <td className="p-4 font-extrabold text-sm text-green-600 dark:text-green-400">
+                          ₹{s.netPayableAmount.toLocaleString()}
+                        </td>
+                        <td className="p-4 text-xs text-gray-500">
+                          {new Date(s.eligibleAt).toLocaleDateString()}
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
+                            s.status === "PAID"
+                              ? "bg-green-50 text-green-600 dark:bg-green-950/20"
+                              : s.status === "ELIGIBLE"
+                              ? "bg-blue-50 text-blue-600 dark:bg-blue-950/20"
+                              : "bg-amber-50 text-amber-600 dark:bg-amber-950/20"
+                          }`}>
+                            {s.status}
+                          </span>
+                        </td>
+                        <td className="p-4 text-right">
+                          {s.status !== "PAID" && (
+                            <button
+                              onClick={() => handleProcessSettlement(s._id)}
+                              disabled={loading}
+                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
+                            >
+                              Process Payout
+                            </button>
+                          )}
+                          {s.status === "PAID" && (
+                            <span className="text-xs text-gray-400 font-semibold">Disbursed ✓</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {settlements.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-10 text-center text-gray-400 text-sm">
+                          No settlements currently in queue.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        )}
+
+        {/* EDIT COMMISSION MODAL */}
+        {editingCommission && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-6 space-y-5">
+              <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-700 pb-3">
+                <h3 className="text-lg font-bold">Edit Commission Rule: {editingCommission.module}</h3>
+                <button
+                  onClick={() => setEditingCommission(null)}
+                  className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveCommissionConfig} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                    Commission Percentage (%)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    max={100}
+                    required
+                    value={editingCommission.commissionPercentage}
+                    onChange={(e) =>
+                      setEditingCommission({ ...editingCommission, commissionPercentage: e.target.value })
+                    }
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                    Fixed Transaction Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingCommission.fixedFee || 0}
+                    onChange={(e) =>
+                      setEditingCommission({ ...editingCommission, fixedFee: e.target.value })
+                    }
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <input
+                    type="checkbox"
+                    id="isActive"
+                    checked={editingCommission.isActive}
+                    onChange={(e) =>
+                      setEditingCommission({ ...editingCommission, isActive: e.target.checked })
+                    }
+                    className="rounded text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="isActive" className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    Rule is Active
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition mt-4"
+                >
+                  Save Changes
                 </button>
               </form>
             </div>

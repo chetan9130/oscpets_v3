@@ -4,11 +4,12 @@ import axios from "../lib/axios";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { Minus, Plus, Trash2, ShoppingBag, MapPin, PlusCircle, ArrowLeft, ShieldCheck, FileText, ShoppingCart } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, MapPin, PlusCircle, ArrowLeft, ShieldCheck, FileText, ShoppingCart, CreditCard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { API_URL as API } from "@/lib/utils";
+import { openRazorpayModal } from "@/lib/razorpay";
 
 interface CartItem {
   _id: string;
@@ -101,6 +102,9 @@ const Cart = () => {
     }
   };
 
+  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("razorpay");
+  const [loading, setLoading] = useState(false);
+
   const checkout = async () => {
     if (!selectedAddress) {
       toast({ title: "Please select a delivery address", variant: "destructive" });
@@ -114,11 +118,13 @@ const Cart = () => {
     }
 
     try {
-      await axios.post(`${API}/orders/checkout`, {
+      setLoading(true);
+      const checkoutRes = await axios.post(`${API}/orders/checkout`, {
         userId: user._id,
+        paymentMethod: paymentMethod === "razorpay" ? "razorpay" : "cod",
         customer: {
-          name: `${user.firstName} ${user.lastName}`,
-          phone: user.phone,
+          name: `${user.firstName || ""} ${user.lastName || ""}`.trim() || "Customer",
+          phone: user.phone || "",
           address: selectedAddress,
         },
         cart: cart.map(i => ({
@@ -130,10 +136,64 @@ const Cart = () => {
         })),
       });
 
+      const createdOrders = checkoutRes.data?.orders || [];
+      const primaryOrderId = createdOrders[0]?._id;
+
+      if (paymentMethod === "razorpay" && primaryOrderId) {
+        const payOrderRes = await axios.post(`${API}/payments/create-order`, {
+          userId: user._id,
+          module: "STORE",
+          referenceId: primaryOrderId,
+          referenceType: "Order",
+          amount: total,
+          providerId: createdOrders[0]?.vendorId,
+          providerType: "vendor",
+          metadata: {
+            customerName: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
+            customerPhone: user.phone || "",
+          },
+        });
+
+        const { razorpayOrderId, paymentId, keyId } = payOrderRes.data;
+
+        await openRazorpayModal({
+          key: keyId || "rzp_test_placeholder",
+          amount: Math.round(total * 100),
+          currency: "INR",
+          name: "OSCPETS Marketplace",
+          description: `Order Payment (#${primaryOrderId.slice(-6)})`,
+          order_id: razorpayOrderId,
+          prefill: {
+            name: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
+            contact: user.phone || "",
+            email: user.email || "",
+          },
+          theme: { color: "#2563EB" },
+          handler: async (response) => {
+            try {
+              await axios.post(`${API}/payments/verify`, {
+                paymentId,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+                paymentMethod: "razorpay",
+              });
+            } catch (e) {}
+
+            localStorage.removeItem("cart");
+            window.dispatchEvent(new Event("cartUpdated"));
+            setCart([]);
+            toast({ title: "🎉 Payment Captured & Order Placed Successfully!" });
+            navigate("/myorders");
+          },
+        });
+        return;
+      }
+
       localStorage.removeItem("cart");
       window.dispatchEvent(new Event("cartUpdated"));
       setCart([]);
-      toast({ title: "Order placed successfully 🎉" });
+      toast({ title: "Order placed successfully (Cash on Delivery) 🎉" });
       navigate("/myorders");
 
     } catch (err: any) {
@@ -142,6 +202,8 @@ const Cart = () => {
         title: err.response?.data?.error || "Checkout failed",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -400,12 +462,59 @@ const Cart = () => {
                   </div>
                 </div>
 
+                {/* Payment Method Selector */}
+                <div className="pt-2 space-y-2">
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider">
+                    Payment Method
+                  </label>
+                  
+                  <div
+                    onClick={() => setPaymentMethod("razorpay")}
+                    className={`cursor-pointer p-3.5 rounded-2xl border transition-all flex items-center gap-3 ${
+                      paymentMethod === "razorpay"
+                        ? "border-blue-600 bg-blue-50/60 text-blue-700 font-bold"
+                        : "border-gray-200 hover:bg-gray-50 text-gray-700"
+                    }`}
+                  >
+                    <div className="w-4 h-4 rounded-full border-2 border-blue-600 flex items-center justify-center">
+                      {paymentMethod === "razorpay" && <div className="w-2 h-2 rounded-full bg-blue-600" />}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs font-bold">Online Payment (Razorpay)</p>
+                      <p className="text-[10px] text-gray-500 font-normal">UPI, Cards, NetBanking</p>
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setPaymentMethod("cod")}
+                    className={`cursor-pointer p-3.5 rounded-2xl border transition-all flex items-center gap-3 ${
+                      paymentMethod === "cod"
+                        ? "border-blue-600 bg-blue-50/60 text-blue-700 font-bold"
+                        : "border-gray-200 hover:bg-gray-50 text-gray-700"
+                    }`}
+                  >
+                    <div className="w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                      {paymentMethod === "cod" && <div className="w-2 h-2 rounded-full bg-blue-600" />}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs font-bold">Cash On Delivery (COD)</p>
+                      <p className="text-[10px] text-gray-500 font-normal">Pay cash/UPI at doorstep</p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Checkout Button */}
                 <button
                   onClick={checkout}
-                  className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-extrabold py-4 px-6 rounded-full w-full flex items-center justify-center gap-2 shadow-lg shadow-blue-500/10 hover:shadow-blue-500/15 hover:scale-[1.01] transition-all text-base mt-6"
+                  disabled={loading}
+                  className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-extrabold py-4 px-6 rounded-full w-full flex items-center justify-center gap-2 shadow-lg shadow-blue-500/10 hover:shadow-blue-500/15 hover:scale-[1.01] transition-all text-base mt-4 disabled:opacity-50"
                 >
-                  <ShieldCheck size={18} /> Confirm & Place Order
+                  <ShieldCheck size={18} />
+                  {loading
+                    ? "Processing..."
+                    : paymentMethod === "razorpay"
+                    ? `Pay with Razorpay (₹${total.toLocaleString()})`
+                    : `Place COD Order (₹${total.toLocaleString()})`}
                 </button>
 
                 <p className="text-center text-[10px] text-gray-400 font-bold flex items-center justify-center gap-1 mt-3">

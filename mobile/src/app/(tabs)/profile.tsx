@@ -7,6 +7,7 @@ import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { Card } from '../../components/ui/Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { notificationService } from '../../services/notification.service';
+import { paymentService } from '../../services/payment.service';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function ProfileScreen() {
       }
     } else {
       Alert.alert(
-        'Log Out',
+        'Confirm Log Out',
         'Are you sure you want to log out of your OSCPETS account?',
         [
           { text: 'Cancel', style: 'cancel' },
@@ -42,6 +43,23 @@ export default function ProfileScreen() {
           },
         ]
       );
+    }
+  };
+
+  const handleViewPayments = async () => {
+    if (!user?._id) return;
+    try {
+      const payments = await paymentService.getUserPayments(user._id);
+      if (!payments || payments.length === 0) {
+        Alert.alert('Payment History', 'No past payment transactions found on this account.');
+      } else {
+        const summary = payments.slice(0, 5).map(p => 
+          `• [${p.module}] ₹${p.grossAmount} - ${p.status.toUpperCase()} (${new Date(p.createdAt).toLocaleDateString()})`
+        ).join('\n');
+        Alert.alert('Recent Razorpay Payments', summary);
+      }
+    } catch (err: any) {
+      Alert.alert('Payments', 'Could not load payment records.');
     }
   };
 
@@ -142,6 +160,17 @@ export default function ProfileScreen() {
             <View style={styles.menuLeft}>
               <Ionicons name="cube-outline" size={18} color={colors.primary} />
               <Text style={[styles.menuText, { color: colors.text }]}>My Order History</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleViewPayments}
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
+          >
+            <View style={styles.menuLeft}>
+              <Ionicons name="card-outline" size={18} color={colors.primary} />
+              <Text style={[styles.menuText, { color: colors.text }]}>My Payments & Transactions</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
           </TouchableOpacity>

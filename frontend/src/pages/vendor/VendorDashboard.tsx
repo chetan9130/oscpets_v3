@@ -22,7 +22,7 @@ import { API_URL as API_BASE, formatImageUrl } from "@/lib/utils";
 const VendorDashboard: React.FC = () => {
   const { toast } = useToast();
   const [vendor, setVendor] = useState<any>(null);
-  const [activeSubTab, setActiveSubTab] = useState<"products" | "orders">("products");
+  const [activeSubTab, setActiveSubTab] = useState<"products" | "orders" | "financials">("products");
 
   // State lists
   const [products, setProducts] = useState<any[]>([]);
@@ -33,6 +33,14 @@ const VendorDashboard: React.FC = () => {
     totalCustomers: 0,
     totalRevenue: 0
   });
+
+  const [ledgerSummary, setLedgerSummary] = useState({
+    availableBalance: 0,
+    pendingHold: 0,
+    totalSettled: 0,
+    totalEarned: 0,
+  });
+  const [ledgerEntries, setLedgerEntries] = useState<any[]>([]);
 
   // Modal controls
   const [showAddProduct, setShowAddProduct] = useState(false);
@@ -73,6 +81,17 @@ const VendorDashboard: React.FC = () => {
       // Load orders
       const ordersRes = await axios.get(`/orders/vendor/${vendor._id}`);
       setOrders(ordersRes.data);
+
+      // Load Financial Ledger & Balance
+      const balanceRes = await axios.get(`/payments/balance/vendor/${vendor._id}`).catch(() => ({ data: { balance: {} } }));
+      if (balanceRes.data?.balance) {
+        setLedgerSummary(balanceRes.data.balance);
+      }
+
+      const ledgerRes = await axios.get(`/payments/ledger/vendor/${vendor._id}`).catch(() => ({ data: { entries: [] } }));
+      if (ledgerRes.data?.entries) {
+        setLedgerEntries(ledgerRes.data.entries);
+      }
     } catch (err) {
       console.error("Failed to load vendor dashboard details", err);
     }
@@ -298,6 +317,16 @@ const VendorDashboard: React.FC = () => {
           >
             Incoming Orders ({orders.length})
           </button>
+          <button
+            onClick={() => setActiveSubTab("financials")}
+            className={`pb-3 font-bold text-sm transition-all border-b-2 ${
+              activeSubTab === "financials"
+                ? "border-osc-blue text-osc-blue"
+                : "border-transparent text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            Financials & Settlements
+          </button>
         </div>
 
         {/* PRODUCTS LIST */}
@@ -469,6 +498,97 @@ const VendorDashboard: React.FC = () => {
                   {orders.length === 0 && (
                     <tr>
                       <td colSpan={7} className="p-12 text-center text-gray-400 font-semibold">No incoming orders found.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* FINANCIALS & SETTLEMENTS */}
+        {activeSubTab === "financials" && (
+          <div className="glass-card p-6 md:p-8 border border-white/40 dark:border-gray-700/20 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 dark:border-gray-800 pb-4">
+              <div>
+                <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                  <TrendingUp className="text-osc-blue" size={20} /> Vendor Earnings & Ledger Balance
+                </h2>
+                <p className="text-xs text-gray-400 mt-1">Immutable transaction ledger with automated platform commission & disbursements</p>
+              </div>
+              
+              <div className="flex items-center gap-4">
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-gray-400 block">Available Balance</span>
+                  <span className="text-xl font-black text-green-600 dark:text-green-400">
+                    ₹{(ledgerSummary.availableBalance || 0).toLocaleString()}
+                  </span>
+                </div>
+                <div className="h-8 w-px bg-gray-200 dark:bg-gray-700" />
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-gray-400 block">Hold Queue</span>
+                  <span className="text-xl font-black text-amber-600 dark:text-amber-400">
+                    ₹{(ledgerSummary.pendingHold || 0).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 dark:border-gray-800 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                    <th className="pb-3">Entry / Type</th>
+                    <th className="pb-3">Gross Amount</th>
+                    <th className="pb-3">Platform Fee</th>
+                    <th className="pb-3">Net Credit</th>
+                    <th className="pb-3">Balance After</th>
+                    <th className="pb-3">Date</th>
+                    <th className="pb-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+                  {ledgerEntries.map((entry: any) => (
+                    <tr key={entry._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                      <td className="py-3.5">
+                        <p className="font-bold text-slate-800 dark:text-slate-200 uppercase text-[11px]">
+                          {entry.type}
+                        </p>
+                        <p className="text-[10px] text-gray-400 font-mono">{entry.referenceId || "Store Sale"}</p>
+                      </td>
+                      <td className="py-3.5 font-semibold text-gray-600 dark:text-gray-300">
+                        ₹{entry.grossAmount?.toLocaleString() || 0}
+                      </td>
+                      <td className="py-3.5 text-red-500 font-semibold">
+                        -₹{entry.platformFee?.toLocaleString() || 0}
+                      </td>
+                      <td className="py-3.5 font-extrabold text-sm text-green-600 dark:text-green-400">
+                        ₹{entry.netAmount?.toLocaleString()}
+                      </td>
+                      <td className="py-3.5 font-mono text-gray-600 dark:text-gray-300 font-semibold">
+                        ₹{entry.balanceAfter?.toLocaleString()}
+                      </td>
+                      <td className="py-3.5 text-gray-500 text-[11px]">
+                        {new Date(entry.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-3.5 text-right">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                          entry.status === "CONFIRMED"
+                            ? "bg-green-50 text-green-600 dark:bg-green-950/20"
+                            : entry.status === "HOLD"
+                            ? "bg-amber-50 text-amber-600 dark:bg-amber-950/20"
+                            : "bg-blue-50 text-blue-600 dark:bg-blue-950/20"
+                        }`}>
+                          {entry.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {ledgerEntries.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-gray-400 text-xs font-semibold">
+                        No ledger transactions yet. Earnings from fulfilled store orders will appear here automatically.
+                      </td>
                     </tr>
                   )}
                 </tbody>
