@@ -103,8 +103,18 @@ router.post("/orders/checkout", async (req, res) => {
             referenceType: "Order",
             metadata: {
               orderId: order._id,
+              orderNumber: order.trackingNumber,
               trackingNumber: order.trackingNumber,
               totalAmount,
+              amount: totalAmount,
+              items: items.map((itm) => ({
+                name: itm.name || itm.title || "Pet Product",
+                image: itm.image || itm.img || (itm.product && itm.product.image) || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=150",
+                price: itm.price || 0,
+                quantity: itm.quantity || itm.qty || 1,
+              })),
+              shippingAddress: order.shippingAddress || customer?.address,
+              paymentMethod: order.paymentMethod,
               itemsCount: items.length,
             },
             channels: ["in-app", "socket", "push", "email"],

@@ -1,21 +1,29 @@
-# OSCPETS V2 — Firebase Push Notifications for Web + Expo Mobile
+# OSCPETS V2 — Firebase Phone OTP with Free Development Test Mode
 
-Implement a complete, centralized **Firebase push notification system** for the existing OSCPETS v2 monorepo.
+Implement a secure, environment-aware phone OTP authentication system for the existing OSCPETS v2 monorepo.
 
-The system must send notifications to:
+The goal is:
 
-1. 🌐 React/Vite Web App
-2. 📱 Expo React Native Mobile App
+* Development/testing → **₹0 SMS cost**
+* Production → **real phone OTP**
+* Use **Firebase Authentication Phone Number** as the OTP provider.
+* Use Firebase's configured **test phone numbers** during development.
+* Do NOT create a custom SMS/OTP provider for development.
+* Do NOT send real SMS when the application is running in development/test mode.
 
-Use **Firebase Cloud Messaging (FCM)** as the push notification infrastructure and **Firebase Admin SDK** on the Node.js backend.
+Existing architecture:
 
-Do not create separate notification logic for every module.
+```text
+backend/    → Node.js + Express + MongoDB
+frontend/   → React + Vite + TypeScript
+mobile/     → Expo + React Native
+```
 
 ---
 
-# 1. FIRST — INSPECT THE EXISTING PROJECT
+# 1. FIRST INSPECT THE EXISTING AUTHENTICATION
 
-Before modifying anything, inspect the existing:
+Before changing anything, inspect:
 
 ```text
 backend/
@@ -26,124 +34,117 @@ mobile/
 Search for:
 
 ```text
-notification
-notifications
+auth
+authentication
+login
+signup
+register
+phone
+mobile
+OTP
+otp
 firebase
 firebase-admin
-expo-notifications
-push
-FCM
-device token
-socket
-websocket
-email
-Nodemailer
+JWT
+token
+session
+User
 ```
 
 Also inspect:
 
-* User model
-* Authentication
-* Role system
-* Existing notification model
-* Existing notification controller
-* Existing notification routes
+* Existing User model
+* Existing authentication middleware
+* Existing JWT/session implementation
 * Existing Firebase configuration
-* Existing Expo notification implementation
-* Existing WebSocket/Socket.IO implementation
-* Existing order events
-* Existing appointment events
-* Existing payment events
-* Existing delivery events
+* Existing email authentication
+* Existing mobile authentication
+* Existing web authentication
+* Existing role selection
+* Existing password reset
+* Existing phone-number fields
 
-If notification functionality already exists, **extend/refactor it instead of creating duplicate systems**.
+DO NOT replace the existing authentication system blindly.
 
----
-
-# 2. TARGET ARCHITECTURE
-
-Implement this architecture:
-
-```text
-                         OSCPETS BACKEND
-                               │
-                      Notification Service
-                               │
-                       Firebase Admin SDK
-                               │
-                 ┌─────────────┴─────────────┐
-                 ▼                           ▼
-          📱 Expo Mobile                🌐 Web App
-          FCM / Push                   Firebase FCM
-                 │                           │
-                 └─────────────┬─────────────┘
-                               ▼
-                       User Device/Browser
-```
-
-The backend should be the source of truth for notification generation.
-
-Business controllers should emit notification events rather than implementing Firebase logic directly.
+Extend the existing system and preserve backward compatibility.
 
 ---
 
-# 3. CENTRAL NOTIFICATION SERVICE
+# 2. TARGET OTP ARCHITECTURE
 
-Create or refactor the notification system into something similar to:
-
-```text
-backend/services/notification/
-├── notification.service.js
-├── firebase.service.js
-├── notification-events.js
-└── notification-templates.js
-```
-
-Adapt this to the existing project structure if necessary.
-
-The central service should expose functions similar to:
+Implement:
 
 ```text
-sendNotification()
-sendToUser()
-sendToDevices()
-sendToRole()
-sendMultichannelNotification()
+                 OSCPETS AUTH
+                     │
+                     ▼
+              Phone OTP Service
+                     │
+          ┌──────────┴──────────┐
+          ▼                     ▼
+   DEVELOPMENT              PRODUCTION
+          │                     │
+ Firebase Test Numbers    Firebase Phone Auth
+          │                     │
+      No SMS cost             Real SMS
+          │                     │
+          └──────────┬──────────┘
+                     ▼
+              OSCPETS Backend
+                     │
+                     ▼
+                  User
 ```
-
-Example:
-
-```js
-await notificationService.sendToUser({
-  userId,
-  type: "ORDER_PLACED",
-  title: "🛒 Order Placed Successfully",
-  message: `Your order #${orderNumber} has been placed.`,
-  data: {
-    orderId: String(orderId),
-  },
-});
-```
-
-Controllers should NOT directly call Firebase Admin SDK.
 
 ---
 
-# 4. FIREBASE ADMIN SDK — BACKEND
+# 3. ENVIRONMENT CONFIGURATION
 
-Use the existing Firebase Admin configuration if already present.
+Add/update `.env.example`.
 
-If not, install/configure:
+Development:
 
-```bash
-npm install firebase-admin
+```env
+APP_ENV=development
+OTP_PROVIDER=firebase
+OTP_TEST_MODE=true
 ```
 
-Create a secure Firebase Admin configuration.
+Production:
 
-Use environment variables.
+```env
+APP_ENV=production
+OTP_PROVIDER=firebase
+OTP_TEST_MODE=false
+```
 
-Example:
+Never commit actual Firebase secrets.
+
+---
+
+# 4. FIREBASE CLIENT CONFIGURATION
+
+Inspect the existing Firebase configuration.
+
+If the frontend/mobile already initializes Firebase, reuse it.
+
+If not, configure Firebase Client SDK where appropriate.
+
+Do not duplicate Firebase initialization.
+
+For web, use the existing Vite environment-variable convention.
+
+For mobile, use the existing Expo/EAS configuration.
+
+---
+
+# 5. FIREBASE ADMIN CONFIGURATION
+
+Inspect the backend Firebase Admin configuration.
+
+If it already exists, reuse it.
+
+If not, configure:
 
 ```env
 FIREBASE_PROJECT_ID=
@@ -151,1104 +152,663 @@ FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
 ```
 
-Handle the private key correctly when loaded from environment variables, including escaped newlines.
+Firebase Admin credentials must remain backend-only.
 
-Never expose Firebase Admin credentials to:
+Never expose:
 
 ```text
-frontend
-mobile
-public Git repository
-client-side JavaScript
+FIREBASE_PRIVATE_KEY
+FIREBASE_CLIENT_EMAIL
 ```
+
+to React or Expo.
 
 ---
 
-# 5. FIREBASE WEB APP
+# 6. DEVELOPMENT TEST PHONE NUMBERS
 
-Configure Firebase Cloud Messaging for the React/Vite frontend.
+The development authentication flow must support Firebase's test phone numbers.
 
-Use the Firebase client SDK.
+DO NOT create a real SMS API call for configured Firebase test numbers.
 
-Install the required Firebase package:
-
-```bash
-npm install firebase
-```
-
-Create something similar to:
+Example development configuration:
 
 ```text
-frontend/src/firebase/
-├── config.ts
-├── messaging.ts
-└── firebase-messaging-sw.js
+Phone:
++91 9999999999
+
+Test OTP:
+123456
 ```
 
-Adapt to the existing frontend structure.
+The actual number and OTP must be configured in Firebase Console.
 
-The browser should:
-
-1. Initialize Firebase.
-2. Request notification permission.
-3. Register the Firebase messaging service worker.
-4. Obtain the FCM registration token.
-5. Send the token to the OSCPETS backend.
-6. Listen for foreground messages.
-7. Display notifications.
-8. Handle notification clicks.
-9. Navigate to the relevant OSCPETS page.
-
-Example navigation:
-
-```text
-ORDER_PLACED
-→ /orders/:orderId
-
-PAYMENT_SUCCESS
-→ /payments/:paymentId
-
-APPOINTMENT_CONFIRMED
-→ /appointments/:appointmentId
-
-PRESCRIPTION_AVAILABLE
-→ /prescriptions/:prescriptionId
-```
-
-Do not hard-code routes if equivalent existing routes already exist.
+Do not hard-code real test credentials in source code.
 
 ---
 
-# 6. WEB SERVICE WORKER
+# 7. OTP SERVICE
 
-Create/configure the Firebase Messaging service worker required for background web push.
-
-It must handle:
+Create/reuse a centralized authentication service such as:
 
 ```text
-Background notification
-Notification click
-Notification data
+backend/services/auth/
+├── auth.service.js
+└── otp.service.js
 ```
 
-When the user clicks a notification:
+Implement functions such as:
 
 ```text
-Notification
-     ↓
-Service Worker
-     ↓
-Open existing OSCPETS tab
-     ↓
-Navigate to relevant page
+sendPhoneOtp()
+verifyPhoneOtp()
+linkPhoneNumber()
 ```
 
-Avoid opening duplicate tabs unnecessarily.
+The implementation must respect:
+
+```env
+OTP_TEST_MODE=true
+```
+
+for development.
+
+Do not implement a custom plaintext OTP database unless the existing architecture absolutely requires it.
+
+Firebase should remain responsible for OTP verification.
 
 ---
 
-# 7. WEB FCM TOKEN REGISTRATION
+# 8. WEB PHONE OTP FLOW
 
-After successful authentication on the web:
-
-```text
-User Login
-   ↓
-Request Notification Permission
-   ↓
-Get FCM Token
-   ↓
-POST token to backend
-```
-
-Create/reuse an API such as:
+Implement:
 
 ```text
-POST /api/notifications/register-device
+User enters phone number
+        ↓
+Firebase Phone Authentication
+        ↓
+reCAPTCHA / appropriate Firebase web verification
+        ↓
+Firebase sends OTP
+        ↓
+User enters OTP
+        ↓
+Firebase verifies OTP
+        ↓
+Firebase ID Token
+        ↓
+Send ID Token to OSCPETS Backend
+        ↓
+Backend verifies Firebase ID Token
+        ↓
+Find/create OSCPETS User
+        ↓
+Create existing OSCPETS session/JWT
+        ↓
+Login successful
 ```
 
-Payload:
+Do not trust a phone number sent separately by the client.
 
-```json
-{
-  "token": "FCM_TOKEN",
-  "platform": "web"
-}
-```
-
-Do not send Firebase Admin credentials.
+Use the verified Firebase identity/token.
 
 ---
 
-# 8. EXPO MOBILE NOTIFICATIONS
+# 9. MOBILE PHONE OTP FLOW
 
-Inspect the existing Expo setup before modifying it.
+Inspect the Expo configuration first.
 
-Determine whether the project currently uses:
+Determine whether the app currently runs through:
 
 ```text
 Expo Go
 Development Build
 EAS Build
-Bare React Native
 ```
 
-Do not add native Firebase packages blindly.
+Use the Firebase Phone Authentication method compatible with the existing Expo architecture.
 
-Use the notification approach compatible with the existing Expo architecture.
+Do NOT install incompatible native Firebase packages blindly.
 
-If the project already uses `expo-notifications`, preserve and extend it.
+Flow:
 
-The mobile app must:
-
-1. Request notification permission.
-2. Register for push notifications.
-3. Obtain the appropriate device push token.
-4. Register the token with the backend.
-5. Receive foreground notifications.
-6. Receive background notifications.
-7. Handle notification taps.
-8. Navigate to the correct screen.
+```text
+User enters phone number
+        ↓
+Firebase Phone Authentication
+        ↓
+OTP
+        ↓
+User enters OTP
+        ↓
+Firebase verifies
+        ↓
+Firebase ID Token
+        ↓
+Send ID Token to OSCPETS Backend
+        ↓
+Backend verifies Firebase token
+        ↓
+Find/create User
+        ↓
+Existing OSCPETS authentication/session
+```
 
 ---
 
-# 9. MOBILE TOKEN REGISTRATION
+# 10. BACKEND TOKEN VERIFICATION
 
-After login:
-
-```text
-Mobile Login
-    ↓
-Request Push Permission
-    ↓
-Get Push/FCM Token
-    ↓
-Send Token to Backend
-```
-
-API:
+Create/reuse a secure endpoint:
 
 ```text
-POST /api/notifications/register-device
+POST /api/auth/firebase/phone
 ```
 
-Payload:
+Request:
 
 ```json
 {
-  "token": "DEVICE_TOKEN",
-  "platform": "android",
-  "deviceId": "DEVICE_IDENTIFIER"
+  "idToken": "FIREBASE_ID_TOKEN"
 }
 ```
 
-Also support:
+Backend:
 
 ```text
-ios
-android
+Firebase Admin
+      ↓
+verifyIdToken()
+      ↓
+Extract Firebase UID
+      ↓
+Extract verified phone number
+      ↓
+Find/create OSCPETS User
+      ↓
+Generate existing OSCPETS auth token/session
 ```
 
-Do not assume one user has only one device.
-
----
-
-# 10. DEVICE TOKEN MODEL
-
-Create or improve a centralized `DeviceToken` model.
-
-Recommended fields:
-
-```text
-userId
-token
-platform
-provider
-deviceId
-isActive
-lastUsedAt
-createdAt
-updatedAt
-```
-
-Example:
-
-```text
-userId: USER123
-platform: web
-provider: firebase
-token: FCM_TOKEN
-isActive: true
-```
-
-A user can have:
-
-```text
-Android token
-iOS token
-Chrome token
-Edge token
-```
-
-Do not overwrite one token when another device logs in.
-
-Use unique indexes where appropriate.
-
----
-
-# 11. REMOVE INVALID TOKENS
-
-When Firebase returns token errors such as:
-
-```text
-registration-token-not-registered
-invalid-registration-token
-```
-
-mark the token:
-
-```text
-isActive = false
-```
-
-Do not repeatedly attempt to send to invalid tokens.
-
----
-
-# 12. NOTIFICATION MODEL
-
-Create or reuse a `Notification` model.
-
-Recommended fields:
-
-```text
-recipientId
-recipientRole
-
-type
-category
-
-title
-message
-
-data
-
-channels
-
-read
-readAt
-
-createdAt
-updatedAt
-```
-
-Example:
+Never accept:
 
 ```json
 {
-  "recipientId": "USER123",
-  "type": "ORDER_PLACED",
-  "category": "ORDER",
-  "title": "🛒 Order Placed Successfully",
-  "message": "Your order #OSCP-1024 has been placed successfully.",
-  "data": {
-    "orderId": "ORDER123"
-  },
-  "channels": {
-    "push": true,
-    "web": true,
-    "email": false
-  },
-  "read": false
+  "phone": "+919999999999",
+  "verified": true
 }
 ```
 
-Every notification must be stored in MongoDB so users can see notification history even if they were offline.
+as proof of authentication.
+
+The Firebase ID token must be verified server-side.
 
 ---
 
-# 13. NOTIFICATION EVENT SYSTEM
+# 11. USER MODEL
 
-Create centralized notification event constants.
+Inspect the existing User model.
 
-Examples:
+If phone fields don't exist, add appropriate fields such as:
 
 ```text
-ORDER_PLACED
-ORDER_CONFIRMED
-ORDER_PACKED
-ORDER_SHIPPED
-ORDER_OUT_FOR_DELIVERY
-ORDER_DELIVERED
-ORDER_CANCELLED
-
-PAYMENT_INITIATED
-PAYMENT_SUCCESS
-PAYMENT_FAILED
-REFUND_INITIATED
-REFUND_COMPLETED
-
-APPOINTMENT_BOOKED
-APPOINTMENT_CONFIRMED
-APPOINTMENT_CANCELLED
-APPOINTMENT_REMINDER
-APPOINTMENT_STARTING
-
-CONSULTATION_READY
-CONSULTATION_STARTED
-CONSULTATION_COMPLETED
-PRESCRIPTION_AVAILABLE
-
-ADOPTION_REQUEST_RECEIVED
-ADOPTION_REQUEST_ACCEPTED
-ADOPTION_REQUEST_REJECTED
-
-BREEDING_REQUEST_RECEIVED
-BREEDING_REQUEST_ACCEPTED
-
-DELIVERY_ASSIGNED
-DELIVERY_PICKUP
-DELIVERY_OUT_FOR_DELIVERY
-DELIVERY_COMPLETED
-
-SETTLEMENT_ELIGIBLE
-SETTLEMENT_COMPLETED
-SETTLEMENT_FAILED
+phoneNumber
+phoneNumberVerified
+firebaseUid
 ```
 
-Use constants/enums rather than arbitrary strings throughout controllers.
+Use unique indexes carefully.
+
+Do not create duplicate users when the same Firebase phone identity logs in repeatedly.
+
+Recommended identity logic:
+
+```text
+Firebase UID
+      ↓
+Existing User?
+   ├── YES → Login
+   └── NO
+       ↓
+Verified phone number
+       ↓
+Existing matching user?
+   ├── YES → Link Firebase identity
+   └── NO → Create User
+```
+
+Do not merge accounts automatically if the existing email/user identity creates an ambiguity.
+
+Handle account-linking safely.
 
 ---
 
-# 14. NOTIFICATION TEMPLATES
+# 12. EXISTING AUTHENTICATION COMPATIBILITY
 
-Create centralized templates.
-
-Example:
+If OSCPETS currently uses:
 
 ```text
-ORDER_PLACED
-
-Title:
-🛒 Order Placed Successfully
-
-Message:
-Your order #{orderNumber} has been placed successfully.
+email/password
+JWT
+Clerk
+Firebase
+sessions
 ```
 
-Payment:
+do not remove it.
+
+Phone authentication should become another supported authentication method.
+
+For example:
 
 ```text
-PAYMENT_SUCCESS
-
-Title:
-💳 Payment Successful
-
-Message:
-Your payment of ₹{amount} was successful.
+Login
+ ├── Email + Password
+ └── Phone + OTP
 ```
 
-Appointment:
+The resulting authenticated user should use the same existing:
 
 ```text
-APPOINTMENT_CONFIRMED
-
-Title:
-🩺 Appointment Confirmed
-
-Message:
-Your appointment with Dr. {vetName} is confirmed for {date}.
+User
+Role
+Authorization
+JWT/session
 ```
 
-Prescription:
-
-```text
-PRESCRIPTION_AVAILABLE
-
-Title:
-💊 Prescription Available
-
-Message:
-Your prescription from Dr. {vetName} is now available.
-```
-
-Delivery:
-
-```text
-DELIVERY_ASSIGNED
-
-Title:
-🚚 Delivery Assigned
-
-Message:
-Your delivery has been assigned to {agentName}.
-```
-
-Keep templates in one place.
+system.
 
 ---
 
-# 15. STORE NOTIFICATIONS
-
-Integrate notifications into the existing store/order flow.
+# 13. DEVELOPMENT MODE
 
 When:
 
-```text
-Order created
+```env
+APP_ENV=development
+OTP_TEST_MODE=true
 ```
 
-send:
+the application should clearly display that it is using Firebase test authentication.
+
+Example development UI:
 
 ```text
-ORDER_PLACED
+Phone Number
+
++91 __________
+
+[ Continue ]
+
+Development Test Mode
+Use a Firebase configured test phone number.
 ```
 
-When payment succeeds:
+Do not expose production credentials.
+
+Do not allow arbitrary bypass OTPs such as:
 
 ```text
-PAYMENT_SUCCESS
+123456
 ```
 
-When vendor accepts/processes:
-
-```text
-ORDER_CONFIRMED
-```
-
-When packed:
-
-```text
-ORDER_PACKED
-```
-
-When shipped:
-
-```text
-ORDER_SHIPPED
-```
-
-When delivery begins:
-
-```text
-ORDER_OUT_FOR_DELIVERY
-```
-
-When delivered:
-
-```text
-ORDER_DELIVERED
-```
-
-When cancelled:
-
-```text
-ORDER_CANCELLED
-```
-
-Notify the appropriate party for each event.
+unless Firebase itself has that number/OTP configured as a test phone number.
 
 ---
 
-# 16. VET NOTIFICATIONS
+# 14. PRODUCTION MODE
 
-Integrate into the existing appointment system.
+When:
 
-Customer receives:
-
-```text
-APPOINTMENT_BOOKED
-APPOINTMENT_CONFIRMED
-APPOINTMENT_REMINDER
-APPOINTMENT_CANCELLED
-CONSULTATION_READY
-PRESCRIPTION_AVAILABLE
+```env
+APP_ENV=production
+OTP_TEST_MODE=false
 ```
 
-Vet receives:
+the application must:
+
+* use real Firebase Phone Authentication
+* send OTP to the actual phone number
+* require Firebase verification
+* verify the Firebase ID token on the backend
+* never accept development test numbers as a bypass
+
+Never ship:
 
 ```text
-NEW_APPOINTMENT
-APPOINTMENT_CANCELLED
-APPOINTMENT_REMINDER
+OTP_TEST_MODE=true
 ```
 
-Do not create duplicate notifications if an event is retried.
+in production.
 
 ---
 
-# 17. VIDEO CONSULTATION
-
-Integrate notifications with the existing WebRTC/Socket system.
-
-Before consultation:
-
-```text
-CONSULTATION_READY
-```
-
-When consultation starts:
-
-```text
-CONSULTATION_STARTED
-```
-
-After completion:
-
-```text
-CONSULTATION_COMPLETED
-```
-
-When prescription is generated:
-
-```text
-PRESCRIPTION_AVAILABLE
-```
-
-Use push notification as a backup to WebSocket communication.
-
-Do not replace existing real-time WebRTC signaling.
-
----
-
-# 18. ADOPTION
+# 15. SECURITY
 
 Implement:
 
-```text
-ADOPTION_REQUEST_RECEIVED
-ADOPTION_REQUEST_ACCEPTED
-ADOPTION_REQUEST_REJECTED
-ADOPTION_MEETING_SCHEDULED
-ADOPTION_COMPLETED
-```
-
-Notify the correct user/provider.
-
----
-
-# 19. BREEDING
-
-Implement:
-
-```text
-BREEDING_MATCH_FOUND
-BREEDING_REQUEST_RECEIVED
-BREEDING_REQUEST_ACCEPTED
-BREEDING_REQUEST_REJECTED
-BREEDING_APPOINTMENT_SCHEDULED
-```
-
----
-
-# 20. DELIVERY
-
-Implement:
-
-```text
-DELIVERY_ASSIGNED
-DELIVERY_PICKUP
-DELIVERY_OUT_FOR_DELIVERY
-DELIVERY_COMPLETED
-DELIVERY_CANCELLED
-```
-
-Customer receives delivery status notifications.
-
-Delivery partner receives assignment notifications.
-
----
-
-# 21. PAYMENT NOTIFICATIONS
-
-Integrate with the centralized Razorpay/payment service.
-
-Events:
-
-```text
-PAYMENT_INITIATED
-PAYMENT_SUCCESS
-PAYMENT_FAILED
-REFUND_INITIATED
-REFUND_COMPLETED
-```
-
-Provider notifications:
-
-```text
-EARNINGS_ADDED
-SETTLEMENT_ELIGIBLE
-SETTLEMENT_COMPLETED
-SETTLEMENT_FAILED
-```
-
-Never send a `PAYMENT_SUCCESS` notification until the backend has securely verified the payment.
-
----
-
-# 22. WEB NOTIFICATION UI
-
-Add a notification bell to the existing web header/navbar.
-
-Display:
-
-```text
-🔔
-```
-
-with unread count.
-
-Clicking it opens:
-
-```text
-Notification dropdown
-```
-
-with:
-
-```text
-Unread
-Read
-Mark all as read
-```
-
-Each notification should be clickable.
-
-Example:
-
-```text
-🛒 Order Placed
-Your order #OSCP-1024 was placed successfully.
-2 min ago
-```
-
-Click:
-
-```text
-→ /orders/ORDER_ID
-```
-
-Use the existing OSCPETS design system.
-
-Do not create a completely unrelated UI.
-
----
-
-# 23. MOBILE NOTIFICATION UI
-
-Use native push notifications for OS-level alerts.
-
-Also create an in-app notification screen:
-
-```text
-Notifications
-────────────────
-
-🛒 Order Placed
-Order #OSCP-1024 placed successfully.
-
-🩺 Appointment Confirmed
-Your appointment is confirmed.
-
-💳 Payment Successful
-Payment completed successfully.
-```
-
-Unread notifications should be visually distinguishable.
-
----
-
-# 24. NOTIFICATION PREFERENCES
-
-Add notification preferences.
-
-Example:
-
-```text
-Order Updates
-Payment Updates
-Appointment Updates
-Delivery Updates
-Prescription Updates
-Marketing
-```
-
-Channels:
-
-```text
-Push
-Web
-Email
-```
-
-Users should be able to disable non-critical notifications.
-
-Critical security/payment notifications may remain mandatory according to the application's business rules.
-
----
-
-# 25. REAL-TIME WEB + FIREBASE
-
-Keep the existing WebSocket functionality.
-
-Use:
-
-```text
-WebSocket
-```
-
-for:
-
-```text
-instant in-app updates
-chat
-live status
-```
-
-Use:
-
-```text
-Firebase FCM
-```
-
-for:
-
-```text
-browser push
-mobile push
-background notifications
-```
-
-Use MongoDB for:
-
-```text
-notification history
-read/unread state
-```
-
-Architecture:
-
-```text
-                    EVENT
-                      │
-                      ▼
-             Notification Service
-                      │
-        ┌─────────────┼─────────────┐
-        ▼             ▼             ▼
-     MongoDB       WebSocket       FCM
-        │             │             │
-        ▼             ▼             ▼
-   Notification    Web App      Mobile/Web
-     History       Realtime       Push
-```
-
----
-
-# 26. NOTIFICATION API
-
-Implement/reuse:
-
-```text
-POST   /api/notifications/register-device
-
-DELETE /api/notifications/unregister-device
-
-GET    /api/notifications
-
-GET    /api/notifications/unread-count
-
-PATCH  /api/notifications/:id/read
-
-PATCH  /api/notifications/read-all
-
-GET    /api/notifications/preferences
-
-PUT    /api/notifications/preferences
-```
-
-Use existing authentication middleware.
-
-Users must only access their own notifications.
-
----
-
-# 27. ROLE-BASED NOTIFICATIONS
-
-Support:
-
-```text
-USER
-VET
-VENDOR
-AGENT
-DELIVERY_PARTNER
-ADMIN
-```
-
-Example:
-
-```text
-New Store Order
-        │
-        ├── Customer → Order placed
-        │
-        └── Vendor → New order received
-```
-
-Example:
-
-```text
-Vet appointment
-        │
-        ├── User → Appointment confirmed
-        │
-        └── Vet → New appointment
-```
-
-Example:
-
-```text
-Delivery assignment
-        │
-        ├── Customer → Delivery assigned
-        │
-        └── Delivery Partner → New delivery
-```
-
----
-
-# 28. SECURITY
-
-Never allow clients to directly send arbitrary notifications to other users.
-
-The client should only register its device token.
-
-Notification creation must happen through authenticated backend business events.
-
-Validate:
-
-```text
-userId
-device token
-platform
-notification type
-notification data
-```
-
-Never expose Firebase Admin credentials.
-
----
-
-# 29. IDEMPOTENCY
-
-Notifications must be idempotent.
-
-If an order event is processed twice, do not create/send duplicate notifications unnecessarily.
-
-Use an event/reference combination such as:
-
-```text
-eventType
-referenceId
-recipientId
-```
-
-with appropriate indexes or duplicate detection.
-
----
-
-# 30. LOGGING
-
-Add useful backend logs:
-
-```text
-Notification event:
-  type: ORDER_PLACED
-  recipient: USER_ID
-  channels: FCM + WebSocket
-  status: SUCCESS
-```
-
-For failures:
-
-```text
-Notification failed:
-  type: ORDER_PLACED
-  recipient: USER_ID
-  provider: FCM
-  reason: TOKEN_INVALID
-```
+* Firebase ID token verification
+* Phone identity verification
+* Authentication rate limiting
+* Login attempt protection
+* Proper error handling
+* Secure session/JWT creation
+* No OTP logging
+* No Firebase Admin credential exposure
+* No client-controlled `verified` flag
+* No client-controlled user ID
+* No client-controlled role during authentication
 
 Never log:
 
 ```text
+OTP
+Firebase ID Token
+JWT
 Firebase private key
-FCM credentials
-sensitive authentication data
 ```
 
 ---
 
-# 31. ENVIRONMENT VARIABLES
+# 16. RATE LIMITING
 
-Update `.env.example`.
+Protect endpoints against abuse.
 
-Backend:
+Apply rate limiting to:
 
-```env
-FIREBASE_PROJECT_ID=
-FIREBASE_CLIENT_EMAIL=
-FIREBASE_PRIVATE_KEY=
+```text
+POST /api/auth/firebase/phone
 ```
 
-Frontend:
+and any OTP-related backend endpoints.
 
-```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_VAPID_KEY=
-```
+Use the existing rate limiter if present.
 
-Only expose Firebase Web configuration that is intended for client-side use.
-
-Firebase Admin private credentials must remain backend-only.
-
-For Expo/mobile, use the project's appropriate Expo/EAS configuration mechanism for Firebase/FCM credentials rather than exposing backend secrets.
+Do not implement an insecure custom rate limiter if the project already has one.
 
 ---
 
-# 32. TESTING
+# 17. ERROR HANDLING
 
-Test the following end-to-end.
+Handle:
 
-## Web
+```text
+Invalid phone number
+OTP expired
+Invalid OTP
+Too many requests
+Firebase authentication failure
+Invalid Firebase token
+Expired Firebase token
+User disabled
+Network error
+Test number not configured
+Production Firebase configuration missing
+```
+
+Return safe user-facing messages.
+
+Do not expose Firebase internal errors unnecessarily.
+
+---
+
+# 18. FRONTEND UX
+
+Create/reuse the existing login UI.
+
+Flow:
+
+```text
+Phone Login
+      ↓
+Enter phone
+      ↓
+Send OTP
+      ↓
+Enter OTP
+      ↓
+Verify
+      ↓
+Authenticated
+```
+
+Include:
+
+```text
+Resend OTP
+Change phone number
+Loading state
+Error state
+Success state
+```
+
+Do not create multiple Firebase auth instances.
+
+---
+
+# 19. MOBILE UX
+
+Use the existing Expo design system.
+
+Screens/components:
+
+```text
+Phone Login
+OTP Verification
+```
+
+Support:
+
+```text
+Resend OTP
+Change Number
+Loading
+Error
+Success
+```
+
+After authentication:
+
+```text
+Firebase
+   ↓
+OSCPETS backend
+   ↓
+Existing auth state
+   ↓
+Existing navigation
+```
+
+Do not create a second independent user session.
+
+---
+
+# 20. FIREBASE CONSOLE REQUIREMENTS
+
+Document that the developer must configure:
+
+```text
+Firebase Console
+    ↓
+Authentication
+    ↓
+Sign-in method
+    ↓
+Phone
+    ↓
+Enable
+```
+
+For development:
+
+```text
+Authentication
+    ↓
+Phone
+    ↓
+Phone numbers for testing
+```
+
+Add test phone numbers and fixed test OTPs there.
+
+Never store those credentials in the repository.
+
+---
+
+# 21. PHONE NUMBER FORMAT
+
+Use E.164 formatting.
+
+For India:
+
+```text
++91XXXXXXXXXX
+```
+
+Validate before Firebase authentication.
+
+Do not store multiple inconsistent representations such as:
+
+```text
+9999999999
+091999999999
++91 9999999999
+```
+
+Normalize to:
+
+```text
++919999999999
+```
+
+where appropriate.
+
+---
+
+# 22. NOTIFICATION INTEGRATION
+
+After successful phone authentication, make sure the existing notification registration still works.
+
+Mobile:
 
 ```text
 Login
-↓
-Allow browser notifications
-↓
-Get FCM token
-↓
-Register token
-↓
-Create order
-↓
-Receive web notification
-↓
-Click notification
-↓
-Navigate to order
+ ↓
+Firebase Phone Auth
+ ↓
+OSCPETS Auth
+ ↓
+Register FCM/Expo push token
 ```
 
-## Mobile
+Web:
 
 ```text
 Login
-↓
-Allow notifications
-↓
-Register device
-↓
-Create order
-↓
-Receive push notification
-↓
-Tap notification
-↓
-Open correct screen
+ ↓
+Firebase Phone Auth
+ ↓
+OSCPETS Auth
+ ↓
+Register Web FCM token
 ```
 
-## Payment
+Do not accidentally associate notification tokens with the wrong user.
+
+---
+
+# 23. TESTING
+
+Test development mode:
 
 ```text
-Razorpay Test Payment
-↓
-Backend verifies payment
-↓
-PAYMENT_SUCCESS event
-↓
-Mobile push
-↓
-Web push
-↓
-Notification history
+APP_ENV=development
+OTP_TEST_MODE=true
 ```
 
-## Vet appointment
+Verify:
 
 ```text
-Appointment booked
-↓
-User notification
-↓
-Vet notification
-↓
-Appointment reminder
-↓
-Consultation notification
-↓
-Prescription notification
+✓ Test phone number
+✓ Test OTP
+✓ No real SMS sent
+✓ Firebase authentication succeeds
+✓ Backend verifies Firebase ID token
+✓ Existing OSCPETS user found
+✓ New user created correctly
+✓ JWT/session created
+✓ Role loaded correctly
+✓ Mobile authentication
+✓ Web authentication
+✓ Push token registration
 ```
 
-## Delivery
+Test invalid cases:
 
 ```text
-Delivery assigned
-↓
-Customer notification
-↓
-Delivery partner notification
-↓
-Out for delivery
-↓
-Delivered
-```
-
-## Invalid token
-
-```text
-Invalid FCM token
-↓
-Firebase error
-↓
-Token marked inactive
-↓
-No repeated sends
+✓ Wrong OTP
+✓ Expired authentication
+✓ Invalid Firebase token
+✓ Invalid phone
+✓ Rate limit
+✓ Disabled user
+✓ Duplicate login
 ```
 
 ---
 
-# 33. DO NOT BREAK EXISTING FEATURES
+# 24. PRODUCTION SAFETY TEST
 
-Preserve:
+Before deployment verify:
 
-* Authentication
-* Role-based access
-* Orders
-* Payments
-* Appointments
-* WebRTC
-* WebSockets
-* Email notifications
-* Firebase existing configuration
-* Expo navigation
-* Web navigation
-* Existing UI
-* Existing APIs
+```text
+APP_ENV=production
+OTP_TEST_MODE=false
+```
 
-If existing Firebase Admin or notification code exists, refactor it carefully instead of creating a second Firebase initialization.
+Then confirm:
+
+```text
+✓ Test OTP bypass unavailable
+✓ Firebase real phone authentication enabled
+✓ Backend verifies Firebase tokens
+✓ No secrets in frontend
+✓ No secrets in mobile bundle
+✓ No test credentials in source
+```
 
 ---
 
-# 34. FINAL VALIDATION
+# 25. DOCUMENTATION
 
-Run the existing project commands:
+Update the project README with:
+
+```text
+Phone OTP Setup
+Development Setup
+Firebase Console Setup
+Test Phone Numbers
+Environment Variables
+Web Setup
+Expo Setup
+Production Setup
+Troubleshooting
+```
+
+Clearly explain:
+
+```text
+Development:
+Firebase test phone numbers → ₹0 SMS cost
+
+Production:
+Firebase real phone authentication → SMS usage may incur charges according to Firebase/Google pricing and applicable provider/region rules.
+```
+
+---
+
+# 26. FINAL VALIDATION
+
+Run:
 
 ```bash
 cd backend
@@ -1268,66 +828,50 @@ npm install
 npx expo start
 ```
 
-Run all available tests/build commands.
+Run existing tests/build commands.
 
 Verify:
 
 ```text
-✓ Firebase Admin
-✓ Web Firebase initialization
-✓ Web service worker
-✓ Web FCM token
-✓ Mobile push registration
-✓ Device token storage
-✓ Notification model
-✓ Notification history
-✓ Unread count
-✓ Mark as read
-✓ Web foreground notification
-✓ Web background notification
-✓ Mobile foreground notification
-✓ Mobile background notification
-✓ Notification click navigation
-✓ Order notifications
-✓ Payment notifications
-✓ Vet notifications
-✓ Consultation notifications
-✓ Adoption notifications
-✓ Breeding notifications
-✓ Delivery notifications
-✓ Settlement notifications
-✓ Role-based notifications
-✓ Notification preferences
-✓ Invalid token handling
-✓ Notification idempotency
+✓ Web phone login
+✓ Mobile phone login
+✓ Firebase test number
+✓ Firebase test OTP
+✓ Backend Firebase token verification
+✓ User creation
+✓ Existing user login
+✓ Session/JWT
+✓ Role handling
+✓ Notification token registration
+✓ Rate limiting
+✓ Error handling
+✓ Production configuration
 ```
 
 ---
 
-# 35. FINAL IMPLEMENTATION REPORT
+# 27. FINAL REPORT
 
-After implementation, provide:
+After implementation provide:
 
 1. Files created.
 2. Files modified.
-3. Existing notification functionality reused.
-4. Firebase configuration added.
-5. Backend APIs added.
-6. Database models/fields added.
+3. Existing authentication reused.
+4. Firebase changes.
+5. Backend APIs.
+6. User model changes.
 7. Web changes.
-8. Mobile changes.
-9. Notification events implemented.
-10. Notification templates implemented.
-11. Environment variables required.
-12. Firebase Console configuration required.
-13. Expo/EAS configuration required.
-14. Tests performed.
-15. Any remaining manual steps.
+8. Expo/mobile changes.
+9. Environment variables.
+10. Firebase Console setup.
+11. Test phone setup.
+12. Tests performed.
+13. Production deployment steps.
+14. Any Expo/EAS native configuration required.
+15. Any remaining manual configuration.
 
 IMPORTANT:
 
-Do not claim that mobile or web push works until you actually test token registration and notification delivery.
+The development implementation must use **Firebase's official test phone-number functionality**, not a custom hard-coded OTP bypass.
 
-Clearly identify anything that requires manual Firebase Console configuration.
-
-Do not expose any Firebase Admin credentials or private keys in source code, logs, frontend bundles, or mobile builds.
+The production implementation must require real Firebase Phone Authentication and backend Firebase ID-token verification.

@@ -94,12 +94,12 @@ const NotificationSchema = new mongoose.Schema(
       trim: true,
     },
     referenceId: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.Mixed,
       default: null,
     },
     referenceType: {
       type: String,
-      enum: ["Order", "Appointment", "Pet", "Product", "User", "Message", "Consultation", "Prescription", null],
+      enum: ["Order", "Appointment", "Payment", "Settlement", "Delivery", "Pet", "Product", "User", "Message", "Consultation", "Prescription", "None", null],
       default: null,
     },
     metadata: {
@@ -119,7 +119,13 @@ const NotificationSchema = new mongoose.Schema(
     channels: {
       type: [String],
       enum: ["in-app", "socket", "push", "email"],
-      default: ["in-app", "socket", "push"],
+      default: ["in-app", "socket", "push", "email"],
+    },
+    deliveryStatus: {
+      push: { type: String, enum: ["PENDING", "SENT", "FAILED", "SKIPPED"], default: "PENDING" },
+      web: { type: String, enum: ["PENDING", "SENT", "FAILED", "SKIPPED"], default: "PENDING" },
+      email: { type: String, enum: ["PENDING", "SENT", "FAILED", "SKIPPED"], default: "PENDING" },
+      socket: { type: String, enum: ["PENDING", "SENT", "FAILED", "SKIPPED"], default: "PENDING" },
     },
     scheduledFor: {
       type: Date,

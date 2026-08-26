@@ -47,8 +47,15 @@ router.post("/appointments", validate(schemas.appointment.create), async (req, r
           metadata: {
             appointmentId: appointment._id,
             vetId: appointment.vetId,
-            date: appointment.date,
+            vetName: vet?.name || "Veterinarian",
+            vetSpecialty: vet?.specialty || vet?.specialization || "Veterinary Physician & Surgeon",
+            vetClinic: vet?.clinicName || "OSCPETS Telehealth Clinic",
+            petName: appointment.petName || "Your Pet",
+            petBreed: appointment.petBreed || appointment.breed || "Pet",
+            date: new Date(appointment.date).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
             time: appointment.time,
+            type: appointment.type || "Online Video Consultation",
+            route: `/vet/video-consultation/${appointment._id}`,
           },
           channels: ["in-app", "socket", "push", "email"],
         });

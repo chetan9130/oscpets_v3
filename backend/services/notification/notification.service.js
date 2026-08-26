@@ -10,6 +10,7 @@ const User = require("../../models/User");
 const { NOTIFICATION_EVENTS, NOTIFICATION_CATEGORIES } = require("./notification-events");
 const { formatNotification } = require("./notification-templates");
 const { sendMulticastPush, maskToken } = require("./firebase.service");
+const { sendTemplateEmail, sendEmail } = require("./email.service");
 
 // Socket.io instance reference
 let socketIo = null;
@@ -109,7 +110,7 @@ const sendToUser = async ({
   priority = "normal",
   referenceId = null,
   referenceType = null,
-  channels = ["in-app", "socket", "push"],
+  channels = ["in-app", "socket", "push", "email"],
 }) => {
   try {
     const resolved = await resolveUser(userId);
@@ -157,27 +158,42 @@ const sendToUser = async ({
       metadata: data,
       priority,
       channels,
+      deliveryStatus: {
+        push: "PENDING",
+        web: "PENDING",
+        email: "PENDING",
+        socket: "PENDING",
+      },
       isRead: false,
     });
 
+    const deliveryUpdates = {};
+
     // 2. Realtime WebSocket dispatch
     if (socketIo && channels.includes("socket")) {
-      const room = `user:${targetUserId.toString()}`;
-      socketIo.to(room).emit("notification", {
-        _id: notificationDoc._id,
-        type: notificationDoc.type,
-        category: notificationDoc.category,
-        title: notificationDoc.title,
-        message: notificationDoc.message,
-        referenceId: notificationDoc.referenceId,
-        referenceType: notificationDoc.referenceType,
-        metadata: notificationDoc.metadata,
-        isRead: false,
-        createdAt: notificationDoc.createdAt,
-      });
+      try {
+        const room = `user:${targetUserId.toString()}`;
+        socketIo.to(room).emit("notification", {
+          _id: notificationDoc._id,
+          type: notificationDoc.type,
+          category: notificationDoc.category,
+          title: notificationDoc.title,
+          message: notificationDoc.message,
+          referenceId: notificationDoc.referenceId,
+          referenceType: notificationDoc.referenceType,
+          metadata: notificationDoc.metadata,
+          isRead: false,
+          createdAt: notificationDoc.createdAt,
+        });
+        deliveryUpdates["deliveryStatus.socket"] = "SENT";
+      } catch (wsErr) {
+        deliveryUpdates["deliveryStatus.socket"] = "FAILED";
+      }
+    } else {
+      deliveryUpdates["deliveryStatus.socket"] = "SKIPPED";
     }
 
-    // 3. FCM Push Notification dispatch
+    // 3. FCM Push Notification dispatch (Mobile + Web Push)
     if (channels.includes("push") && (!user.notificationPreferences || user.notificationPreferences.pushNotifications !== false)) {
       const tokens = await PushToken.find({
         userId: targetUserId,
@@ -197,11 +213,62 @@ const sendToUser = async ({
           },
           category: finalCategory,
           priority,
-        }).catch((err) => console.error("FCM Async dispatch error:", err.message));
+        })
+          .then((res) => {
+            Notification.findByIdAndUpdate(notificationDoc._id, {
+              $set: {
+                "deliveryStatus.push": res.success ? "SENT" : "FAILED",
+                "deliveryStatus.web": res.success ? "SENT" : "FAILED",
+              },
+            }).catch(() => {});
+          })
+          .catch(() => {
+            Notification.findByIdAndUpdate(notificationDoc._id, {
+              $set: { "deliveryStatus.push": "FAILED", "deliveryStatus.web": "FAILED" },
+            }).catch(() => {});
+          });
+      } else {
+        deliveryUpdates["deliveryStatus.push"] = "SKIPPED";
+        deliveryUpdates["deliveryStatus.web"] = "SKIPPED";
       }
+    } else {
+      deliveryUpdates["deliveryStatus.push"] = "SKIPPED";
+      deliveryUpdates["deliveryStatus.web"] = "SKIPPED";
     }
 
-    console.log(`🔔 Notification sent [${type}] to user ${targetUserId}`);
+    // 4. Nodemailer Transactional Email dispatch
+    if (channels.includes("email") && user.email && (!user.notificationPreferences || user.notificationPreferences.emailNotifications !== false)) {
+      sendTemplateEmail({
+        to: user.email,
+        eventType: type,
+        data: {
+          ...data,
+          title: finalTitle,
+          message: finalMessage,
+          category: finalCategory,
+          recipientName: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email,
+        },
+        recipientName: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email,
+      })
+        .then((emailRes) => {
+          Notification.findByIdAndUpdate(notificationDoc._id, {
+            $set: { "deliveryStatus.email": emailRes.success ? "SENT" : "FAILED" },
+          }).catch(() => {});
+        })
+        .catch(() => {
+          Notification.findByIdAndUpdate(notificationDoc._id, {
+            $set: { "deliveryStatus.email": "FAILED" },
+          }).catch(() => {});
+        });
+    } else {
+      deliveryUpdates["deliveryStatus.email"] = "SKIPPED";
+    }
+
+    if (Object.keys(deliveryUpdates).length > 0) {
+      await Notification.findByIdAndUpdate(notificationDoc._id, { $set: deliveryUpdates });
+    }
+
+    console.log(`🔔 Multi-channel notification sent [${type}] to user ${targetUserId}`);
     return notificationDoc;
   } catch (error) {
     console.error("⚠️ Error in sendToUser:", error.message);
@@ -363,6 +430,8 @@ module.exports = {
   sendToUser,
   sendToRole,
   sendToDevices,
+  sendEmail,
+  sendTemplateEmail,
   sendNotification: sendToUser,
   sendMultichannelNotification: sendToUser,
   registerDeviceToken,
