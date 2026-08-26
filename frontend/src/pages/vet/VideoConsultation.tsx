@@ -82,54 +82,88 @@ const VideoConsultation: React.FC = () => {
   const localStreamRef = useRef<MediaStream | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
-  // Load Auth Roles
+  // Load Auth Roles and User Data
   useEffect(() => {
-    const vetStored = localStorage.getItem("vet");
-    const userStored = localStorage.getItem("user");
-    
-    if (roleParam === "vet" && vetStored) {
-      const vetObj = JSON.parse(vetStored);
-      setRole("vet");
-      setUserId(vetObj._id);
-      setUserName(vetObj.name);
-    } else if (roleParam === "user" && userStored) {
-      const userObj = JSON.parse(userStored);
-      setRole("user");
-      setUserId(userObj._id);
-      setUserName(`${userObj.firstName || ""} ${userObj.lastName || ""}`.trim() || "Pet Owner");
-    } else {
-      // Fallback in case query param is missing
-      if (vetStored && (!roleParam || roleParam === "vet")) {
-        const vetObj = JSON.parse(vetStored);
-        setRole("vet");
-        setUserId(vetObj._id);
-        setUserName(vetObj.name);
-      } else if (userStored && (!roleParam || roleParam === "user")) {
-        const userObj = JSON.parse(userStored);
-        setRole("user");
-        setUserId(userObj._id);
-        setUserName(`${userObj.firstName || ""} ${userObj.lastName || ""}`.trim() || "Pet Owner");
+    try {
+      const vetStored = localStorage.getItem("vet");
+      const userStored = localStorage.getItem("user");
+      const oscUserStored = localStorage.getItem("osc_user");
+      const oscRoleStored = localStorage.getItem("osc_role");
+
+      let resolvedRole: "vet" | "user" | "" = "";
+      let resolvedUserId = "";
+      let resolvedName = "";
+
+      if (roleParam === "vet") {
+        resolvedRole = "vet";
+        if (vetStored) {
+          const obj = JSON.parse(vetStored);
+          resolvedUserId = obj._id || obj.id || "";
+          resolvedName = obj.name || "Dr. Veterinarian";
+        } else if (oscUserStored) {
+          const obj = JSON.parse(oscUserStored);
+          resolvedUserId = obj._id || obj.id || "";
+          resolvedName = obj.name || `${obj.firstName || ""} ${obj.lastName || ""}`.trim() || "Dr. Veterinarian";
+        }
+      } else if (roleParam === "user") {
+        resolvedRole = "user";
+        if (userStored) {
+          const obj = JSON.parse(userStored);
+          resolvedUserId = obj._id || obj.id || "";
+          resolvedName = `${obj.firstName || ""} ${obj.lastName || ""}`.trim() || obj.name || "Pet Owner";
+        } else if (oscUserStored) {
+          const obj = JSON.parse(oscUserStored);
+          resolvedUserId = obj._id || obj.id || "";
+          resolvedName = `${obj.firstName || ""} ${obj.lastName || ""}`.trim() || obj.name || "Pet Owner";
+        }
       } else {
-        toast({ title: "Authorization required to join call", variant: "destructive" });
+        // Infer from localStorage
+        if (vetStored || oscRoleStored === "vet") {
+          resolvedRole = "vet";
+          const obj = JSON.parse(vetStored || oscUserStored || "{}");
+          resolvedUserId = obj._id || obj.id || "";
+          resolvedName = obj.name || "Dr. Veterinarian";
+        } else if (userStored || oscUserStored) {
+          resolvedRole = "user";
+          const obj = JSON.parse(userStored || oscUserStored || "{}");
+          resolvedUserId = obj._id || obj.id || "";
+          resolvedName = `${obj.firstName || ""} ${obj.lastName || ""}`.trim() || obj.name || "Pet Owner";
+        }
+      }
+
+      if (resolvedRole && resolvedUserId) {
+        setRole(resolvedRole);
+        setUserId(resolvedUserId);
+        setUserName(resolvedName);
+      } else {
+        toast({ title: "Please login to access video consultation", variant: "destructive" });
         navigate("/login");
       }
+    } catch (e) {
+      console.error("Auth parsing error in VideoConsultation:", e);
     }
-  }, [roleParam]);
+  }, [roleParam, navigate]);
 
   // Fetch Appointment Details
   useEffect(() => {
     if (!appointmentId) return;
     
-    axios.get(`/appointments`).then((res) => {
-      const found = res.data.find((a: any) => a._id === appointmentId);
-      if (found) {
-        setAppointment(found);
-        setDiagnosis(found.notes || "");
-        setMedicines(found.prescription || "");
+    const fetchAppt = async () => {
+      try {
+        const res = await axios.get("/appointments");
+        const appts = Array.isArray(res.data) ? res.data : res.data.appointments || [];
+        const found = appts.find((a: any) => a._id === appointmentId);
+        if (found) {
+          setAppointment(found);
+          setDiagnosis(found.notes || "");
+          setMedicines(found.prescription || "");
+        }
+      } catch (err) {
+        console.error("Failed to load appointment details:", err);
       }
-    }).catch((err) => {
-      console.error("Failed to load appointment details:", err);
-    });
+    };
+
+    fetchAppt();
   }, [appointmentId]);
 
   // Call Duration Timer
@@ -144,17 +178,21 @@ const VideoConsultation: React.FC = () => {
   useEffect(() => {
     if (!isLocalStreamReady || !appointmentId || !role || !userId) return;
 
-    // Connect socket
-    const socket = io(API_URL);
+    // Connect socket to base URL
+    const socket = io(API_URL, {
+      transports: ["websocket", "polling"],
+    });
     socketRef.current = socket;
 
+    console.log(`🔌 Joining consultation room: ${appointmentId} as ${role} (${userId})`);
     socket.emit("join-room", { appointmentId, role, userId });
 
     socket.on("peer-joined", async ({ socketId, role: peerRole }) => {
+      console.log(`👤 Peer joined room: ${socketId} (${peerRole})`);
       setIsPeerConnected(true);
-      toast({ title: `${peerRole === "vet" ? "Doctor" : "Client"} has joined the room!` });
+      toast({ title: `${peerRole === "vet" ? "Dr. Veterinarian" : "Pet Owner"} has connected to the room!` });
       
-      // Setup a clean new peer connection and initiate the call
+      // Setup connection and initiate WebRTC offer
       setupPeerConnection();
       await initiateCall();
     });
@@ -162,21 +200,22 @@ const VideoConsultation: React.FC = () => {
     socket.on("webrtc-signal", async ({ signalData }) => {
       try {
         if (signalData.sdp) {
-          if (signalData.sdp.type === "offer") {
-            setupPeerConnection();
-          } else if (!peerConnectionRef.current) {
+          if (!peerConnectionRef.current || signalData.sdp.type === "offer") {
             setupPeerConnection();
           }
           const pc = peerConnectionRef.current!;
           
           await pc.setRemoteDescription(new RTCSessionDescription(signalData.sdp));
+          console.log(`📡 Remote SDP applied (${signalData.sdp.type})`);
+
           if (signalData.sdp.type === "offer") {
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
             socket.emit("webrtc-signal", { appointmentId, signalData: { sdp: pc.localDescription } });
+            console.log("📡 Local answer created & dispatched");
           }
 
-          // Process any queued candidates
+          // Drain queued ICE candidates
           if (pendingCandidatesRef.current.length > 0) {
             for (const candidate of pendingCandidatesRef.current) {
               try {
@@ -215,7 +254,7 @@ const VideoConsultation: React.FC = () => {
     socket.on("meeting-ended", () => {
       toast({
         title: "Meeting Ended",
-        description: "The host has ended this consultation.",
+        description: "The host has concluded this video consultation.",
         variant: "destructive"
       });
       cleanupStreams();

@@ -35,7 +35,9 @@ export default function AppointmentDetailsScreen() {
   useEffect(() => {
     if (inCall && appointment) {
       const serverUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001';
-      const socketClient = io(serverUrl);
+      const socketClient = io(serverUrl, {
+        transports: ['websocket', 'polling'],
+      });
       setSocket(socketClient);
 
       socketClient.emit('join-room', {
@@ -53,7 +55,7 @@ export default function AppointmentDetailsScreen() {
         socketClient.disconnect();
       };
     }
-  }, [inCall, appointment]);
+  }, [inCall, appointment, appointmentId, user?._id]);
 
   const cancelMutation = useMutation({
     mutationFn: () => appointmentService.cancelAppointment(appointmentId),
