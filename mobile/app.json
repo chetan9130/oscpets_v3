@@ -56,7 +56,8 @@
           "color": "#208AEF",
           "sounds": []
         }
-      ]
+      ],
+      "expo-dev-client"
     ],
     "experiments": {
       "typedRoutes": true,

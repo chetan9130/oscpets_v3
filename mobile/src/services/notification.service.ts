@@ -71,24 +71,35 @@ export const notificationService = {
       let token: string | null = null;
       let provider: 'fcm' | 'expo' = 'expo';
 
-      // Step A: In bare native build or with google-services.json, get native device FCM token
+      const isExpoGo =
+        Constants.appOwnership === 'expo' ||
+        (Constants as any).executionEnvironment === 'storeClient';
+
+      if (isExpoGo && Platform.OS === 'android') {
+        console.warn(
+          '📱 [Expo Go Detected] Remote Android push notifications require a Development Build (expo-dev-client / EAS Build) starting with Expo SDK 53+. Run using a development build (npx expo run:android or EAS) to receive remote push notifications.'
+        );
+        return null;
+      }
+
+      // Step A: In development build or standalone build with FCM credentials, get native device FCM token
       try {
         const deviceToken = await Notifications.getDevicePushTokenAsync();
         if (deviceToken && typeof deviceToken.data === 'string' && deviceToken.data) {
           token = deviceToken.data;
           provider = 'fcm';
-          console.log(`📱 Native push token diagnostic:`);
+          console.log(`📱 Native FCM push token retrieved:`);
           console.log(`   Platform: ${Platform.OS}`);
           console.log(`   Token type: ${deviceToken.type || 'fcm'}`);
           console.log(`   Token length: ${token.length}`);
-          console.log(`   Token prefix: ${token.slice(0, 10)}...`);
+          console.log(`   Token prefix: ${token.slice(0, 12)}...`);
         }
       } catch (deviceErr: any) {
         console.log('Native device push token not available in current runtime, trying Expo Push Service:', deviceErr?.message);
       }
 
-      // Step B: In Expo Go or standard Expo managed workflow, retrieve Expo Push Token
-      if (!token) {
+      // Step B: If native FCM token wasn't retrieved, fallback to Expo Push Service
+      if (!token && !isExpoGo) {
         try {
           const projectId =
             Constants.expoConfig?.extra?.eas?.projectId ??
@@ -101,7 +112,7 @@ export const notificationService = {
           if (tokenData && tokenData.data) {
             token = tokenData.data;
             provider = 'expo';
-            console.log(`📱 Expo push token diagnostic:`);
+            console.log(`📱 Expo push token retrieved:`);
             console.log(`   Platform: ${Platform.OS}`);
             console.log(`   Token type: expo`);
             console.log(`   Token length: ${token.length}`);

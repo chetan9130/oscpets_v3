@@ -130,9 +130,21 @@ const schemas = {
       body: {
         status: {
           type: "enum",
-          values: ["pending", "processing", "shipped", "delivered", "cancelled"],
-          required: true,
+          values: [
+            "pending",
+            "confirmed",
+            "processing",
+            "ready_to_pick",
+            "shipped",
+            "out_for_delivery",
+            "delivered",
+            "cancelled",
+            "returned",
+          ],
+          required: false,
         },
+        cancelReason: { type: "string", required: false, max: 500 },
+        agentId: { type: "string", required: false },
       },
     },
   },
@@ -158,9 +170,11 @@ const schemas = {
       body: {
         status: {
           type: "enum",
-          values: ["scheduled", "completed", "cancelled"],
-          required: true,
+          values: ["scheduled", "in-progress", "completed", "cancelled"],
+          required: false,
         },
+        prescription: { type: "string", required: false, max: 5000 },
+        notes: { type: "string", required: false, max: 2000 },
       },
     },
   },
