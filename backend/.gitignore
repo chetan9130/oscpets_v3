@@ -12,3 +12,4 @@ config.env
 .env.development.local
 .env.test.local
 .env.production.local
+oscpets-bd8ae-firebase-adminsdk-fbsvc-58c6f9d60e.json

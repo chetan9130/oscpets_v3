@@ -1,5 +1,7 @@
 const nodemailer = require("nodemailer");
 
+let hasLoggedSmtpWarning = false;
+
 const createTransporter = () => {
   const host = process.env.SMTP_HOST || "smtp-relay.brevo.com";
   const port = parseInt(process.env.SMTP_PORT || "587", 10);
@@ -7,7 +9,10 @@ const createTransporter = () => {
   const pass = process.env.SMTP_PASS;
 
   if (!user || !pass) {
-    console.warn("⚠️ SMTP_USER or SMTP_PASS environment variables are missing. Email fallback mode active (OTPs will print to console).");
+    if (!hasLoggedSmtpWarning) {
+      console.log("ℹ️ SMTP_USER / SMTP_PASS not set in .env. Email dispatch running in development fallback mode.");
+      hasLoggedSmtpWarning = true;
+    }
     return null;
   }
 
@@ -20,8 +25,8 @@ const createTransporter = () => {
       pass,
     },
     tls: {
-      rejectUnauthorized: false
-    }
+      rejectUnauthorized: false,
+    },
   });
 };
 

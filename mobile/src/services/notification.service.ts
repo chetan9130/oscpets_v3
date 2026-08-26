@@ -1,14 +1,24 @@
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Platform } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Alert, Platform } from 'react-native';
+import { Router } from 'expo-router';
+import Constants from 'expo-constants';
 import api from './api';
 
-// Configure notification behavior for foreground notifications
+// Mask token for privacy in logs
+const maskToken = (token?: string | null) => {
+  if (!token || typeof token !== 'string') return '[invalid]';
+  if (token.length <= 16) return token.slice(0, 4) + '...' + token.slice(-4);
+  return token.slice(0, 8) + '...' + token.slice(-8);
+};
+
+// Configure foreground notification behavior
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
     shouldPlaySound: true,
-    shouldSetBadge: false,
+    shouldSetBadge: true,
     shouldShowBanner: true,
     shouldShowList: true,
   }),
@@ -16,15 +26,14 @@ Notifications.setNotificationHandler({
 
 export const notificationService = {
   /**
-   * Request device permission and retrieve Expo Push Token.
-   * Prints token to console and prepares to upload to backend.
+   * Request device permission and retrieve Push Token (FCM or Expo).
+   * Exact token is retrieved from native notification API without manual prefixing.
    */
-  registerForPushNotifications: async (): Promise<string | null> => {
+  registerForPushNotifications: async (): Promise<{ token: string; provider: 'fcm' | 'expo' } | null> => {
     if (Platform.OS === 'web') return null;
 
     if (!Device.isDevice) {
-      console.warn('Physical device required for Expo Push Notifications. Simulated environment detected.');
-      return null;
+      console.warn('Physical device recommended for push notifications. Simulator/Emulator detected.');
     }
 
     try {
@@ -38,60 +47,203 @@ export const notificationService = {
         finalStatus = status;
       }
 
+      console.log(`🔔 Notification permission status: ${finalStatus}`);
+
       if (finalStatus !== 'granted') {
-        console.warn('Failed to get push token for push notifications: Permission denied.');
+        console.warn('Push notification permission denied by user.');
         return null;
       }
 
-      // 3. Get Project ID (needed for Expo SDK 49+)
-      const projectId = undefined; // Automatically resolved by expo-notifications config
-
-      // 4. Retrieve Token
-      const tokenData = await Notifications.getExpoPushTokenAsync({
-        projectId,
-      });
-      
-      const token = tokenData.data;
-      console.log('Expo Push Token generated successfully:', token);
-
-      // Setup android channel configuration
+      // 3. Setup Android notification channel (High importance)
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
-          name: 'default',
+          name: 'OSCPETS Alerts',
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#208AEF',
+          enableLights: true,
+          enableVibrate: true,
+          showBadge: true,
         });
       }
 
-      return token;
-    } catch (error) {
-      console.error('Error generating Expo Push Token:', error);
+      // 4. Retrieve Token
+      let token: string | null = null;
+      let provider: 'fcm' | 'expo' = 'expo';
+
+      // Step A: In bare native build or with google-services.json, get native device FCM token
+      try {
+        const deviceToken = await Notifications.getDevicePushTokenAsync();
+        if (deviceToken && typeof deviceToken.data === 'string' && deviceToken.data) {
+          token = deviceToken.data;
+          provider = 'fcm';
+          console.log(`📱 Native push token diagnostic:`);
+          console.log(`   Platform: ${Platform.OS}`);
+          console.log(`   Token type: ${deviceToken.type || 'fcm'}`);
+          console.log(`   Token length: ${token.length}`);
+          console.log(`   Token prefix: ${token.slice(0, 10)}...`);
+        }
+      } catch (deviceErr: any) {
+        console.log('Native device push token not available in current runtime, trying Expo Push Service:', deviceErr?.message);
+      }
+
+      // Step B: In Expo Go or standard Expo managed workflow, retrieve Expo Push Token
+      if (!token) {
+        try {
+          const projectId =
+            Constants.expoConfig?.extra?.eas?.projectId ??
+            (Constants as any).easConfig?.projectId ??
+            Constants.expoConfig?.extra?.projectId;
+
+          const tokenData = await Notifications.getExpoPushTokenAsync(
+            projectId ? { projectId } : undefined
+          );
+          if (tokenData && tokenData.data) {
+            token = tokenData.data;
+            provider = 'expo';
+            console.log(`📱 Expo push token diagnostic:`);
+            console.log(`   Platform: ${Platform.OS}`);
+            console.log(`   Token type: expo`);
+            console.log(`   Token length: ${token.length}`);
+            console.log(`   Token prefix: ${token.slice(0, 16)}...`);
+          }
+        } catch (expoErr: any) {
+          console.warn('Could not get Expo Push Token:', expoErr?.message);
+        }
+      }
+
+      if (!token) {
+        console.warn('Could not generate any valid push token.');
+        return null;
+      }
+
+      return { token, provider };
+    } catch (error: any) {
+      console.error('Error generating Push Token:', error?.message || error);
       return null;
     }
   },
 
   /**
-   * Uploads token to backend.
-   * Note: The backend schema needs to support storing token (e.g. `pushToken` field in User model).
-   * Backend endpoint needed: POST /api/users/push-token { pushToken }
+   * Registers push token with the backend (Authenticated with JWT)
    */
-  sendTokenToBackend: async (userId: string, pushToken: string): Promise<boolean> => {
+  sendTokenToBackend: async (token: string, provider: 'fcm' | 'expo' = 'expo'): Promise<boolean> => {
     try {
-      console.log(`Sending token ${pushToken} to backend for User ${userId}`);
-      
-      // We will perform the API request. 
-      // If the backend doesn't support it yet, it will return a 404, which we catch gracefully.
-      const response = await api.post('/users/push-token', { userId, pushToken });
-      return response.status === 200 || response.status === 201;
-    } catch (error: any) {
-      // Graceful fallback for missing backend endpoint
-      console.warn(
-        'Backend endpoint POST /api/users/push-token not found or failed. ' +
-        'Registering push token locally. To enable push alerts, update backend models to store this token.',
-        error.message
-      );
+      const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+      const deviceId = Device.modelName || Device.osName || 'mobile_device';
+
+      console.log(`📱 Sending token registration to backend:`);
+      console.log(`   Provider: ${provider}`);
+      console.log(`   Platform: ${platform}`);
+      console.log(`   Token: ${maskToken(token)}`);
+
+      const response = await api.post('/notifications/register-token', {
+        token,
+        provider,
+        platform,
+        deviceId,
+      });
+
+      if (response.data?.success === true) {
+        console.log(`✅ Push token registered with backend successfully.`);
+        return true;
+      }
       return false;
+    } catch (error: any) {
+      console.warn('Failed to register push token with backend (non-fatal):', error.message);
+      return false;
+    }
+  },
+
+  /**
+   * Displays temporary debug popup on phone after token generation (development only)
+   */
+  showDebugTokenPopup: async (token: string, provider: 'fcm' | 'expo') => {
+    if (!__DEV__) return;
+
+    const tokenPrefix = token.length > 30 ? token.slice(0, 30) + '...' : token;
+
+    Alert.alert(
+      'Push Token (Debug)',
+      `Provider: ${provider.toUpperCase()}\nLength: ${token.length}\n\n${tokenPrefix}`,
+      [
+        {
+          text: 'Copy Token',
+          onPress: async () => {
+            await Clipboard.setStringAsync(token);
+            Alert.alert('✅ Copied', 'Push token copied to clipboard for Firebase testing.');
+          },
+        },
+        {
+          text: 'Close',
+          style: 'cancel',
+        },
+      ],
+      { cancelable: true }
+    );
+  },
+
+  /**
+   * Unregisters push token on logout
+   */
+  unregisterToken: async (token: string): Promise<boolean> => {
+    try {
+      const response = await api.post('/notifications/unregister-token', { token });
+      return response.data?.success === true;
+    } catch (error: any) {
+      console.warn('Failed to unregister push token (non-fatal):', error.message);
+      return false;
+    }
+  },
+
+  /**
+   * Handles deep linking navigation when a notification is tapped
+   */
+  handleNotificationNavigation: (data: Record<string, any>, router: Router) => {
+    if (!data) return;
+
+    const { type, category, referenceId, referenceType } = data;
+    console.log('🔔 User tapped notification:', { type, category, referenceId, referenceType });
+
+    try {
+      if (
+        referenceType === 'Order' ||
+        category === 'order' ||
+        (type && (type.startsWith('ORDER_') || type === 'ORDER_CANCELLED'))
+      ) {
+        if (referenceId) {
+          router.push(`/orders/${referenceId}` as any);
+        } else {
+          router.push('/orders' as any);
+        }
+      } else if (
+        referenceType === 'Appointment' ||
+        category === 'appointment' ||
+        category === 'consultation' ||
+        category === 'meeting' ||
+        (type && (type.startsWith('APPOINTMENT_') || type.startsWith('MEETING_') || type.startsWith('VET_')))
+      ) {
+        if (referenceId) {
+          router.push(`/appointments/${referenceId}` as any);
+        } else {
+          router.push('/(tabs)/appointments' as any);
+        }
+      } else if (category === 'adoption' || (type && type.startsWith('ADOPTION_'))) {
+        router.push('/adoption' as any);
+      } else if (category === 'breeding' || (type && type.startsWith('BREEDING_'))) {
+        router.push('/breeding' as any);
+      } else if (category === 'prescription' || type === 'PRESCRIPTION_READY') {
+        if (referenceId) {
+          router.push(`/appointments/${referenceId}` as any);
+        } else {
+          router.push('/(tabs)/appointments' as any);
+        }
+      } else {
+        // Fallback to tabs home
+        router.push('/(tabs)' as any);
+      }
+    } catch (err: any) {
+      console.error('Deep link navigation error:', err.message);
     }
   },
 };

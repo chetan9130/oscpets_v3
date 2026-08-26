@@ -11,7 +11,7 @@ export interface NotificationItem {
   recipient: string;
   recipientRole?: string;
   type: string;
-  category: "order" | "appointment" | "consultation" | "adoption" | "breeding" | "message" | "prescription" | "payment" | "system" | "vendor";
+  category: "order" | "appointment" | "meeting" | "consultation" | "adoption" | "breeding" | "message" | "prescription" | "payment" | "system" | "vendor" | "delivery";
   title: string;
   message: string;
   referenceId?: string | null;
@@ -238,6 +238,10 @@ export const useNotifications = (categoryFilter?: string) => {
     return clearAllMutation.mutateAsync();
   }, [clearAllMutation]);
 
+  const refreshNotifications = useCallback(() => {
+    return refetch();
+  }, [refetch]);
+
   const updatePreferences = useCallback(
     (newPrefs: NotificationPreferences) => {
       return updatePreferencesMutation.mutateAsync(newPrefs);
@@ -255,7 +259,8 @@ export const useNotifications = (categoryFilter?: string) => {
     markAllAsRead,
     deleteNotification,
     clearAll,
-    updatePreferences,
+    refreshNotifications,
     refetch,
+    updatePreferences,
   };
 };

@@ -1,5 +1,8 @@
+const mongoose = require("mongoose");
 const Appointment = require("../models/Appointment");
 const Notification = require("../models/Notification");
+const User = require("../models/User");
+const Vet = require("../models/Vet");
 const notificationService = require("../services/notificationService");
 
 /**
@@ -15,12 +18,13 @@ const checkUpcomingAppointments = async () => {
       status: "scheduled",
       date: { $gte: new Date(now.getTime() - 2 * 60 * 60 * 1000), $lte: maxWindow },
     })
-      .populate("vetId", "name phone")
+      .populate("vetId", "name email mobile")
       .populate("userId", "firstName lastName email phone")
       .lean();
 
     for (const appt of upcomingAppointments) {
-      if (!appt.date || !appt.userId) continue;
+      const recipientUserId = appt.userId?._id || appt.userId;
+      if (!appt.date || !recipientUserId) continue;
 
       // Construct actual appointment date-time
       let apptTime = new Date(appt.date);
@@ -63,7 +67,7 @@ const checkUpcomingAppointments = async () => {
 
       // Check if this specific reminder was already sent for this appointment and stage
       const existingReminder = await Notification.findOne({
-        recipient: appt.userId._id || appt.userId,
+        recipient: recipientUserId,
         type: "MEETING_REMINDER",
         referenceId: appt._id,
         "metadata.reminderStage": reminderStage,
@@ -73,9 +77,9 @@ const checkUpcomingAppointments = async () => {
         const vetName = appt.vetId?.name ? `Dr. ${appt.vetId.name}` : "your veterinarian";
         const petName = appt.petName ? `for ${appt.petName}` : "";
 
-        // Send to Pet Owner / User
+        // 1. Send to Pet Owner / User
         await notificationService.sendToUser({
-          userId: appt.userId._id || appt.userId,
+          userId: recipientUserId,
           type: "MEETING_REMINDER",
           category: "consultation",
           title: "🩺 Consultation Reminder",
@@ -92,25 +96,31 @@ const checkUpcomingAppointments = async () => {
           channels: ["in-app", "socket", "push", "email"],
         });
 
-        // Also send to Veterinarian if applicable
-        if (appt.vetId && (appt.vetId._id || appt.vetId)) {
-          const clientName = appt.ownerName || appt.userId?.firstName || "Patient";
-          await notificationService.sendNotification({
-            recipient: appt.vetId._id || appt.vetId,
-            recipientRole: "vet",
-            type: "MEETING_REMINDER",
-            category: "consultation",
-            title: "🩺 Upcoming Consultation",
-            message: `Consultation with ${clientName} ${petName} starts ${label} (${appt.time || ""}).`,
-            referenceId: appt._id,
-            referenceType: "Appointment",
-            priority: reminderStage === "15m" ? "urgent" : "high",
-            metadata: {
-              reminderStage,
-              appointmentId: appt._id.toString(),
-            },
-            channels: ["in-app", "socket", "push"],
-          });
+        // 2. Also send to Veterinarian if they have a registered User account
+        if (appt.vetId) {
+          const vetEmail = appt.vetId.email;
+          if (vetEmail) {
+            const vetUser = await User.findOne({ email: vetEmail.toLowerCase() }).select("_id").lean();
+            if (vetUser?._id) {
+              const clientName = appt.ownerName || appt.userId?.firstName || "Patient";
+              await notificationService.sendNotification({
+                recipient: vetUser._id,
+                recipientRole: "vet",
+                type: "MEETING_REMINDER",
+                category: "consultation",
+                title: "🩺 Upcoming Consultation",
+                message: `Consultation with ${clientName} ${petName} starts ${label} (${appt.time || ""}).`,
+                referenceId: appt._id,
+                referenceType: "Appointment",
+                priority: reminderStage === "15m" ? "urgent" : "high",
+                metadata: {
+                  reminderStage,
+                  appointmentId: appt._id.toString(),
+                },
+                channels: ["in-app", "socket", "push"],
+              });
+            }
+          }
         }
       }
     }
@@ -126,7 +136,7 @@ const startNotificationJobs = () => {
   // Run every 2 minutes
   const intervalMs = 2 * 60 * 1000;
   setInterval(checkUpcomingAppointments, intervalMs);
-  // Run once immediately on startup
+  // Run once on startup after 5 seconds
   setTimeout(checkUpcomingAppointments, 5000);
 };
 

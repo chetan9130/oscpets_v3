@@ -8,12 +8,14 @@
     "scheme": "oscpets",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "com.oscpets.app",
       "icon": "./assets/images/osclogo.png",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Allow Oscpets to access this device's location for better delivery experience and nearby services."
       }
     },
     "android": {
+      "package": "com.oscpets.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/osclogo.png",
@@ -45,6 +47,14 @@
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Allow Oscpets to access this device's location for better delivery experience and nearby services."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/osclogo.png",
+          "color": "#208AEF",
+          "sounds": []
         }
       ]
     ],

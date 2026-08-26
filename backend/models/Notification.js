@@ -5,7 +5,7 @@ const NotificationSchema = new mongoose.Schema(
     recipient: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: [true, "Recipient is required"],
       index: true,
     },
     recipientRole: {
@@ -15,19 +15,8 @@ const NotificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      required: true,
+      required: [true, "Notification type is required"],
       enum: [
-        // Appointment events
-        "APPOINTMENT_BOOKED",
-        "APPOINTMENT_CONFIRMED",
-        "APPOINTMENT_CANCELLED",
-        "APPOINTMENT_RESCHEDULED",
-        "MEETING_REMINDER",
-        "MEETING_STARTED",
-        "MEETING_ENDED",
-        "VET_JOINED_MEETING",
-        "PATIENT_JOINED_MEETING",
-
         // Order events
         "ORDER_PLACED",
         "ORDER_CONFIRMED",
@@ -38,9 +27,21 @@ const NotificationSchema = new mongoose.Schema(
         "ORDER_DELIVERED",
         "ORDER_CANCELLED",
 
-        // Payment events
-        "PAYMENT_SUCCESS",
-        "PAYMENT_FAILED",
+        // Appointment events
+        "APPOINTMENT_BOOKED",
+        "APPOINTMENT_CONFIRMED",
+        "APPOINTMENT_CANCELLED",
+        "APPOINTMENT_RESCHEDULED",
+
+        // Meeting events
+        "MEETING_REMINDER",
+        "MEETING_STARTED",
+        "MEETING_ENDED",
+        "VET_JOINED_MEETING",
+        "PATIENT_JOINED_MEETING",
+
+        // Prescription events
+        "PRESCRIPTION_READY",
 
         // Adoption & Breeding
         "ADOPTION_REQUEST",
@@ -50,9 +51,12 @@ const NotificationSchema = new mongoose.Schema(
         "BREEDING_ACCEPTED",
         "BREEDING_REJECTED",
 
-        // Messages & Prescriptions
+        // Chat & Communication
         "NEW_MESSAGE",
-        "PRESCRIPTION_READY",
+
+        // Payment
+        "PAYMENT_SUCCESS",
+        "PAYMENT_FAILED",
 
         // Vendor & System
         "VENDOR_STOCK_LOW",
@@ -62,15 +66,17 @@ const NotificationSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      required: true,
+      required: [true, "Notification category is required"],
       enum: [
         "order",
         "appointment",
+        "meeting",
         "consultation",
+        "message",
         "adoption",
         "breeding",
-        "message",
         "prescription",
+        "delivery",
         "payment",
         "system",
         "vendor",
@@ -79,12 +85,12 @@ const NotificationSchema = new mongoose.Schema(
     },
     title: {
       type: String,
-      required: true,
+      required: [true, "Title is required"],
       trim: true,
     },
     message: {
       type: String,
-      required: true,
+      required: [true, "Message is required"],
       trim: true,
     },
     referenceId: {
@@ -93,7 +99,7 @@ const NotificationSchema = new mongoose.Schema(
     },
     referenceType: {
       type: String,
-      enum: ["Order", "Appointment", "Pet", "Product", "User", "Message", null],
+      enum: ["Order", "Appointment", "Pet", "Product", "User", "Message", "Consultation", "Prescription", null],
       default: null,
     },
     metadata: {
@@ -113,12 +119,11 @@ const NotificationSchema = new mongoose.Schema(
     channels: {
       type: [String],
       enum: ["in-app", "socket", "push", "email"],
-      default: ["in-app", "socket"],
+      default: ["in-app", "socket", "push"],
     },
     scheduledFor: {
       type: Date,
       default: null,
-      index: true,
     },
     sentAt: {
       type: Date,
@@ -126,7 +131,7 @@ const NotificationSchema = new mongoose.Schema(
     },
     expiresAt: {
       type: Date,
-      default: () => new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), // Default 60-day retention
+      default: () => new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), // 60 days
     },
   },
   {
@@ -134,10 +139,11 @@ const NotificationSchema = new mongoose.Schema(
   }
 );
 
-// Compound indexes for optimal querying and pagination
+// Compound and field indexes
 NotificationSchema.index({ recipient: 1, createdAt: -1 });
 NotificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
 NotificationSchema.index({ recipient: 1, category: 1, createdAt: -1 });
 NotificationSchema.index({ type: 1, referenceId: 1, recipient: 1 });
+NotificationSchema.index({ scheduledFor: 1 });
 
 module.exports = mongoose.model("Notification", NotificationSchema);

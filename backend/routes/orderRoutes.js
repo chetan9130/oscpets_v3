@@ -89,42 +89,52 @@ router.post("/orders/checkout", async (req, res) => {
       // Trigger Order Notifications safely
       try {
         const notificationService = require("../services/notificationService");
+        const customerUserId = customer?.userId || userId || req.user?._id || req.user?.id;
         
         // Notify Customer
-        await notificationService.sendToUser({
-          userId: customer.userId,
-          type: "ORDER_PLACED",
-          category: "order",
-          title: "🛒 Order Placed Successfully",
-          message: `Your order #${order.trackingNumber} for ${items.length} item(s) (₹${totalAmount}) has been placed.`,
-          referenceId: order._id,
-          referenceType: "Order",
-          metadata: {
-            orderId: order._id,
-            trackingNumber: order.trackingNumber,
-            totalAmount,
-            itemsCount: items.length,
-          },
-          channels: ["in-app", "socket", "push", "email"],
-        });
+        if (customerUserId) {
+          await notificationService.sendToUser({
+            userId: customerUserId,
+            type: "ORDER_PLACED",
+            category: "order",
+            title: "🛒 Order Placed Successfully",
+            message: `Your order #${order.trackingNumber} for ${items.length} item(s) (₹${totalAmount}) has been placed.`,
+            referenceId: order._id,
+            referenceType: "Order",
+            metadata: {
+              orderId: order._id,
+              trackingNumber: order.trackingNumber,
+              totalAmount,
+              itemsCount: items.length,
+            },
+            channels: ["in-app", "socket", "push", "email"],
+          });
+        }
 
         // Notify Vendor
         if (vendorId) {
           const Vendor = require("../models/Vendor");
-          const vendorDoc = await Vendor.findById(vendorId).select("userId").lean();
-          const vendorUserId = vendorDoc?.userId || vendorId;
-          await notificationService.sendNotification({
-            recipient: vendorUserId,
-            recipientRole: "vendor",
-            type: "ORDER_PLACED",
-            category: "order",
-            title: "📦 New Order Received",
-            message: `New order #${order.trackingNumber} received from ${customer.name || "a customer"}.`,
-            referenceId: order._id,
-            referenceType: "Order",
-            metadata: { orderId: order._id, trackingNumber: order.trackingNumber },
-            channels: ["in-app", "socket", "push"],
-          });
+          const User = require("../models/User");
+          const vendorDoc = await Vendor.findById(vendorId).select("email userId").lean();
+          let vendorUserId = vendorDoc?.userId;
+          if (!vendorUserId && vendorDoc?.email) {
+            const vendorUser = await User.findOne({ email: vendorDoc.email.toLowerCase() }).select("_id").lean();
+            vendorUserId = vendorUser?._id;
+          }
+          if (vendorUserId) {
+            await notificationService.sendNotification({
+              recipient: vendorUserId,
+              recipientRole: "vendor",
+              type: "ORDER_PLACED",
+              category: "order",
+              title: "📦 New Order Received",
+              message: `New order #${order.trackingNumber} received from ${customer?.name || "a customer"}.`,
+              referenceId: order._id,
+              referenceType: "Order",
+              metadata: { orderId: order._id, trackingNumber: order.trackingNumber },
+              channels: ["in-app", "socket", "push"],
+            });
+          }
         }
       } catch (notifErr) {
         console.warn("⚠️ Non-fatal order notification error:", notifErr.message);

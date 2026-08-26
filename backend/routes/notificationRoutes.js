@@ -3,7 +3,22 @@ const router = express.Router();
 const notificationController = require("../controllers/notificationController");
 const authenticate = require("../middleware/authenticate");
 
-// All notification routes require authenticated user
+// STEP 3.2 — Token Registration API
+router.post("/notifications/register-token", authenticate, notificationController.registerToken);
+
+// STEP 3.3 — Token Deactivation API (support both DELETE and POST for flexible client integration)
+router.delete("/notifications/unregister-token", authenticate, notificationController.unregisterToken);
+router.post("/notifications/unregister-token", authenticate, notificationController.unregisterToken);
+
+// Backwards-compatible legacy endpoints
+router.post("/notifications/push-token", authenticate, notificationController.registerToken);
+router.post("/users/push-token", authenticate, notificationController.registerToken);
+
+// STEP 8 — Test Endpoint (Dev / Test)
+router.post("/notifications/test", authenticate, notificationController.testNotification);
+router.get("/notifications/my-tokens", authenticate, notificationController.getMyTokens);
+
+// STEP 7 — Notification REST APIs
 router.get("/notifications", authenticate, notificationController.getNotifications);
 router.get("/notifications/unread-count", authenticate, notificationController.getUnreadCount);
 router.get("/notifications/preferences", authenticate, notificationController.getPreferences);
@@ -13,21 +28,5 @@ router.get("/notifications/:id", authenticate, notificationController.getNotific
 router.patch("/notifications/:id/read", authenticate, notificationController.markAsRead);
 router.delete("/notifications/:id", authenticate, notificationController.deleteNotification);
 router.delete("/notifications", authenticate, notificationController.clearAllNotifications);
-
-// Push token registration (support both authenticated and direct payload with userId)
-router.post("/notifications/push-token", (req, res, next) => {
-  if (req.headers.authorization) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, notificationController.registerPushToken);
-
-// Fallback alias for mobile endpoint POST /api/users/push-token
-router.post("/users/push-token", (req, res, next) => {
-  if (req.headers.authorization) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, notificationController.registerPushToken);
 
 module.exports = router;

@@ -46,10 +46,14 @@ export default function ProfileScreen() {
   };
 
   const handleRegisterNotifications = async () => {
-    const token = await notificationService.registerForPushNotifications();
-    if (token && user) {
-      await notificationService.sendTokenToBackend(user._id, token);
-      Alert.alert('Notifications Enabled', 'Your device is registered for push alerts.');
+    const result = await notificationService.registerForPushNotifications();
+    if (result && result.token && user) {
+      await notificationService.sendTokenToBackend(result.token, result.provider);
+      if (__DEV__) {
+        notificationService.showDebugTokenPopup(result.token, result.provider);
+      } else {
+        Alert.alert('Notifications Enabled', 'Your device is registered for push alerts.');
+      }
     } else {
       Alert.alert(
         'Push Notifications',

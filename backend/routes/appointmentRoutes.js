@@ -30,41 +30,47 @@ router.post("/appointments", validate(schemas.appointment.create), async (req, r
     try {
       const notificationService = require("../services/notificationService");
       const Vet = require("../models/Vet");
+      const User = require("../models/User");
       const vet = await Vet.findById(appointment.vetId).lean();
       const vetName = vet?.name ? `Dr. ${vet.name}` : "your vet";
 
       // 1. Notify Pet Owner / Patient
-      await notificationService.sendToUser({
-        userId: appointment.userId,
-        type: "APPOINTMENT_BOOKED",
-        category: "appointment",
-        title: "🩺 Appointment Confirmed",
-        message: `Your appointment with ${vetName} for ${appointment.petName || "your pet"} is booked for ${new Date(appointment.date).toLocaleDateString()} at ${appointment.time}.`,
-        referenceId: appointment._id,
-        referenceType: "Appointment",
-        metadata: {
-          appointmentId: appointment._id,
-          vetId: appointment.vetId,
-          date: appointment.date,
-          time: appointment.time,
-        },
-        channels: ["in-app", "socket", "push", "email"],
-      });
-
-      // 2. Notify Veterinarian
-      if (appointment.vetId) {
-        await notificationService.sendNotification({
-          recipient: vet?.userId || appointment.vetId,
-          recipientRole: "vet",
+      if (appointment.userId) {
+        await notificationService.sendToUser({
+          userId: appointment.userId,
           type: "APPOINTMENT_BOOKED",
           category: "appointment",
-          title: "🩺 New Consultation Booked",
-          message: `New appointment booked by ${appointment.ownerName || "a patient"} for ${appointment.petName || "pet"} on ${new Date(appointment.date).toLocaleDateString()} at ${appointment.time}.`,
+          title: "🩺 Appointment Confirmed",
+          message: `Your appointment with ${vetName} for ${appointment.petName || "your pet"} is booked for ${new Date(appointment.date).toLocaleDateString()} at ${appointment.time}.`,
           referenceId: appointment._id,
           referenceType: "Appointment",
-          metadata: { appointmentId: appointment._id },
-          channels: ["in-app", "socket", "push"],
+          metadata: {
+            appointmentId: appointment._id,
+            vetId: appointment.vetId,
+            date: appointment.date,
+            time: appointment.time,
+          },
+          channels: ["in-app", "socket", "push", "email"],
         });
+      }
+
+      // 2. Notify Veterinarian if registered User exists
+      if (vet?.email) {
+        const vetUser = await User.findOne({ email: vet.email.toLowerCase() }).select("_id").lean();
+        if (vetUser?._id) {
+          await notificationService.sendNotification({
+            recipient: vetUser._id,
+            recipientRole: "vet",
+            type: "APPOINTMENT_BOOKED",
+            category: "appointment",
+            title: "🩺 New Consultation Booked",
+            message: `New appointment booked by ${appointment.ownerName || "a patient"} for ${appointment.petName || "pet"} on ${new Date(appointment.date).toLocaleDateString()} at ${appointment.time}.`,
+            referenceId: appointment._id,
+            referenceType: "Appointment",
+            metadata: { appointmentId: appointment._id },
+            channels: ["in-app", "socket", "push"],
+          });
+        }
       }
     } catch (notifErr) {
       console.warn("⚠️ Non-fatal appointment notification error:", notifErr.message);
