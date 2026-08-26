@@ -148,7 +148,7 @@ export const notificationService = {
       console.log(`   Platform: ${platform}`);
       console.log(`   Token: ${maskToken(token)}`);
 
-      const response = await api.post('/notifications/register-token', {
+      const response = await api.post('/notifications/register-device', {
         token,
         provider,
         platform,

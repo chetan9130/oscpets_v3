@@ -1,1348 +1,1254 @@
-# OSCPETS V2 — Complete Marketplace Payment, Commission & Settlement Implementation
+# OSCPETS V2 — Firebase Push Notifications for Web + Expo Mobile
 
-You are working on the existing **OSCPETS v2 monorepo**.
+Implement a complete, centralized **Firebase push notification system** for the existing OSCPETS v2 monorepo.
 
-## Project architecture
+The system must send notifications to:
 
-* `backend/` — Node.js + Express + MongoDB/Mongoose
-* `frontend/` — React + Vite + TypeScript + Tailwind
-* `mobile/` — Expo + React Native + NativeWind
-* Authentication and existing role-based access already exist.
-* Existing roles include:
+1. 🌐 React/Vite Web App
+2. 📱 Expo React Native Mobile App
 
-  * User/Pet Owner
-  * Veterinarian
-  * Vendor
-  * Agent
-  * Delivery Partner
-  * Admin
-* Existing modules include:
+Use **Firebase Cloud Messaging (FCM)** as the push notification infrastructure and **Firebase Admin SDK** on the Node.js backend.
 
-  * Store / Products / Orders
-  * Vet Appointments
-  * Video Consultations
-  * Adoption
-  * Breeding/Matchmaking
-  * Delivery/Agent services
-* Razorpay may already be partially implemented.
+Do not create separate notification logic for every module.
 
 ---
 
-# PRIMARY OBJECTIVE
+# 1. FIRST — INSPECT THE EXISTING PROJECT
 
-Implement a **centralized OSCPETS marketplace payment and settlement system** that supports:
-
-1. Customer payments through Razorpay Test Mode.
-2. Payments for every module that actually requires payment.
-3. Configurable OSCPETS platform commission.
-4. Provider earnings calculation.
-5. Vendor/Vet/Agent/Delivery Partner settlement tracking.
-6. Provider ledger.
-7. Refund handling.
-8. Payment verification.
-9. Settlement lifecycle.
-10. Admin payment and settlement dashboard.
-11. Web integration.
-12. Expo mobile integration.
-13. Production-ready architecture while remaining in Razorpay Test Mode for development.
-14. No real-money payouts during Test Mode.
-
-DO NOT rewrite the entire application.
-
-First inspect the existing codebase and reuse existing models, controllers, routes, services, authentication, order systems and UI wherever possible.
-
----
-
-# STEP 1 — AUDIT THE EXISTING CODEBASE
-
-Before modifying anything, inspect:
-
-### Backend
-
-Search for:
-
-* Razorpay
-* payment
-* payments
-* order
-* appointment
-* consultation
-* vendor
-* vet
-* agent
-* delivery
-* commission
-* wallet
-* settlement
-* payout
-* refund
-* webhook
-
-Inspect:
+Before modifying anything, inspect the existing:
 
 ```text
 backend/
-├── config/
-├── controllers/
-├── models/
-├── routes/
-├── services/
-└── sockets/
+frontend/
+mobile/
 ```
 
-Identify:
+Search for:
 
-* Existing Razorpay implementation
-* Existing Order model
-* Existing Appointment model
-* Existing User/Vendor/Vet models
-* Existing payment fields
-* Existing notification system
-* Existing authentication middleware
-* Existing admin authorization
-* Existing API conventions
+```text
+notification
+notifications
+firebase
+firebase-admin
+expo-notifications
+push
+FCM
+device token
+socket
+websocket
+email
+Nodemailer
+```
 
-Do not create duplicate models or services if equivalent functionality already exists.
+Also inspect:
+
+* User model
+* Authentication
+* Role system
+* Existing notification model
+* Existing notification controller
+* Existing notification routes
+* Existing Firebase configuration
+* Existing Expo notification implementation
+* Existing WebSocket/Socket.IO implementation
+* Existing order events
+* Existing appointment events
+* Existing payment events
+* Existing delivery events
+
+If notification functionality already exists, **extend/refactor it instead of creating duplicate systems**.
 
 ---
 
-# STEP 2 — CREATE A CENTRALIZED PAYMENT SERVICE
+# 2. TARGET ARCHITECTURE
 
-Create or improve a central payment service.
-
-Preferred structure:
+Implement this architecture:
 
 ```text
-backend/services/payment/
-├── razorpay.service.js
-├── payment.service.js
-├── commission.service.js
-├── settlement.service.js
-└── ledger.service.js
+                         OSCPETS BACKEND
+                               │
+                      Notification Service
+                               │
+                       Firebase Admin SDK
+                               │
+                 ┌─────────────┴─────────────┐
+                 ▼                           ▼
+          📱 Expo Mobile                🌐 Web App
+          FCM / Push                   Firebase FCM
+                 │                           │
+                 └─────────────┬─────────────┘
+                               ▼
+                       User Device/Browser
 ```
 
-Use the existing project structure if a different organization is already established.
+The backend should be the source of truth for notification generation.
 
-The payment service should expose reusable functions such as:
-
-```text
-createPaymentOrder()
-verifyPayment()
-processSuccessfulPayment()
-calculateCommission()
-createProviderLedgerEntry()
-createSettlement()
-processRefund()
-handleWebhook()
-```
-
-Every module must use this centralized service.
-
-Do NOT implement independent Razorpay logic inside every controller.
+Business controllers should emit notification events rather than implementing Firebase logic directly.
 
 ---
 
-# STEP 3 — RAZORPAY TEST MODE
+# 3. CENTRAL NOTIFICATION SERVICE
 
-Use environment variables:
+Create or refactor the notification system into something similar to:
+
+```text
+backend/services/notification/
+├── notification.service.js
+├── firebase.service.js
+├── notification-events.js
+└── notification-templates.js
+```
+
+Adapt this to the existing project structure if necessary.
+
+The central service should expose functions similar to:
+
+```text
+sendNotification()
+sendToUser()
+sendToDevices()
+sendToRole()
+sendMultichannelNotification()
+```
+
+Example:
+
+```js
+await notificationService.sendToUser({
+  userId,
+  type: "ORDER_PLACED",
+  title: "🛒 Order Placed Successfully",
+  message: `Your order #${orderNumber} has been placed.`,
+  data: {
+    orderId: String(orderId),
+  },
+});
+```
+
+Controllers should NOT directly call Firebase Admin SDK.
+
+---
+
+# 4. FIREBASE ADMIN SDK — BACKEND
+
+Use the existing Firebase Admin configuration if already present.
+
+If not, install/configure:
+
+```bash
+npm install firebase-admin
+```
+
+Create a secure Firebase Admin configuration.
+
+Use environment variables.
+
+Example:
 
 ```env
-RAZORPAY_KEY_ID=rzp_test_xxxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxx
-RAZORPAY_WEBHOOK_SECRET=xxxxxxxxxxxxxxxx
-RAZORPAY_MODE=test
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
 ```
 
-Never expose:
+Handle the private key correctly when loaded from environment variables, including escaped newlines.
+
+Never expose Firebase Admin credentials to:
 
 ```text
-RAZORPAY_KEY_SECRET
-RAZORPAY_WEBHOOK_SECRET
+frontend
+mobile
+public Git repository
+client-side JavaScript
 ```
-
-to frontend or mobile.
-
-Only the Razorpay Key ID may be returned to clients when required.
-
-Use Razorpay Test Mode throughout development.
-
-Do not implement real-money payouts while the application is in Test Mode.
 
 ---
 
-# STEP 4 — CENTRAL PAYMENT MODEL
+# 5. FIREBASE WEB APP
 
-Create or modify a `Payment` Mongoose model.
+Configure Firebase Cloud Messaging for the React/Vite frontend.
+
+Use the Firebase client SDK.
+
+Install the required Firebase package:
+
+```bash
+npm install firebase
+```
+
+Create something similar to:
+
+```text
+frontend/src/firebase/
+├── config.ts
+├── messaging.ts
+└── firebase-messaging-sw.js
+```
+
+Adapt to the existing frontend structure.
+
+The browser should:
+
+1. Initialize Firebase.
+2. Request notification permission.
+3. Register the Firebase messaging service worker.
+4. Obtain the FCM registration token.
+5. Send the token to the OSCPETS backend.
+6. Listen for foreground messages.
+7. Display notifications.
+8. Handle notification clicks.
+9. Navigate to the relevant OSCPETS page.
+
+Example navigation:
+
+```text
+ORDER_PLACED
+→ /orders/:orderId
+
+PAYMENT_SUCCESS
+→ /payments/:paymentId
+
+APPOINTMENT_CONFIRMED
+→ /appointments/:appointmentId
+
+PRESCRIPTION_AVAILABLE
+→ /prescriptions/:prescriptionId
+```
+
+Do not hard-code routes if equivalent existing routes already exist.
+
+---
+
+# 6. WEB SERVICE WORKER
+
+Create/configure the Firebase Messaging service worker required for background web push.
+
+It must handle:
+
+```text
+Background notification
+Notification click
+Notification data
+```
+
+When the user clicks a notification:
+
+```text
+Notification
+     ↓
+Service Worker
+     ↓
+Open existing OSCPETS tab
+     ↓
+Navigate to relevant page
+```
+
+Avoid opening duplicate tabs unnecessarily.
+
+---
+
+# 7. WEB FCM TOKEN REGISTRATION
+
+After successful authentication on the web:
+
+```text
+User Login
+   ↓
+Request Notification Permission
+   ↓
+Get FCM Token
+   ↓
+POST token to backend
+```
+
+Create/reuse an API such as:
+
+```text
+POST /api/notifications/register-device
+```
+
+Payload:
+
+```json
+{
+  "token": "FCM_TOKEN",
+  "platform": "web"
+}
+```
+
+Do not send Firebase Admin credentials.
+
+---
+
+# 8. EXPO MOBILE NOTIFICATIONS
+
+Inspect the existing Expo setup before modifying it.
+
+Determine whether the project currently uses:
+
+```text
+Expo Go
+Development Build
+EAS Build
+Bare React Native
+```
+
+Do not add native Firebase packages blindly.
+
+Use the notification approach compatible with the existing Expo architecture.
+
+If the project already uses `expo-notifications`, preserve and extend it.
+
+The mobile app must:
+
+1. Request notification permission.
+2. Register for push notifications.
+3. Obtain the appropriate device push token.
+4. Register the token with the backend.
+5. Receive foreground notifications.
+6. Receive background notifications.
+7. Handle notification taps.
+8. Navigate to the correct screen.
+
+---
+
+# 9. MOBILE TOKEN REGISTRATION
+
+After login:
+
+```text
+Mobile Login
+    ↓
+Request Push Permission
+    ↓
+Get Push/FCM Token
+    ↓
+Send Token to Backend
+```
+
+API:
+
+```text
+POST /api/notifications/register-device
+```
+
+Payload:
+
+```json
+{
+  "token": "DEVICE_TOKEN",
+  "platform": "android",
+  "deviceId": "DEVICE_IDENTIFIER"
+}
+```
+
+Also support:
+
+```text
+ios
+android
+```
+
+Do not assume one user has only one device.
+
+---
+
+# 10. DEVICE TOKEN MODEL
+
+Create or improve a centralized `DeviceToken` model.
 
 Recommended fields:
 
 ```text
 userId
-module
-referenceId
-referenceType
-
-grossAmount
-currency
-
-platformCommission
-providerAmount
-
-razorpayOrderId
-razorpayPaymentId
-razorpaySignature
-
-paymentMethod
-
-status
-refundStatus
-
-metadata
-
+token
+platform
+provider
+deviceId
+isActive
+lastUsedAt
 createdAt
 updatedAt
 ```
 
-Payment status should support:
+Example:
 
 ```text
-CREATED
-PENDING
-PAID
-FAILED
-REFUNDED
-PARTIALLY_REFUNDED
-CANCELLED
+userId: USER123
+platform: web
+provider: firebase
+token: FCM_TOKEN
+isActive: true
 ```
 
-Module should support:
+A user can have:
 
 ```text
-STORE
-VET_APPOINTMENT
-VIDEO_CONSULTATION
-HOME_VISIT
-ADOPTION
-BREEDING
-DELIVERY
-OTHER
+Android token
+iOS token
+Chrome token
+Edge token
 ```
 
-Use enums/constants rather than scattered strings.
+Do not overwrite one token when another device logs in.
+
+Use unique indexes where appropriate.
 
 ---
 
-# STEP 5 — PROVIDER PAYMENT ACCOUNT
+# 11. REMOVE INVALID TOKENS
 
-Extend the appropriate provider/user model or create a separate model.
-
-Providers include:
+When Firebase returns token errors such as:
 
 ```text
-VENDOR
-VET
-AGENT
-DELIVERY_PARTNER
-SERVICE_PROVIDER
+registration-token-not-registered
+invalid-registration-token
 ```
+
+mark the token:
+
+```text
+isActive = false
+```
+
+Do not repeatedly attempt to send to invalid tokens.
+
+---
+
+# 12. NOTIFICATION MODEL
+
+Create or reuse a `Notification` model.
 
 Recommended fields:
 
 ```text
-providerId
-providerType
+recipientId
+recipientRole
 
-paymentProvider
-paymentAccountId
+type
+category
 
-onboardingStatus
-kycStatus
+title
+message
 
-bankAccountStatus
+data
 
-isEligibleForSettlement
+channels
+
+read
+readAt
 
 createdAt
 updatedAt
 ```
 
-Possible statuses:
+Example:
 
-```text
-NOT_STARTED
-PENDING
-VERIFIED
-REJECTED
-SUSPENDED
+```json
+{
+  "recipientId": "USER123",
+  "type": "ORDER_PLACED",
+  "category": "ORDER",
+  "title": "🛒 Order Placed Successfully",
+  "message": "Your order #OSCP-1024 has been placed successfully.",
+  "data": {
+    "orderId": "ORDER123"
+  },
+  "channels": {
+    "push": true,
+    "web": true,
+    "email": false
+  },
+  "read": false
+}
 ```
 
-Do not store raw sensitive banking information unnecessarily.
-
-Use the payment provider's supported onboarding/account mechanisms where applicable.
+Every notification must be stored in MongoDB so users can see notification history even if they were offline.
 
 ---
 
-# STEP 6 — COMMISSION SYSTEM
+# 13. NOTIFICATION EVENT SYSTEM
 
-Create a configurable commission system.
+Create centralized notification event constants.
 
-Do NOT hard-code percentages inside controllers.
-
-Create a configuration/model such as:
+Examples:
 
 ```text
-CommissionConfig
+ORDER_PLACED
+ORDER_CONFIRMED
+ORDER_PACKED
+ORDER_SHIPPED
+ORDER_OUT_FOR_DELIVERY
+ORDER_DELIVERED
+ORDER_CANCELLED
+
+PAYMENT_INITIATED
+PAYMENT_SUCCESS
+PAYMENT_FAILED
+REFUND_INITIATED
+REFUND_COMPLETED
+
+APPOINTMENT_BOOKED
+APPOINTMENT_CONFIRMED
+APPOINTMENT_CANCELLED
+APPOINTMENT_REMINDER
+APPOINTMENT_STARTING
+
+CONSULTATION_READY
+CONSULTATION_STARTED
+CONSULTATION_COMPLETED
+PRESCRIPTION_AVAILABLE
+
+ADOPTION_REQUEST_RECEIVED
+ADOPTION_REQUEST_ACCEPTED
+ADOPTION_REQUEST_REJECTED
+
+BREEDING_REQUEST_RECEIVED
+BREEDING_REQUEST_ACCEPTED
+
+DELIVERY_ASSIGNED
+DELIVERY_PICKUP
+DELIVERY_OUT_FOR_DELIVERY
+DELIVERY_COMPLETED
+
+SETTLEMENT_ELIGIBLE
+SETTLEMENT_COMPLETED
+SETTLEMENT_FAILED
 ```
 
-Fields:
+Use constants/enums rather than arbitrary strings throughout controllers.
 
-```text
-module
-providerType
-percentage
-fixedFee
-isActive
-effectiveFrom
-```
+---
+
+# 14. NOTIFICATION TEMPLATES
+
+Create centralized templates.
 
 Example:
 
 ```text
-STORE
-Vendor
-10%
+ORDER_PLACED
 
-VET_APPOINTMENT
-Vet
-20%
+Title:
+🛒 Order Placed Successfully
 
-VIDEO_CONSULTATION
-Vet
-20%
-
-DELIVERY
-Delivery Partner
-15%
-
-ADOPTION
-Service Provider
-10%
-
-BREEDING
-Service Provider
-15%
+Message:
+Your order #{orderNumber} has been placed successfully.
 ```
 
-These are examples only.
+Payment:
 
-Inspect any existing OSCPETS business rules and preserve existing configured commissions if they already exist.
+```text
+PAYMENT_SUCCESS
 
-Allow Admin to change commission settings.
+Title:
+💳 Payment Successful
+
+Message:
+Your payment of ₹{amount} was successful.
+```
+
+Appointment:
+
+```text
+APPOINTMENT_CONFIRMED
+
+Title:
+🩺 Appointment Confirmed
+
+Message:
+Your appointment with Dr. {vetName} is confirmed for {date}.
+```
+
+Prescription:
+
+```text
+PRESCRIPTION_AVAILABLE
+
+Title:
+💊 Prescription Available
+
+Message:
+Your prescription from Dr. {vetName} is now available.
+```
+
+Delivery:
+
+```text
+DELIVERY_ASSIGNED
+
+Title:
+🚚 Delivery Assigned
+
+Message:
+Your delivery has been assigned to {agentName}.
+```
+
+Keep templates in one place.
 
 ---
 
-# STEP 7 — PAYMENT CALCULATION
+# 15. STORE NOTIFICATIONS
 
-For every paid transaction calculate:
+Integrate notifications into the existing store/order flow.
 
-```text
-grossAmount
-platformCommission
-providerAmount
-```
-
-Example:
+When:
 
 ```text
-Customer pays: ₹1000
-
-Platform commission: ₹100
-
-Provider amount: ₹900
+Order created
 ```
 
-Never trust amounts sent by the frontend.
+send:
 
-The backend must calculate the final payable amount from trusted database data.
+```text
+ORDER_PLACED
+```
 
-Prevent:
+When payment succeeds:
 
-* negative amounts
-* manipulated prices
-* modified commission
-* modified provider ID
-* duplicate payments
-* payment against another user's order
-* unauthorized payment verification
+```text
+PAYMENT_SUCCESS
+```
+
+When vendor accepts/processes:
+
+```text
+ORDER_CONFIRMED
+```
+
+When packed:
+
+```text
+ORDER_PACKED
+```
+
+When shipped:
+
+```text
+ORDER_SHIPPED
+```
+
+When delivery begins:
+
+```text
+ORDER_OUT_FOR_DELIVERY
+```
+
+When delivered:
+
+```text
+ORDER_DELIVERED
+```
+
+When cancelled:
+
+```text
+ORDER_CANCELLED
+```
+
+Notify the appropriate party for each event.
 
 ---
 
-# STEP 8 — STORE PAYMENT FLOW
+# 16. VET NOTIFICATIONS
+
+Integrate into the existing appointment system.
+
+Customer receives:
+
+```text
+APPOINTMENT_BOOKED
+APPOINTMENT_CONFIRMED
+APPOINTMENT_REMINDER
+APPOINTMENT_CANCELLED
+CONSULTATION_READY
+PRESCRIPTION_AVAILABLE
+```
+
+Vet receives:
+
+```text
+NEW_APPOINTMENT
+APPOINTMENT_CANCELLED
+APPOINTMENT_REMINDER
+```
+
+Do not create duplicate notifications if an event is retried.
+
+---
+
+# 17. VIDEO CONSULTATION
+
+Integrate notifications with the existing WebRTC/Socket system.
+
+Before consultation:
+
+```text
+CONSULTATION_READY
+```
+
+When consultation starts:
+
+```text
+CONSULTATION_STARTED
+```
+
+After completion:
+
+```text
+CONSULTATION_COMPLETED
+```
+
+When prescription is generated:
+
+```text
+PRESCRIPTION_AVAILABLE
+```
+
+Use push notification as a backup to WebSocket communication.
+
+Do not replace existing real-time WebRTC signaling.
+
+---
+
+# 18. ADOPTION
 
 Implement:
 
 ```text
-Cart
- ↓
-Checkout
- ↓
-Create OSCPETS Order
- ↓
-Calculate final amount
- ↓
-Create Razorpay Order
- ↓
-Return Razorpay order_id
- ↓
-Razorpay Checkout
- ↓
-Payment success
- ↓
-Backend signature verification
- ↓
-Payment = PAID
- ↓
-Order = PAID
- ↓
-Calculate vendor earnings
- ↓
-Create ledger entry
- ↓
-Settlement = PENDING
+ADOPTION_REQUEST_RECEIVED
+ADOPTION_REQUEST_ACCEPTED
+ADOPTION_REQUEST_REJECTED
+ADOPTION_MEETING_SCHEDULED
+ADOPTION_COMPLETED
 ```
 
-Vendor should NOT immediately receive a payout.
-
-Settlement should occur only after the configured fulfillment/completion condition.
+Notify the correct user/provider.
 
 ---
 
-# STEP 9 — VET APPOINTMENT PAYMENT
+# 19. BREEDING
 
-Implement the same centralized payment flow for paid appointments:
-
-```text
-Select Vet
- ↓
-Select Slot
- ↓
-Create Appointment
- ↓
-Calculate consultation fee
- ↓
-Create Razorpay Order
- ↓
-Checkout
- ↓
-Verify Payment
- ↓
-Appointment = CONFIRMED
- ↓
-Payment = PAID
- ↓
-Vet earning = calculated
- ↓
-Settlement = PENDING
-```
-
-Handle:
-
-* appointment cancellation
-* vet cancellation
-* user cancellation
-* refund eligibility
-* no-show rules
-* completed consultation
-
-Reuse existing appointment business logic.
-
----
-
-# STEP 10 — VIDEO CONSULTATION PAYMENT
-
-For paid video consultations:
+Implement:
 
 ```text
-Book consultation
- ↓
-Payment
- ↓
-Verify payment
- ↓
-Confirm appointment
- ↓
-Start WebRTC session
- ↓
-Consultation completed
- ↓
-Vet earning becomes eligible
- ↓
-Settlement
-```
-
-Do not allow users to bypass the payment requirement by directly opening the consultation session.
-
-Use the existing WebSocket/WebRTC authorization mechanisms.
-
----
-
-# STEP 11 — HOME VISIT / SERVICE PAYMENT
-
-If the existing project supports paid home visits or other paid services:
-
-Use:
-
-```text
-Service booking
- ↓
-Price calculation
- ↓
-Razorpay payment
- ↓
-Verification
- ↓
-Booking confirmation
- ↓
-Service completion
- ↓
-Provider earning
- ↓
-Settlement
-```
-
-The same architecture must support future service modules.
-
----
-
-# STEP 12 — ADOPTION / BREEDING FEES
-
-Do not force payment where the existing business logic does not require it.
-
-If an adoption listing or breeding service contains a fee:
-
-```text
-Fee > 0
-```
-
-then use the centralized payment system.
-
-If:
-
-```text
-Fee = 0
-```
-
-do not create a Razorpay payment.
-
-Support both free and paid flows.
-
----
-
-# STEP 13 — DELIVERY / AGENT PAYMENT
-
-For services with delivery or agent fees:
-
-Separate:
-
-```text
-Product amount
-Delivery fee
-Platform commission
-Provider earning
-```
-
-Example:
-
-```text
-Product                 ₹1000
-Delivery fee             ₹100
-------------------------------
-Customer total          ₹1100
-
-Vendor earning           ₹900
-Delivery partner          ₹85
-OSCPETS                  ₹115
-```
-
-Do not hard-code these values.
-
-Use the existing OSCPETS pricing rules and configurable commission system.
-
----
-
-# STEP 14 — PROVIDER LEDGER
-
-Create a `Ledger` model.
-
-Recommended fields:
-
-```text
-providerId
-providerType
-
-transactionType
-
-credit
-debit
-
-balanceBefore
-balanceAfter
-
-referenceType
-referenceId
-
-description
-
-createdAt
-```
-
-Transaction types:
-
-```text
-SALE
-APPOINTMENT
-CONSULTATION
-DELIVERY
-COMMISSION
-REFUND
-ADJUSTMENT
-SETTLEMENT
-PAYOUT
-REVERSAL
-```
-
-Example:
-
-```text
-Vendor A
-
-+ ₹900   Order #1001
-+ ₹1800  Order #1005
-- ₹500   Settlement
-
-Available balance = ₹2200
-```
-
-Ledger entries must be immutable.
-
-If a correction is needed, create a reversal/adjustment entry instead of modifying historical transactions.
-
----
-
-# STEP 15 — SETTLEMENT MODEL
-
-Create a `Settlement` model.
-
-Fields:
-
-```text
-providerId
-providerType
-
-amount
-currency
-
-status
-
-eligibleAt
-requestedAt
-processedAt
-
-paymentProvider
-providerSettlementId
-
-referenceIds
-
-failureReason
-
-metadata
-
-createdAt
-updatedAt
-```
-
-Statuses:
-
-```text
-PENDING
-ELIGIBLE
-PROCESSING
-PAID
-FAILED
-CANCELLED
+BREEDING_MATCH_FOUND
+BREEDING_REQUEST_RECEIVED
+BREEDING_REQUEST_ACCEPTED
+BREEDING_REQUEST_REJECTED
+BREEDING_APPOINTMENT_SCHEDULED
 ```
 
 ---
 
-# STEP 16 — SETTLEMENT RULE
+# 20. DELIVERY
 
-Never automatically pay a provider immediately after customer payment.
-
-Use:
+Implement:
 
 ```text
-CUSTOMER PAYMENT
-        ↓
-PAYMENT VERIFIED
-        ↓
-ORDER/APPOINTMENT ACTIVE
-        ↓
-SERVICE COMPLETED
-        ↓
-REFUND/DISPUTE WINDOW
-        ↓
-SETTLEMENT ELIGIBLE
-        ↓
-ADMIN/AUTOMATED SETTLEMENT
-        ↓
-PAYOUT
+DELIVERY_ASSIGNED
+DELIVERY_PICKUP
+DELIVERY_OUT_FOR_DELIVERY
+DELIVERY_COMPLETED
+DELIVERY_CANCELLED
 ```
 
-Make the eligibility period configurable.
+Customer receives delivery status notifications.
 
-For example:
-
-```text
-settlementHoldDays
-```
-
-Default can be:
-
-```text
-7 days
-```
-
-but do not hard-code it in business logic.
+Delivery partner receives assignment notifications.
 
 ---
 
-# STEP 17 — RAZORPAY ROUTE / MARKETPLACE SUPPORT
+# 21. PAYMENT NOTIFICATIONS
 
-Research and use the appropriate current Razorpay marketplace/linked-account functionality for production provider settlements.
+Integrate with the centralized Razorpay/payment service.
 
-Do not assume normal Razorpay Checkout alone distributes money to vendors.
-
-Separate:
+Events:
 
 ```text
-Customer payment collection
+PAYMENT_INITIATED
+PAYMENT_SUCCESS
+PAYMENT_FAILED
+REFUND_INITIATED
+REFUND_COMPLETED
 ```
 
-from:
+Provider notifications:
 
 ```text
-Provider settlement/payout
+EARNINGS_ADDED
+SETTLEMENT_ELIGIBLE
+SETTLEMENT_COMPLETED
+SETTLEMENT_FAILED
 ```
 
-For Test Mode:
-
-* simulate settlement eligibility
-* create settlement records
-* update ledgers
-* simulate payout completion where appropriate
-* do NOT send real bank money
-
-For production:
-
-* provider onboarding/KYC must be completed
-* provider payment account must be verified
-* settlement must only happen for eligible providers
-* use Razorpay's supported marketplace/payout mechanism
-
-Do not invent Razorpay API endpoints. Check the currently installed Razorpay SDK/API documentation before implementing production-specific transfer APIs.
+Never send a `PAYMENT_SUCCESS` notification until the backend has securely verified the payment.
 
 ---
 
-# STEP 18 — REFUNDS
+# 22. WEB NOTIFICATION UI
 
-Implement centralized refund handling.
-
-Support:
-
-```text
-FULL_REFUND
-PARTIAL_REFUND
-```
-
-Refund flow:
-
-```text
-Refund requested
- ↓
-Check payment
- ↓
-Check refund eligibility
- ↓
-Create Razorpay refund
- ↓
-Update Payment
- ↓
-Reverse provider earning
- ↓
-Create ledger reversal
- ↓
-Update Order/Appointment
- ↓
-Notify customer/provider
-```
-
-Never simply delete payment or ledger records.
-
----
-
-# STEP 19 — WEBHOOKS
-
-Implement a secure Razorpay webhook endpoint.
-
-Example:
-
-```text
-POST /api/payments/webhook
-```
-
-Verify webhook signatures using the configured webhook secret.
-
-Handle relevant events such as:
-
-```text
-payment.captured
-payment.failed
-order.paid
-refund.created
-refund.processed
-refund.failed
-```
-
-Use the exact event names supported by the currently configured Razorpay integration.
-
-Webhook processing must be idempotent.
-
-If the same webhook arrives twice, it must not:
-
-* duplicate ledger entries
-* duplicate settlements
-* duplicate refunds
-* duplicate order updates
-
----
-
-# STEP 20 — API ROUTES
-
-Create/reuse routes following existing OSCPETS conventions.
-
-Potential routes:
-
-```text
-POST   /api/payments/create-order
-POST   /api/payments/verify
-POST   /api/payments/webhook
-
-GET    /api/payments/:id
-
-POST   /api/payments/:id/refund
-
-GET    /api/providers/:id/earnings
-GET    /api/providers/:id/ledger
-
-GET    /api/providers/:id/settlements
-
-GET    /api/admin/payments
-GET    /api/admin/settlements
-GET    /api/admin/ledger
-
-POST   /api/admin/settlements/:id/process
-
-GET    /api/admin/commission-config
-PUT    /api/admin/commission-config/:id
-```
-
-Adapt route names to the existing project conventions.
-
----
-
-# STEP 21 — AUTHORIZATION
-
-Use the existing authentication middleware.
-
-Users may:
-
-* view their own payments
-* view their own orders
-* view their own refunds
-
-Vendors may:
-
-* view their own earnings
-* view their own ledger
-* view their own settlements
-
-Vets may:
-
-* view their own consultation earnings
-* view their own settlements
-
-Agents/Delivery Partners may:
-
-* view their own service earnings
-
-Admins may:
-
-* view all payments
-* view all settlements
-* manage commission configuration
-* manage provider payment eligibility
-* process settlements
-* issue authorized refunds
-* view platform financial reports
-
-Never allow users to access another provider's ledger by changing an ID in the URL.
-
----
-
-# STEP 22 — FRONTEND WEB
-
-Inspect existing checkout/payment UI.
-
-Integrate Razorpay Checkout into the existing design rather than creating a completely separate UI.
-
-Payment states:
-
-```text
-Pay Now
-Processing...
-Payment Successful
-Payment Failed
-Payment Cancelled
-```
-
-After successful payment:
-
-```text
-Order confirmed
-```
-
-or:
-
-```text
-Appointment confirmed
-```
-
-depending on the module.
-
-Show:
-
-```text
-Subtotal
-Delivery Fee
-Platform Fee (if applicable)
-Total
-```
-
-Do not expose internal provider commission unless the business requirements require it.
-
----
-
-# STEP 23 — EXPO MOBILE
-
-Inspect the existing Expo architecture and API service layer.
-
-Integrate Razorpay using the appropriate React Native integration compatible with the current Expo setup.
-
-IMPORTANT:
-
-If the existing Expo project is using a native module that cannot run in Expo Go, configure the project correctly for a development build/prebuild rather than breaking the existing app.
-
-Do not put Razorpay secret keys in the mobile application.
-
-Mobile flow:
-
-```text
-Checkout
- ↓
-Backend create payment order
- ↓
-Receive order_id + public key
- ↓
-Open Razorpay Checkout
- ↓
-Receive payment response
- ↓
-Send payment_id/order_id/signature to backend
- ↓
-Backend verifies
- ↓
-Refresh order/payment status
-```
-
----
-
-# STEP 24 — PAYMENT HISTORY
-
-Add a payment history screen for users.
-
-Show:
-
-```text
-Payment ID
-Module
-Amount
-Status
-Date
-Reference
-```
-
-Provider dashboard should show:
-
-```text
-Total Earnings
-Available Balance
-Pending Settlement
-Paid Amount
-Refunds
-```
-
----
-
-# STEP 25 — ADMIN FINANCIAL DASHBOARD
-
-Add a payment/settlement section to the existing Admin Dashboard.
+Add a notification bell to the existing web header/navbar.
 
 Display:
 
 ```text
-Total Revenue
-Platform Commission
-Provider Payable
-Settled Amount
-Pending Settlement
-Refund Amount
-Failed Payments
+🔔
 ```
 
-Provider table:
+with unread count.
+
+Clicking it opens:
 
 ```text
-Provider
-Type
-Gross Earnings
-Commission
-Net Earnings
-Pending
-Eligible
-Paid
+Notification dropdown
 ```
 
-Payment table:
+with:
 
 ```text
-Payment ID
-Customer
-Module
-Amount
-Provider
-Commission
-Status
-Date
+Unread
+Read
+Mark all as read
 ```
 
-Settlement table:
+Each notification should be clickable.
+
+Example:
 
 ```text
-Settlement ID
-Provider
-Amount
-Status
-Eligible Date
-Processed Date
+🛒 Order Placed
+Your order #OSCP-1024 was placed successfully.
+2 min ago
 ```
 
-Use the existing OSCPETS UI design system.
+Click:
+
+```text
+→ /orders/ORDER_ID
+```
+
+Use the existing OSCPETS design system.
+
+Do not create a completely unrelated UI.
 
 ---
 
-# STEP 26 — NOTIFICATIONS
+# 23. MOBILE NOTIFICATION UI
 
-Reuse the existing notification service.
+Use native push notifications for OS-level alerts.
 
-Send notifications for:
+Also create an in-app notification screen:
 
-### Customer
+```text
+Notifications
+────────────────
 
-* Payment successful
-* Payment failed
-* Refund initiated
-* Refund completed
-* Order confirmed
-* Appointment confirmed
+🛒 Order Placed
+Order #OSCP-1024 placed successfully.
 
-### Provider
+🩺 Appointment Confirmed
+Your appointment is confirmed.
 
-* New paid order
-* New paid appointment
-* Earnings added
-* Settlement eligible
-* Settlement processed
-* Settlement failed
+💳 Payment Successful
+Payment completed successfully.
+```
 
-### Admin
-
-* Large payment
-* Settlement failure
-* Refund
-* Payment anomalies
-
-Use existing Expo Push / Firebase / email infrastructure.
+Unread notifications should be visually distinguishable.
 
 ---
 
-# STEP 27 — SECURITY
+# 24. NOTIFICATION PREFERENCES
 
-Implement:
+Add notification preferences.
 
-* Razorpay signature verification
-* Webhook signature verification
-* Backend-side price calculation
-* Idempotency
-* Authorization checks
-* Input validation
-* MongoDB transaction/session where appropriate
-* No secret keys in frontend
-* No secret keys in mobile
-* No client-controlled commission
-* No client-controlled provider amount
-* No duplicate settlement
-* No duplicate payment processing
-
-Never trust:
+Example:
 
 ```text
-amount
-commission
-providerAmount
-providerId
-order ownership
+Order Updates
+Payment Updates
+Appointment Updates
+Delivery Updates
+Prescription Updates
+Marketing
 ```
 
-when received directly from the client.
+Channels:
+
+```text
+Push
+Web
+Email
+```
+
+Users should be able to disable non-critical notifications.
+
+Critical security/payment notifications may remain mandatory according to the application's business rules.
 
 ---
 
-# STEP 28 — ERROR HANDLING
+# 25. REAL-TIME WEB + FIREBASE
 
-Handle:
+Keep the existing WebSocket functionality.
+
+Use:
 
 ```text
-Payment cancelled
-Payment failed
-Signature mismatch
-Order not found
-Already paid
-Duplicate payment
-Invalid provider
-Provider not KYC verified
-Refund failure
-Webhook duplication
-Settlement failure
-Network timeout
-Razorpay API failure
+WebSocket
 ```
 
-Return clean API errors.
-
-Do not expose secret keys or internal stack traces to clients.
-
----
-
-# STEP 29 — TEST MODE
-
-Create a development/test configuration that allows the complete flow to be tested without real money.
-
-Test:
-
-### Store
+for:
 
 ```text
-₹1000 product
-→ payment
-→ vendor earning
-→ commission
-→ settlement
+instant in-app updates
+chat
+live status
 ```
 
-### Vet
+Use:
 
 ```text
-₹500 consultation
-→ payment
-→ vet earning
-→ appointment completion
-→ settlement eligibility
+Firebase FCM
 ```
 
-### Delivery
+for:
 
 ```text
-₹100 delivery/service fee
-→ payment
-→ delivery partner earning
+browser push
+mobile push
+background notifications
 ```
 
-### Refund
+Use MongoDB for:
 
 ```text
-Paid order
-→ refund
-→ provider earning reversal
-→ ledger reversal
+notification history
+read/unread state
 ```
 
-### Duplicate webhook
-
-Send the same webhook twice and confirm only one financial transaction is recorded.
-
-### Failed payment
-
-Confirm:
+Architecture:
 
 ```text
-Payment = FAILED
-Order does not become PAID
-Provider does not receive earnings
+                    EVENT
+                      │
+                      ▼
+             Notification Service
+                      │
+        ┌─────────────┼─────────────┐
+        ▼             ▼             ▼
+     MongoDB       WebSocket       FCM
+        │             │             │
+        ▼             ▼             ▼
+   Notification    Web App      Mobile/Web
+     History       Realtime       Push
 ```
 
 ---
 
-# STEP 30 — AUTOMATED TESTS
+# 26. NOTIFICATION API
 
-Add tests for:
+Implement/reuse:
 
 ```text
-Commission calculation
-Payment creation
-Payment verification
-Signature verification
-Duplicate payment
-Refund
-Ledger credit
-Ledger reversal
-Settlement eligibility
-Provider authorization
-Admin authorization
-Webhook idempotency
+POST   /api/notifications/register-device
+
+DELETE /api/notifications/unregister-device
+
+GET    /api/notifications
+
+GET    /api/notifications/unread-count
+
+PATCH  /api/notifications/:id/read
+
+PATCH  /api/notifications/read-all
+
+GET    /api/notifications/preferences
+
+PUT    /api/notifications/preferences
 ```
 
-Do not remove existing tests.
+Use existing authentication middleware.
+
+Users must only access their own notifications.
 
 ---
 
-# STEP 31 — ENVIRONMENT CONFIGURATION
+# 27. ROLE-BASED NOTIFICATIONS
 
-Update the project's environment documentation.
+Support:
 
-Provide:
+```text
+USER
+VET
+VENDOR
+AGENT
+DELIVERY_PARTNER
+ADMIN
+```
+
+Example:
+
+```text
+New Store Order
+        │
+        ├── Customer → Order placed
+        │
+        └── Vendor → New order received
+```
+
+Example:
+
+```text
+Vet appointment
+        │
+        ├── User → Appointment confirmed
+        │
+        └── Vet → New appointment
+```
+
+Example:
+
+```text
+Delivery assignment
+        │
+        ├── Customer → Delivery assigned
+        │
+        └── Delivery Partner → New delivery
+```
+
+---
+
+# 28. SECURITY
+
+Never allow clients to directly send arbitrary notifications to other users.
+
+The client should only register its device token.
+
+Notification creation must happen through authenticated backend business events.
+
+Validate:
+
+```text
+userId
+device token
+platform
+notification type
+notification data
+```
+
+Never expose Firebase Admin credentials.
+
+---
+
+# 29. IDEMPOTENCY
+
+Notifications must be idempotent.
+
+If an order event is processed twice, do not create/send duplicate notifications unnecessarily.
+
+Use an event/reference combination such as:
+
+```text
+eventType
+referenceId
+recipientId
+```
+
+with appropriate indexes or duplicate detection.
+
+---
+
+# 30. LOGGING
+
+Add useful backend logs:
+
+```text
+Notification event:
+  type: ORDER_PLACED
+  recipient: USER_ID
+  channels: FCM + WebSocket
+  status: SUCCESS
+```
+
+For failures:
+
+```text
+Notification failed:
+  type: ORDER_PLACED
+  recipient: USER_ID
+  provider: FCM
+  reason: TOKEN_INVALID
+```
+
+Never log:
+
+```text
+Firebase private key
+FCM credentials
+sensitive authentication data
+```
+
+---
+
+# 31. ENVIRONMENT VARIABLES
+
+Update `.env.example`.
+
+Backend:
 
 ```env
-RAZORPAY_KEY_ID=
-RAZORPAY_KEY_SECRET=
-RAZORPAY_WEBHOOK_SECRET=
-RAZORPAY_MODE=test
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
 ```
 
-Clearly separate:
+Frontend:
+
+```env
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+VITE_FIREBASE_VAPID_KEY=
+```
+
+Only expose Firebase Web configuration that is intended for client-side use.
+
+Firebase Admin private credentials must remain backend-only.
+
+For Expo/mobile, use the project's appropriate Expo/EAS configuration mechanism for Firebase/FCM credentials rather than exposing backend secrets.
+
+---
+
+# 32. TESTING
+
+Test the following end-to-end.
+
+## Web
 
 ```text
-TEST
+Login
+↓
+Allow browser notifications
+↓
+Get FCM token
+↓
+Register token
+↓
+Create order
+↓
+Receive web notification
+↓
+Click notification
+↓
+Navigate to order
 ```
 
-and:
+## Mobile
 
 ```text
-LIVE
+Login
+↓
+Allow notifications
+↓
+Register device
+↓
+Create order
+↓
+Receive push notification
+↓
+Tap notification
+↓
+Open correct screen
 ```
 
-configuration.
-
-Never commit secrets to Git.
-
-Update `.env.example`, not `.env`.
-
----
-
-# STEP 32 — DATABASE MIGRATION / COMPATIBILITY
-
-The current OSCPETS database may already contain:
-
-* orders
-* appointments
-* users
-* vendors
-* vets
-* payments
-
-Do not break existing documents.
-
-Make new fields optional where required.
-
-Provide backward-compatible handling for existing records.
-
----
-
-# STEP 33 — IMPORTANT BUSINESS RULE
-
-The financial architecture must follow:
+## Payment
 
 ```text
-CUSTOMER PAYMENT
-        ↓
-RAZORPAY
-        ↓
-PAYMENT VERIFICATION
-        ↓
-OSCPETS PAYMENT RECORD
-        ↓
-ORDER/APPOINTMENT/SERVICE
-        ↓
-COMMISSION CALCULATION
-        ↓
-PROVIDER LEDGER
-        ↓
-SERVICE COMPLETION
-        ↓
-SETTLEMENT ELIGIBILITY
-        ↓
-SETTLEMENT
-        ↓
-PROVIDER PAYOUT
+Razorpay Test Payment
+↓
+Backend verifies payment
+↓
+PAYMENT_SUCCESS event
+↓
+Mobile push
+↓
+Web push
+↓
+Notification history
 ```
 
-Do not bypass the ledger.
+## Vet appointment
 
-Do not directly calculate provider balance from orders every time.
+```text
+Appointment booked
+↓
+User notification
+↓
+Vet notification
+↓
+Appointment reminder
+↓
+Consultation notification
+↓
+Prescription notification
+```
 
-The ledger should become the financial source of truth for provider earnings.
+## Delivery
+
+```text
+Delivery assigned
+↓
+Customer notification
+↓
+Delivery partner notification
+↓
+Out for delivery
+↓
+Delivered
+```
+
+## Invalid token
+
+```text
+Invalid FCM token
+↓
+Firebase error
+↓
+Token marked inactive
+↓
+No repeated sends
+```
 
 ---
 
-# STEP 34 — DO NOT OVERWRITE EXISTING FUNCTIONALITY
+# 33. DO NOT BREAK EXISTING FEATURES
 
-Before changing anything:
+Preserve:
 
-1. Inspect existing implementation.
-2. Reuse existing models.
-3. Reuse existing controllers.
-4. Reuse existing routes.
-5. Reuse existing authentication.
-6. Reuse existing notification services.
-7. Reuse existing UI.
-8. Preserve existing APIs where possible.
+* Authentication
+* Role-based access
+* Orders
+* Payments
+* Appointments
+* WebRTC
+* WebSockets
+* Email notifications
+* Firebase existing configuration
+* Expo navigation
+* Web navigation
+* Existing UI
+* Existing APIs
 
-If an existing Razorpay implementation exists, refactor it into the centralized payment architecture instead of creating a second implementation.
+If existing Firebase Admin or notification code exists, refactor it carefully instead of creating a second Firebase initialization.
 
 ---
 
-# STEP 35 — FINAL VERIFICATION
+# 34. FINAL VALIDATION
 
-After implementation run:
+Run the existing project commands:
 
 ```bash
 cd backend
@@ -1350,15 +1256,11 @@ npm install
 npm start
 ```
 
-Then:
-
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-
-Then:
 
 ```bash
 cd mobile
@@ -1366,68 +1268,66 @@ npm install
 npx expo start
 ```
 
-Run the project's existing build/test commands.
+Run all available tests/build commands.
 
 Verify:
 
 ```text
-Store payment             ✓
-Vet payment               ✓
-Video consultation        ✓
-Service payment           ✓
-Commission calculation    ✓
-Provider ledger           ✓
-Settlement                ✓
-Refund                    ✓
-Webhook                   ✓
-Admin dashboard           ✓
-Web checkout              ✓
-Mobile checkout           ✓
-Notifications             ✓
-Authorization             ✓
-Test Mode                 ✓
+✓ Firebase Admin
+✓ Web Firebase initialization
+✓ Web service worker
+✓ Web FCM token
+✓ Mobile push registration
+✓ Device token storage
+✓ Notification model
+✓ Notification history
+✓ Unread count
+✓ Mark as read
+✓ Web foreground notification
+✓ Web background notification
+✓ Mobile foreground notification
+✓ Mobile background notification
+✓ Notification click navigation
+✓ Order notifications
+✓ Payment notifications
+✓ Vet notifications
+✓ Consultation notifications
+✓ Adoption notifications
+✓ Breeding notifications
+✓ Delivery notifications
+✓ Settlement notifications
+✓ Role-based notifications
+✓ Notification preferences
+✓ Invalid token handling
+✓ Notification idempotency
 ```
 
 ---
 
-# FINAL DELIVERABLE
+# 35. FINAL IMPLEMENTATION REPORT
 
-At the end, provide a concise implementation report containing:
+After implementation, provide:
 
 1. Files created.
 2. Files modified.
-3. Existing functionality reused.
-4. New APIs.
-5. New database models/fields.
-6. Payment flow.
-7. Commission logic.
-8. Provider settlement logic.
-9. Refund logic.
-10. Webhook logic.
-11. Web changes.
-12. Mobile changes.
-13. Environment variables required.
-14. Commands to run.
-15. Test cases executed.
-16. Any remaining manual Razorpay Dashboard configuration.
-17. Any production-only steps that cannot be performed in Test Mode.
+3. Existing notification functionality reused.
+4. Firebase configuration added.
+5. Backend APIs added.
+6. Database models/fields added.
+7. Web changes.
+8. Mobile changes.
+9. Notification events implemented.
+10. Notification templates implemented.
+11. Environment variables required.
+12. Firebase Console configuration required.
+13. Expo/EAS configuration required.
+14. Tests performed.
+15. Any remaining manual steps.
 
 IMPORTANT:
 
-Do not claim a real vendor/vet bank payout works merely because a database settlement record was created. Clearly distinguish between:
+Do not claim that mobile or web push works until you actually test token registration and notification delivery.
 
-```text
-Test Mode payment
-```
+Clearly identify anything that requires manual Firebase Console configuration.
 
-```text
-Simulated/test settlement
-```
-
-and:
-
-```text
-Actual production payout
-```
-
-Use the current Razorpay documentation/API capabilities when implementing provider settlement functionality. Do not invent endpoints or SDK methods.
+Do not expose any Firebase Admin credentials or private keys in source code, logs, frontend bundles, or mobile builds.

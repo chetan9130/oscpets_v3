@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import axios from "../lib/axios";
+import { initWebPushNotifications, unregisterDeviceTokenFromBackend } from "../firebase/messaging";
 
 export type UserRole = "user" | "vendor" | "vet" | "delivery" | "agent" | "admin";
 
@@ -71,6 +72,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           // Set default Axios header
           axios.defaults.headers.common["Authorization"] = `Bearer ${storedToken}`;
+
+          // Initialize Web Push Notifications
+          setTimeout(() => {
+            initWebPushNotifications().catch(() => {});
+          }, 1500);
         }
       } catch (err) {
         console.error("Failed to restore auth state:", err);
@@ -113,13 +119,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem("osc_user", JSON.stringify(userData));
     localStorage.setItem("osc_role", activeRole);
 
-    // Also update role-specific legacy keys for backward compatibility
     localStorage.setItem(activeRole, JSON.stringify(userData));
 
     axios.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
+
+    // Initialize Web Push Notifications
+    setTimeout(() => {
+      initWebPushNotifications().catch(() => {});
+    }, 1000);
   };
 
   const logout = () => {
+    const savedFcmToken = localStorage.getItem("oscpets_fcm_token");
+    if (savedFcmToken) {
+      unregisterDeviceTokenFromBackend(savedFcmToken).catch(() => {});
+      localStorage.removeItem("oscpets_fcm_token");
+    }
+
     setUser(null);
     setToken(null);
     setRole(null);
