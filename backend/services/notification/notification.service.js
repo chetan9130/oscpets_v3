@@ -195,10 +195,16 @@ const sendToUser = async ({
 
     // 3. FCM Push Notification dispatch (Mobile + Web Push)
     if (channels.includes("push") && (!user.notificationPreferences || user.notificationPreferences.pushNotifications !== false)) {
+      const targetObjId = mongoose.Types.ObjectId.isValid(targetUserId)
+        ? new mongoose.Types.ObjectId(targetUserId)
+        : targetUserId;
+
       const tokens = await PushToken.find({
-        userId: targetUserId,
+        $or: [{ userId: targetObjId }, { userId: targetUserId.toString() }],
         isActive: true,
       }).select("token provider platform").lean();
+
+      console.log(`   📱 Registered active push tokens: ${tokens.length} for user ${targetUserId}`);
 
       if (tokens.length > 0) {
         const tokenStrings = tokens.map((t) => t.token);

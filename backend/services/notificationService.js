@@ -412,9 +412,16 @@ const notificationService = {
       // 3. STEP 5.2 — Firebase FCM & Expo Push Dispatch
       let pushResults = { expo: null, fcm: null };
       if (channels.includes("push") && prefs.pushNotifications !== false) {
-        const tokenDocs = await PushToken.find({ userId, isActive: true }).select("token platform provider").lean();
+        const targetObjId = mongoose.Types.ObjectId.isValid(userId)
+          ? new mongoose.Types.ObjectId(userId)
+          : userId;
 
-        console.log(`   📱 Registered active push tokens: ${tokenDocs.length}`);
+        const tokenDocs = await PushToken.find({
+          $or: [{ userId: targetObjId }, { userId: userId.toString() }],
+          isActive: true,
+        }).select("token platform provider").lean();
+
+        console.log(`   📱 Registered active push tokens: ${tokenDocs.length} for user ${userId}`);
 
         if (tokenDocs.length > 0) {
           const expoTokens = tokenDocs

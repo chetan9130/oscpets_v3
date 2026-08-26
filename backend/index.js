@@ -12,6 +12,10 @@ const { publicLimiter, authenticatedLimiter } = require("./middleware/rateLimite
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
+
+// Trust proxy for Render / reverse proxies (prevents ERR_ERL_UNEXPECTED_X_FORWARDED_FOR)
+app.set("trust proxy", 1);
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: "*" }
