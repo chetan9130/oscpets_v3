@@ -15,8 +15,15 @@ import BreedingMatch from './pages/BreedingMatch';
 import Vets from "./pages/vet/Vets";
 import Login from './pages/Login';
 import Register from "./pages/Register";
+import VerifyEmail from "./pages/VerifyEmail";
+import ForgotPassword from "./pages/ForgotPassword";
+import VerifyResetOTP from "./pages/VerifyResetOTP";
+import ResetPassword from "./pages/ResetPassword";
+import Unauthorized from "./pages/Unauthorized";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminAddVet from "./pages/vet/AdminAddVet";
+import AddSeller from "./pages/vendor/AddSeller";
 import AddAgent from "./pages/agent/AddAgent";
 import AddDelivery from "./pages/delivery/AddDelivery";
 import Cart from './pages/Cart';
@@ -48,20 +55,13 @@ const App = () => {
       <AuthProvider>
         <TooltipProvider>
           <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-white dark:bg-gray-900 text-black dark:text-white">
-            {/* <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="fixed bottom-4 left-4 z-50 p-2 bg-gray-200 dark:bg-gray-700 rounded-full"
-            >
-               {darkMode ? 'Light' : 'Dark'} Mode
-            </button> */}
             <Toaster />
             <Sonner />
             <BrowserRouter>
               <Routes>
+                {/* Public & Customer Routes */}
                 <Route path="/" element={<Index />} />
                 <Route path="/chat" element={<ChatbotPage />} />
-                <Route path="*" element={<NotFound />} />
-                {/* <Route path="/ai-assistant" element={<AIAssistant />} /> */}
                 <Route path="/grooming-vet" element={<GroomingVet />} />
                 <Route path="/store" element={<PetStore />} />
                 <Route path="/adoption-marketplace" element={<AdoptionMarketplace />} />
@@ -69,27 +69,46 @@ const App = () => {
                 <Route path="/vets" element={<Vets />} />
                 <Route path="/book/:vetId" element={<Vets />} />
                 <Route path="/vetbooking/:vetId" element={<VetBooking />} />
+                <Route path="/product/:id" element={<ProductDetails />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="/checkout" element={<Checkout />} />
+                <Route path="/myorders" element={<MyOrders />} />
+                <Route path="/my-appointments" element={<MyAppointments />} />
+                <Route path="/createpetprofile" element={<CreatePetProfile />} />
+                <Route path="/userprofile" element={<UserProfile />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/video-consultation/:appointmentId" element={<VideoConsultation />} />
+
+                {/* Auth & Verification Routes */}
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
-                <Route path="adminlogin" element={<AdminLogin />} />
-                <Route path="admindashboard" element={<AdminDashboard />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/verify-reset-otp" element={<VerifyResetOTP />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/unauthorized" element={<Unauthorized />} />
+
+                {/* Portals & Dashboards */}
+                <Route path="/adminlogin" element={<AdminLogin />} />
+                <Route path="/admindashboard" element={<AdminDashboard />} />
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/agent/dashboard" element={<AgentDashboard />} />
                 <Route path="/delivery/dashboard" element={<DeliveryDashboard />} />
                 <Route path="/vendor/dashboard" element={<VendorDashboard />} />
                 <Route path="/vet/dashboard" element={<VetDashboard />} />
-                <Route path="/video-consultation/:appointmentId" element={<VideoConsultation />} />
-                <Route path="addagent" element={<AddAgent />} />
-                <Route path="adddelivery" element={<AddDelivery />} />
-                <Route path="/cart" element={<Cart />} />
-                <Route path="/checkout" element={<Checkout />} />
-                <Route path="/myorders" element={<MyOrders />} />
-                <Route path="/createpetprofile" element={<CreatePetProfile/>} />
-                <Route path="/product/:id" element={<ProductDetails />} />
-                <Route path="/my-appointments" element={<MyAppointments />} />
-                <Route path="/userprofile" element={<UserProfile />} />
-                <Route path="/notifications" element={<NotificationsPage />} />
-                <Route path="/contact" element={<Contact />} />
+
+                {/* Administrative Onboarding Tools */}
+                <Route path="/addagent" element={<AddAgent />} />
+                <Route path="/adddelivery" element={<AddDelivery />} />
+                <Route path="/addvet" element={<AdminAddVet />} />
+                <Route path="/admin/add-vet" element={<AdminAddVet />} />
+                <Route path="/addseller" element={<AddSeller />} />
+                <Route path="/addvendor" element={<AddSeller />} />
+                <Route path="/admin/add-vendor" element={<AddSeller />} />
+
+                {/* 404 Catch-All */}
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </BrowserRouter>
           </div>

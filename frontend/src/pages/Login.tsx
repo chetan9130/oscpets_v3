@@ -246,12 +246,22 @@ const Login: React.FC = () => {
               </div>
             )}
  
-            {/* Field: Password (for User, Agent, Admin) */}
+            {/* Field: Password (for User, Agent, Admin, Delivery) */}
             {(activeTab === "user" || activeTab === "agent" || activeTab === "delivery" || activeTab === "admin") && (
               <div>
-                <label className="block text-sm font-bold text-osc-slate dark:text-gray-300 mb-1.5">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-sm font-bold text-osc-slate dark:text-gray-300">
+                    Password
+                  </label>
+                  {activeTab === "user" && (
+                    <a
+                      href="/forgot-password"
+                      className="text-xs text-osc-blue dark:text-blue-400 font-semibold hover:underline"
+                    >
+                      Forgot password?
+                    </a>
+                  )}
+                </div>
                 <input
                   type="password"
                   placeholder="••••••••"

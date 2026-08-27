@@ -116,8 +116,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRole(activeRole);
 
     localStorage.setItem("osc_token", newToken);
+    localStorage.setItem("token", newToken);
     localStorage.setItem("osc_user", JSON.stringify(userData));
+    localStorage.setItem("user", JSON.stringify(userData));
     localStorage.setItem("osc_role", activeRole);
+    localStorage.setItem("role", activeRole);
 
     localStorage.setItem(activeRole, JSON.stringify(userData));
 
@@ -141,12 +144,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRole(null);
 
     localStorage.removeItem("osc_token");
+    localStorage.removeItem("token");
     localStorage.removeItem("osc_user");
-    localStorage.removeItem("osc_role");
     localStorage.removeItem("user");
+    localStorage.removeItem("osc_role");
+    localStorage.removeItem("role");
     localStorage.removeItem("admin");
-    localStorage.removeItem("vendor");
     localStorage.removeItem("vet");
+    localStorage.removeItem("vendor");
     localStorage.removeItem("agent");
     localStorage.removeItem("delivery");
 
