@@ -79,10 +79,11 @@ export default function AppointmentDetailsScreen() {
   });
 
   const handleInitiatePay = async () => {
+    if (!appointment) return;
     const fee = appointment.amount || 500;
     try {
       setIsInitiatingPay(true);
-      const vetIdVal = typeof appointment.vetId === 'object' ? appointment.vetId._id : appointment.vetId;
+      const vetIdVal = typeof appointment.vetId === 'object' && appointment.vetId ? (appointment.vetId as any)._id : appointment.vetId;
       const payOrder = await paymentService.createPaymentOrder({
         userId: user?._id || '',
         module: 'VIDEO_CONSULTATION',
