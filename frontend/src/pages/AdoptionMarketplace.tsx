@@ -42,6 +42,7 @@ const AdoptionMarketplace = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All"); // All, Adoption, Sale
+  const petTypes = ["All", "Dog", "Cat", "Bird", "Rabbit", "Fish", "Other"];
 
   useEffect(() => {
     fetchPets();
