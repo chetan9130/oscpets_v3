@@ -17,7 +17,7 @@ const Header = () => {
   // Load user
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("user");
+      const stored = localStorage.getItem("osc_user") || localStorage.getItem("user");
       if (stored && stored !== "undefined") {
         setUser(JSON.parse(stored));
       }

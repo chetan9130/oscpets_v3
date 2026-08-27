@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
-import axios from "axios";
+import axios from "@/lib/axios";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   PawPrint, Plus, Trash2, Edit2, Check, X, Calendar, 

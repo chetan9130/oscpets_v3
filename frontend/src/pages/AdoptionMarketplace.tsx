@@ -113,7 +113,7 @@ const AdoptionMarketplace = () => {
     const fee = pet.price || 0;
     if (fee <= 0) return;
     try {
-      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const user = JSON.parse(localStorage.getItem("osc_user") || localStorage.getItem("user") || "{}");
       const payOrderRes = await axios.post("/payments/create-order", {
         userId: user?._id || "user_current",
         module: "ADOPTION",

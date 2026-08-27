@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import axios from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, ArrowLeft, Zap, Package, Star, MessageSquare, ShieldCheck, Heart } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";

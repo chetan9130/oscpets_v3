@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import axios from "axios";
+import axios from "@/lib/axios";
 import {
   Check,
   Calendar as CalendarIcon,

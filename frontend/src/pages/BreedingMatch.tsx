@@ -461,7 +461,7 @@ const PetMatchmaking = () => {
   const activeCardRef = useRef<any>(null);
   const userObj = (() => {
     try {
-      const stored = localStorage.getItem("user");
+      const stored = localStorage.getItem("osc_user") || localStorage.getItem("user");
       if (stored && stored !== "undefined") {
         return JSON.parse(stored);
       }

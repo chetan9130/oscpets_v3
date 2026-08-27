@@ -117,7 +117,7 @@ const UserProfile = () => {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("user");
+      const stored = localStorage.getItem("osc_user") || localStorage.getItem("user");
       if (stored && stored !== "undefined") {
         const userData = JSON.parse(stored);
         setUser(userData);

@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dialog";
 
 /* ---------------- USER INFO ---------------- */
-const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+const storedUser = JSON.parse(localStorage.getItem("osc_user") || localStorage.getItem("user") || "{}");
 const userName = storedUser?.firstName || "User";
 
 /* ---------------- AI TYPES ---------------- */

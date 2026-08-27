@@ -32,7 +32,7 @@ const Cart = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const user = JSON.parse(localStorage.getItem("osc_user") || localStorage.getItem("user") || "{}");
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);

@@ -102,7 +102,7 @@ const formatStatusText = (status: string): string => {
 };
 
 const UserOrders = () => {
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const user = JSON.parse(localStorage.getItem("osc_user") || localStorage.getItem("user") || "{}");
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
