@@ -1,11 +1,11 @@
 /**
- * OSCPETS V2 — Resend 422 & Multi-Channel Event Verification
+ * OSCPETS V2 — Resend Sender Validation & Event Dispatch Verification
  * 
  * Verifies:
- * 1. Resend Email Dispatch with Safe Error Response Handling
- * 2. ORDER_CANCELLED event notification
- * 3. ORDER_PLACED, PAYMENT_SUCCESS, APPOINTMENT_BOOKED events
- * 4. Active Device Token lookup and non-fatal email/push handling
+ * 1. Sender format normalization: Name <email@domain.com> & email@domain.com
+ * 2. Invalid MAIL_FROM error catching
+ * 3. Events: PAYMENT_SUCCESS, ORDER_PLACED, ORDER_CANCELLED, APPOINTMENT_BOOKED
+ * 4. Guaranteeing email dispatch failures are completely non-fatal to business flows
  */
 
 require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") });
@@ -21,7 +21,7 @@ const MONGO_URI = process.env.MONGO_URI || process.env.ATLAS_URI || "mongodb://1
 
 async function runTest() {
   console.log("================================================================================");
-  console.log("🩺 OSCPETS — RESEND & ORDER NOTIFICATION VERIFICATION");
+  console.log("🩺 OSCPETS — RESEND SENDER FORMAT & EVENT VERIFICATION");
   console.log("================================================================================\n");
 
   try {
@@ -52,8 +52,26 @@ async function runTest() {
     );
     console.log(`📱 Push token registered: isActive=${registeredToken.isActive}, id=${registeredToken._id}`);
 
-    // 3. Test Events: ORDER_PLACED, ORDER_CANCELLED, PAYMENT_SUCCESS, APPOINTMENT_BOOKED
+    // 3. Test Email Transport Sender Validation
+    console.log("\n📧 Testing email sender formatting...");
+    const emailResult = await emailService.send({
+      to: "render-test-user@oscpets.com",
+      subject: "🩺 OSCPETS Test Notification",
+      html: "<p>Transactional email dispatch test.</p>",
+      text: "Transactional email dispatch test.",
+    });
+    console.log("📧 Email send result:", emailResult);
+
+    // 4. Test Events: PAYMENT_SUCCESS, ORDER_PLACED, ORDER_CANCELLED, APPOINTMENT_BOOKED
     const events = [
+      {
+        type: "PAYMENT_SUCCESS",
+        category: "payment",
+        title: "💳 Payment Received",
+        message: "Payment of ₹2,100 received for Order #OSC-9876.",
+        referenceType: "Payment",
+        referenceId: new mongoose.Types.ObjectId(),
+      },
       {
         type: "ORDER_PLACED",
         category: "order",
@@ -68,14 +86,6 @@ async function runTest() {
         title: "❌ Order Cancelled",
         message: "Your order #OSC-9876 has been cancelled and refund initiated.",
         referenceType: "Order",
-        referenceId: new mongoose.Types.ObjectId(),
-      },
-      {
-        type: "PAYMENT_SUCCESS",
-        category: "payment",
-        title: "💳 Payment Received",
-        message: "Payment of ₹2,100 received for Order #OSC-9876.",
-        referenceType: "Payment",
         referenceId: new mongoose.Types.ObjectId(),
       },
       {

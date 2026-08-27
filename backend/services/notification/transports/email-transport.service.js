@@ -33,6 +33,46 @@ const maskEmail = (email) => {
 };
 
 /**
+ * Normalizes and validates sender address into standard RFC 5322 format:
+ * `Name <email@domain.com>` or `email@domain.com`
+ */
+const formatSenderAddress = (rawFrom, defaultName = "OSCPETS") => {
+  let sender = (rawFrom || process.env.MAIL_FROM || process.env.RESEND_FROM || process.env.EMAIL_FROM || "").trim();
+
+  // Strip enclosing quotes if present (e.g. '"OSCPETS <noreply@oscpets.com>"' -> 'OSCPETS <noreply@oscpets.com>')
+  if ((sender.startsWith('"') && sender.endsWith('"')) || (sender.startsWith("'") && sender.endsWith("'"))) {
+    sender = sender.slice(1, -1).trim();
+  }
+
+  // If no sender configured, default to safe Resend development sender or fallback
+  if (!sender) {
+    sender = "onboarding@resend.dev";
+  }
+
+  // Check if format is `Name <email@domain.com>`
+  const bracketMatch = sender.match(/^([^<]*?)<([^>]+)>$/);
+  if (bracketMatch) {
+    const name = bracketMatch[1].trim().replace(/^["']|["']$/g, "").trim() || defaultName;
+    const email = bracketMatch[2].trim().toLowerCase();
+
+    if (!isValidEmail(email)) {
+      throw new Error(`Invalid MAIL_FROM configuration: '${email}' is not a valid email address`);
+    }
+
+    return name ? `${name} <${email}>` : email;
+  }
+
+  // Plain email format `email@domain.com`
+  const cleanEmail = sender.replace(/^["']|["']$/g, "").trim().toLowerCase();
+  if (!isValidEmail(cleanEmail)) {
+    throw new Error(`Invalid MAIL_FROM configuration: '${sender}' is not a valid email address`);
+  }
+
+  const name = (process.env.EMAIL_FROM_NAME || defaultName || "OSCPETS").trim();
+  return name ? `${name} <${cleanEmail}>` : cleanEmail;
+};
+
+/**
  * 1. HTTPS / REST API Email Transport
  * Uses outbound HTTPS (port 443) which works reliably on Render Free, Vercel, AWS Lambda, etc.
  */
@@ -40,7 +80,7 @@ class HttpApiEmailTransport {
   constructor(config = {}) {
     this.provider = (config.provider || process.env.EMAIL_API_PROVIDER || process.env.EMAIL_PROVIDER || "api").toLowerCase();
     this.apiKey = config.apiKey || process.env.EMAIL_API_KEY || process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || process.env.SENDGRID_API_KEY || "";
-    this.fromEmail = config.fromEmail || process.env.EMAIL_FROM || process.env.MAIL_FROM || "noreply@oscpets.com";
+    this.fromEmail = config.fromEmail || process.env.EMAIL_FROM || process.env.MAIL_FROM || "";
     this.fromName = config.fromName || process.env.EMAIL_FROM_NAME || "OSCPETS";
     this.apiUrl = config.apiUrl || process.env.EMAIL_API_URL || "";
   }
@@ -50,24 +90,27 @@ class HttpApiEmailTransport {
   }
 
   async send({ to, subject, html, text, from, replyTo }) {
-    const senderEmail = from || this.fromEmail;
-    const senderName = this.fromName;
-    const fromFormatted = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
+    const fromFormatted = formatSenderAddress(from || this.fromEmail, this.fromName);
     const plainText = text || (html ? html.replace(/<[^>]*>?/gm, " ").trim() : "");
 
     // 1. Resend API (https://api.resend.com/emails)
     if (this.provider === "resend" || (!this.apiUrl && this.apiKey && this.apiKey.startsWith("re_"))) {
-      const resendFrom = process.env.RESEND_FROM || fromFormatted;
-      return this._sendWithResend({ to, subject, html, text: plainText, from: resendFrom, replyTo });
+      return this._sendWithResend({ to, subject, html, text: plainText, from: fromFormatted, replyTo });
     }
 
     // 2. Brevo / Sendinblue REST API (https://api.brevo.com/v3/smtp/email)
     if (this.provider === "brevo" || this.provider === "sendinblue" || (!this.apiUrl && this.apiKey && this.apiKey.startsWith("xkeysib-"))) {
+      const senderMatch = fromFormatted.match(/^(.*?)\s*<([^>]+)>$/) || [null, this.fromName, fromFormatted];
+      const senderName = senderMatch[1] || this.fromName;
+      const senderEmail = senderMatch[2] || fromFormatted;
       return this._sendWithBrevo({ to, subject, html, text: plainText, senderEmail, senderName, replyTo });
     }
 
     // 3. SendGrid REST API (https://api.sendgrid.com/v3/mail/send)
     if (this.provider === "sendgrid" || (!this.apiUrl && this.apiKey && this.apiKey.startsWith("SG."))) {
+      const senderMatch = fromFormatted.match(/^(.*?)\s*<([^>]+)>$/) || [null, this.fromName, fromFormatted];
+      const senderName = senderMatch[1] || this.fromName;
+      const senderEmail = senderMatch[2] || fromFormatted;
       return this._sendWithSendGrid({ to, subject, html, text: plainText, senderEmail, senderName, replyTo });
     }
 
@@ -78,8 +121,7 @@ class HttpApiEmailTransport {
 
     // 5. Default Fallback HTTP dispatch if API key is provided
     if (this.apiKey) {
-      const resendFrom = process.env.RESEND_FROM || fromFormatted;
-      return this._sendWithResend({ to, subject, html, text: plainText, from: resendFrom, replyTo });
+      return this._sendWithResend({ to, subject, html, text: plainText, from: fromFormatted, replyTo });
     }
 
     throw new Error("HTTP Email API key or endpoint not configured (set EMAIL_API_KEY or RESEND_API_KEY or BREVO_API_KEY)");
@@ -87,18 +129,26 @@ class HttpApiEmailTransport {
 
   async _sendWithResend({ to, subject, html, text, from, replyTo }) {
     try {
+      const validFrom = formatSenderAddress(from || process.env.MAIL_FROM || process.env.RESEND_FROM, this.fromName);
+
+      if (!validFrom || !validFrom.includes("@")) {
+        throw new Error("Invalid MAIL_FROM configuration");
+      }
+
+      const recipient = Array.isArray(to) ? to.map((e) => e.trim().toLowerCase()) : [to.trim().toLowerCase()];
+
       const payload = {
-        from: from || "OSCPETS <onboarding@resend.dev>",
-        to: Array.isArray(to) ? to : [to.trim()],
-        subject: subject || "OSCPETS Notification",
+        from: validFrom,
+        to: recipient,
+        subject: subject ? subject.trim() : "OSCPETS Notification",
         html: html || `<p>${text || "Notification from OSCPETS"}</p>`,
       };
 
       if (text) {
-        payload.text = text;
+        payload.text = text.trim();
       }
       if (replyTo) {
-        payload.reply_to = replyTo;
+        payload.reply_to = replyTo.trim();
       }
 
       const response = await axios.post(
@@ -241,7 +291,7 @@ class SmtpEmailTransport {
       throw new Error("SMTP credentials (SMTP_USER / SMTP_PASS) not configured");
     }
 
-    const fromFormatted = from || process.env.MAIL_FROM || `"OSCPETS" <${process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@oscpets.com"}>`;
+    const fromFormatted = formatSenderAddress(from || process.env.MAIL_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@oscpets.com");
     const mailOptions = {
       from: fromFormatted,
       to: to.trim().toLowerCase(),
