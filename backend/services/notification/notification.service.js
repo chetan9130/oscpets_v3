@@ -242,7 +242,7 @@ const sendToUser = async ({
       deliveryUpdates["deliveryStatus.web"] = "SKIPPED";
     }
 
-    // 4. Nodemailer Transactional Email dispatch
+    // 4. Transactional Email dispatch
     if (channels.includes("email") && user.email && (!user.notificationPreferences || user.notificationPreferences.emailNotifications !== false)) {
       sendTemplateEmail({
         to: user.email,
@@ -257,16 +257,26 @@ const sendToUser = async ({
         recipientName: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email,
       })
         .then((emailRes) => {
+          const finalEmailStatus = emailRes.emailStatus || (emailRes.success ? "SENT" : "FAILED");
           Notification.findByIdAndUpdate(notificationDoc._id, {
-            $set: { "deliveryStatus.email": emailRes.success ? "SENT" : "FAILED" },
+            $set: {
+              emailStatus: finalEmailStatus,
+              emailError: emailRes.error || null,
+              "deliveryStatus.email": finalEmailStatus,
+            },
           }).catch(() => {});
         })
-        .catch(() => {
+        .catch((err) => {
           Notification.findByIdAndUpdate(notificationDoc._id, {
-            $set: { "deliveryStatus.email": "FAILED" },
+            $set: {
+              emailStatus: "FAILED",
+              emailError: err.message,
+              "deliveryStatus.email": "FAILED",
+            },
           }).catch(() => {});
         });
     } else {
+      deliveryUpdates["emailStatus"] = "SKIPPED";
       deliveryUpdates["deliveryStatus.email"] = "SKIPPED";
     }
 

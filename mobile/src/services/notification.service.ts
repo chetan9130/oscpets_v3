@@ -71,35 +71,20 @@ export const notificationService = {
       let token: string | null = null;
       let provider: 'fcm' | 'expo' = 'expo';
 
-      const isExpoGo =
-        Constants.appOwnership === 'expo' ||
-        (Constants as any).executionEnvironment === 'storeClient';
-
-      if (isExpoGo && Platform.OS === 'android') {
-        console.warn(
-          '📱 [Expo Go Detected] Remote Android push notifications require a Development Build (expo-dev-client / EAS Build) starting with Expo SDK 53+. Run using a development build (npx expo run:android or EAS) to receive remote push notifications.'
-        );
-        return null;
-      }
-
-      // Step A: In development build or standalone build with FCM credentials, get native device FCM token
+      // Step A: Try native device push token (FCM/APNS in development/standalone build)
       try {
         const deviceToken = await Notifications.getDevicePushTokenAsync();
         if (deviceToken && typeof deviceToken.data === 'string' && deviceToken.data) {
           token = deviceToken.data;
           provider = 'fcm';
-          console.log(`📱 Native FCM push token retrieved:`);
-          console.log(`   Platform: ${Platform.OS}`);
-          console.log(`   Token type: ${deviceToken.type || 'fcm'}`);
-          console.log(`   Token length: ${token.length}`);
-          console.log(`   Token prefix: ${token.slice(0, 12)}...`);
+          console.log(`📱 Native device push token retrieved (${deviceToken.type || 'fcm'})`);
         }
       } catch (deviceErr: any) {
-        console.log('Native device push token not available in current runtime, trying Expo Push Service:', deviceErr?.message);
+        // Native device token not available, will try Expo Push service
       }
 
-      // Step B: If native FCM token wasn't retrieved, fallback to Expo Push Service
-      if (!token && !isExpoGo) {
+      // Step B: If native token not found, retrieve Expo Push Service token
+      if (!token) {
         try {
           const projectId =
             Constants.expoConfig?.extra?.eas?.projectId ??
@@ -112,25 +97,21 @@ export const notificationService = {
           if (tokenData && tokenData.data) {
             token = tokenData.data;
             provider = 'expo';
-            console.log(`📱 Expo push token retrieved:`);
-            console.log(`   Platform: ${Platform.OS}`);
-            console.log(`   Token type: expo`);
-            console.log(`   Token length: ${token.length}`);
-            console.log(`   Token prefix: ${token.slice(0, 16)}...`);
+            console.log(`📱 Expo push token retrieved successfully`);
           }
         } catch (expoErr: any) {
-          console.warn('Could not get Expo Push Token:', expoErr?.message);
+          console.warn('Expo Push Service note:', expoErr?.message);
         }
       }
 
       if (!token) {
-        console.warn('Could not generate any valid push token.');
+        console.warn('Could not retrieve push token in current device environment.');
         return null;
       }
 
       return { token, provider };
     } catch (error: any) {
-      console.error('Error generating Push Token:', error?.message || error);
+      console.error('Error in registerForPushNotifications:', error?.message || error);
       return null;
     }
   },

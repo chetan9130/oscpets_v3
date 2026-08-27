@@ -5,6 +5,7 @@ const PushToken = require("../models/PushToken");
 const User = require("../models/User");
 const { messaging, admin } = require("../config/firebase");
 const { createTransporter } = require("../config/mail");
+const emailService = require("./notification/email.service");
 
 // Reference to Socket.io instance
 let socketIo = null;
@@ -270,37 +271,40 @@ const sendFcmPushNotification = async (fcmTokens, { title, message, data }) => {
 };
 
 /**
- * Sends an Email Notification using Nodemailer safely
+ * Sends an Email Notification using the pluggable email service safely
  */
-const sendEmailNotification = async (recipientEmail, { title, message, metadata }) => {
-  if (!recipientEmail) return;
+const sendEmailNotification = async (recipientEmail, { title, message, metadata, type }) => {
+  if (!recipientEmail) return { success: false, emailStatus: "SKIPPED", error: "NO_EMAIL" };
 
   try {
-    const transporter = createTransporter();
-    if (!transporter) return;
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; border: 1px solid #E2E8F0; border-radius: 16px; background-color: #FFFFFF; color: #1E293B;">
+        <div style="text-align: center; margin-bottom: 24px; border-bottom: 1px solid #F1F5F9; padding-bottom: 20px;">
+          <h1 style="color: #0066FF; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">OSCPETS</h1>
+          <p style="color: #64748B; font-size: 13px; margin-top: 4px; font-weight: 500;">One Step Care For Pets</p>
+        </div>
+        <div style="background-color: #F8FAFC; border-radius: 12px; padding: 24px; margin-bottom: 24px; border: 1px solid #EDF2F7;">
+          <h2 style="color: #0F172A; font-size: 18px; margin-top: 0; font-weight: 700;">${title}</h2>
+          <p style="color: #334155; font-size: 15px; line-height: 1.6; margin: 12px 0 0 0;">${message}</p>
+        </div>
+        <div style="text-align: center; color: #94A3B8; font-size: 12px; border-top: 1px solid #F1F5F9; padding-top: 20px;">
+          <p style="margin: 0;">You received this transactional alert from OSCPETS.</p>
+          <p style="margin: 4px 0 0 0;">© ${new Date().getFullYear()} OSCPETS Inc. All rights reserved.</p>
+        </div>
+      </div>
+    `;
 
-    await transporter.sendMail({
-      from: `"OSCPETS" <${process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@oscpets.com"}>`,
+    const result = await emailService.send({
       to: recipientEmail,
       subject: `[OSCPETS] ${title}`,
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background-color: #FFFFFF;">
-          <div style="text-align: center; margin-bottom: 20px;">
-            <h1 style="color: #0066FF; margin: 0; font-size: 24px;">OSCPETS</h1>
-            <p style="color: #64748B; font-size: 13px; margin-top: 4px;">One Step Care For Pets</p>
-          </div>
-          <div style="background-color: #F8FAFC; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
-            <h2 style="color: #1E293B; font-size: 18px; margin-top: 0;">${title}</h2>
-            <p style="color: #334155; font-size: 15px; line-height: 1.5;">${message}</p>
-          </div>
-          <div style="text-align: center; color: #94A3B8; font-size: 12px; margin-top: 24px; border-top: 1px solid #F1F5F9; padding-top: 16px;">
-            <p style="margin: 0;">You received this because of your OSCPETS account settings.</p>
-          </div>
-        </div>
-      `,
+      html: htmlContent,
+      text: `${title}\n\n${message}\n\n— OSCPETS Team`,
     });
+
+    return result;
   } catch (error) {
     console.warn("⚠️ Email Notification dispatch failed (non-fatal):", error.message);
+    return { success: false, emailStatus: "FAILED", error: error.message };
   }
 };
 
@@ -363,14 +367,25 @@ const notificationService = {
         }
       }
 
-      // Step 3 Diagnostic Logging
-      console.log(`🔔 Notification request:`);
-      console.log(`   👤 Recipient: ${userId} (${user.email || "No Email"})`);
-      console.log(`   📋 Type: ${type} | 🏷️ Category: ${category}`);
-      console.log(`   📝 Title: ${title}`);
-      console.log(`   💬 Message: ${message}`);
+      // Find active push tokens
+      const targetObjId = mongoose.Types.ObjectId.isValid(userId)
+        ? new mongoose.Types.ObjectId(userId)
+        : userId;
 
-      // 1. STEP 5.1 — Save MongoDB Notification record first
+      const tokenDocs = await PushToken.find({
+        $or: [{ userId: targetObjId }, { userId: userId.toString() }],
+        isActive: true,
+      }).select("token platform provider").lean();
+
+      // Diagnostic Logging formatted cleanly
+      console.log(`🔔 Notification request:`);
+      console.log(`👤 Recipient: ${userId} (${user.email || "No Email"})`);
+      console.log(`📋 Type: ${type} | 🏷️ Category: ${category}`);
+      console.log(`📝 Title: ${title}`);
+      console.log(`💬 Message: ${message}`);
+      console.log(`📱 Registered active push tokens: ${tokenDocs.length}`);
+
+      // 1. Save MongoDB Notification record first
       const notification = await Notification.create({
         recipient: userId,
         recipientRole: recipientRole || user.role || "user",
@@ -385,9 +400,16 @@ const notificationService = {
         channels,
         scheduledFor,
         sentAt: new Date(),
+        emailStatus: "PENDING",
+        deliveryStatus: {
+          push: tokenDocs.length > 0 ? "PENDING" : "SKIPPED",
+          web: tokenDocs.some((t) => t.platform === "web") ? "PENDING" : "SKIPPED",
+          email: "PENDING",
+          socket: channels.includes("socket") ? "SENT" : "SKIPPED",
+        },
       });
 
-      // 2. STEP 6 — Realtime Dispatch via Socket.io to room `user:{recipientId}`
+      // 2. Realtime Dispatch via Socket.io to room `user:{recipientId}`
       const io = socketIo;
       const socketPayload = {
         id: notification._id.toString(),
@@ -409,71 +431,84 @@ const notificationService = {
         }
       }
 
-      // 3. STEP 5.2 — Firebase FCM & Expo Push Dispatch
+      // 3. Firebase FCM & Expo Push Dispatch
       let pushResults = { expo: null, fcm: null };
-      if (channels.includes("push") && prefs.pushNotifications !== false) {
-        const targetObjId = mongoose.Types.ObjectId.isValid(userId)
-          ? new mongoose.Types.ObjectId(userId)
-          : userId;
+      if (channels.includes("push") && prefs.pushNotifications !== false && tokenDocs.length > 0) {
+        const expoTokens = tokenDocs
+          .filter((t) => t.provider === "expo" || t.token.startsWith("ExponentPushToken") || t.token.startsWith("ExpoPushToken"))
+          .map((t) => t.token);
 
-        const tokenDocs = await PushToken.find({
-          $or: [{ userId: targetObjId }, { userId: userId.toString() }],
-          isActive: true,
-        }).select("token platform provider").lean();
+        const fcmTokens = tokenDocs
+          .filter((t) => (t.provider === "fcm" || !t.provider) && !t.token.startsWith("ExponentPushToken") && !t.token.startsWith("ExpoPushToken"))
+          .map((t) => t.token);
 
-        console.log(`   📱 Registered active push tokens: ${tokenDocs.length} for user ${userId}`);
+        const pushData = {
+          notificationId: notification._id.toString(),
+          type: type || "",
+          category: category || "",
+          referenceId: referenceId ? referenceId.toString() : "",
+          referenceType: referenceType || "",
+        };
 
-        if (tokenDocs.length > 0) {
-          const expoTokens = tokenDocs
-            .filter((t) => t.provider === "expo" || t.token.startsWith("ExponentPushToken") || t.token.startsWith("ExpoPushToken"))
-            .map((t) => t.token);
-
-          const fcmTokens = tokenDocs
-            .filter((t) => (t.provider === "fcm" || !t.provider) && !t.token.startsWith("ExponentPushToken") && !t.token.startsWith("ExpoPushToken"))
-            .map((t) => t.token);
-
-          const pushData = {
-            notificationId: notification._id.toString(),
-            type: type || "",
-            category: category || "",
-            referenceId: referenceId ? referenceId.toString() : "",
-            referenceType: referenceType || "",
-          };
-
-          const promises = [];
-          if (expoTokens.length > 0) {
-            promises.push(sendExpoPushNotification(expoTokens, { title, message, data: pushData }));
-          }
-          if (fcmTokens.length > 0) {
-            promises.push(sendFcmPushNotification(fcmTokens, { title, message, data: pushData }));
-          }
-
-          const results = await Promise.allSettled(promises);
-          pushResults.expo = results[0]?.status === "fulfilled" ? results[0].value : null;
-          pushResults.fcm = results[1]?.status === "fulfilled" ? results[1].value : null;
+        const promises = [];
+        if (expoTokens.length > 0) {
+          promises.push(sendExpoPushNotification(expoTokens, { title, message, data: pushData }));
         }
+        if (fcmTokens.length > 0) {
+          promises.push(sendFcmPushNotification(fcmTokens, { title, message, data: pushData }));
+        }
+
+        const results = await Promise.allSettled(promises);
+        pushResults.expo = results[0]?.status === "fulfilled" ? results[0].value : null;
+        pushResults.fcm = results[1]?.status === "fulfilled" ? results[1].value : null;
+
+        const anyPushSuccess = (pushResults.expo && pushResults.expo.success) || (pushResults.fcm && pushResults.fcm.success);
+        await Notification.findByIdAndUpdate(notification._id, {
+          "deliveryStatus.push": anyPushSuccess ? "SENT" : "FAILED",
+        }).catch(() => {});
       }
 
-      // 4. Email Notification Dispatch (For designated events / user opting in)
+      // 4. Email Notification Dispatch (For designated events or channels opting in)
       const emailEvents = [
         "ORDER_PLACED",
         "ORDER_DELIVERED",
         "ORDER_CANCELLED",
         "APPOINTMENT_BOOKED",
         "APPOINTMENT_CANCELLED",
+        "APPOINTMENT_CONFIRMED",
+        "APPOINTMENT_RESCHEDULED",
         "PRESCRIPTION_READY",
         "PAYMENT_SUCCESS",
+        "DELIVERY_ASSIGNED",
+        "REFUND_COMPLETED",
       ];
 
       if (
-        channels.includes("email") ||
-        (emailEvents.includes(type) && prefs.emailNotifications !== false)
+        (channels.includes("email") || (emailEvents.includes(type) && prefs.emailNotifications !== false)) &&
+        user.email
       ) {
-        if (user.email) {
-          sendEmailNotification(user.email, { title, message, metadata }).catch((err) =>
-            console.error("Email sending error:", err.message)
-          );
-        }
+        sendEmailNotification(user.email, { title, message, metadata, type })
+          .then(async (emailRes) => {
+            const finalEmailStatus = emailRes?.emailStatus || (emailRes?.success ? "SENT" : "FAILED");
+            await Notification.findByIdAndUpdate(notification._id, {
+              emailStatus: finalEmailStatus,
+              emailError: emailRes?.error || null,
+              "deliveryStatus.email": finalEmailStatus,
+            }).catch(() => {});
+          })
+          .catch(async (err) => {
+            console.error("⚠️ Email dispatch error:", err.message);
+            await Notification.findByIdAndUpdate(notification._id, {
+              emailStatus: "FAILED",
+              emailError: err.message,
+              "deliveryStatus.email": "FAILED",
+            }).catch(() => {});
+          });
+      } else {
+        await Notification.findByIdAndUpdate(notification._id, {
+          emailStatus: "SKIPPED",
+          "deliveryStatus.email": "SKIPPED",
+        }).catch(() => {});
       }
 
       return Object.assign(notification, { _pushResults: pushResults });

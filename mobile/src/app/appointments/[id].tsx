@@ -3,11 +3,13 @@ import { View, StyleSheet, Text, ScrollView, TouchableOpacity, Alert, ActivityIn
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { appointmentService } from '../../services/appointment.service';
+import { paymentService } from '../../services/payment.service';
 import { useAuthStore } from '../../store/auth.store';
 import { Colors, Spacing } from '../../constants/theme';
 import { useColorScheme } from 'react-native';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { RazorpayModal } from '../../components/RazorpayModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { io, Socket } from 'socket.io-client';
 
@@ -23,6 +25,13 @@ export default function AppointmentDetailsScreen() {
   const [micActive, setMicActive] = useState(true);
   const [camActive, setCamActive] = useState(true);
   const [socket, setSocket] = useState<Socket | null>(null);
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [isInitiatingPay, setIsInitiatingPay] = useState(false);
+  const [pendingPaymentData, setPendingPaymentData] = useState<{
+    paymentId: string;
+    orderId: string;
+    amount: number;
+  } | null>(null);
 
   // Fetch Appointment Details
   const { data: appointment, isLoading } = useQuery({
@@ -68,6 +77,55 @@ export default function AppointmentDetailsScreen() {
       Alert.alert('Error', err.userFriendlyMessage || 'Could not cancel booking.');
     },
   });
+
+  const handleInitiatePay = async () => {
+    const fee = appointment.amount || 500;
+    try {
+      setIsInitiatingPay(true);
+      const vetIdVal = typeof appointment.vetId === 'object' ? appointment.vetId._id : appointment.vetId;
+      const payOrder = await paymentService.createPaymentOrder({
+        userId: user?._id || '',
+        module: 'VIDEO_CONSULTATION',
+        referenceId: appointment._id,
+        referenceType: 'Appointment',
+        amount: fee,
+        providerId: vetIdVal,
+        providerType: 'vet',
+      });
+
+      setPendingPaymentData({
+        paymentId: payOrder.paymentId,
+        orderId: payOrder.razorpayOrderId,
+        amount: fee,
+      });
+      setShowPayModal(true);
+    } catch (err: any) {
+      Alert.alert('Payment Error', err.userFriendlyMessage || err.message || 'Could not initiate payment.');
+    } finally {
+      setIsInitiatingPay(false);
+    }
+  };
+
+  const handleRazorpaySuccess = async (res: any) => {
+    try {
+      if (pendingPaymentData) {
+        await paymentService.verifyPayment({
+          paymentId: pendingPaymentData.paymentId,
+          razorpayOrderId: res.razorpayOrderId,
+          razorpayPaymentId: res.razorpayPaymentId,
+          razorpaySignature: res.razorpaySignature,
+          paymentMethod: res.paymentMethod,
+        });
+      }
+    } catch (e) {
+      console.warn('Verification log:', e);
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['appointmentDetails', appointmentId] });
+    queryClient.invalidateQueries({ queryKey: ['userAppointments'] });
+
+    Alert.alert('🎉 Payment Successful', `Your consultation payment of ₹${pendingPaymentData?.amount || 500} has been verified.`);
+  };
 
   const handleJoinCall = () => {
     setInCall(true);
@@ -222,6 +280,18 @@ export default function AppointmentDetailsScreen() {
         )}
 
         {/* Action button conditional layout */}
+        {(appointment.paymentStatus === 'pending' || appointment.paymentStatus === 'unpaid' || appointment.paymentStatus === 'failed' || !appointment.paymentStatus) &&
+          appointment.paymentStatus !== 'paid' &&
+          appointment.paymentStatus !== 'free' &&
+          appointment.status !== 'cancelled' && (
+            <Button
+              title={`Pay Consultation Fee (₹${appointment.amount || 500})`}
+              onPress={handleInitiatePay}
+              isLoading={isInitiatingPay}
+              style={[styles.actionBtn, { backgroundColor: colors.primary, marginBottom: Spacing.two }]}
+            />
+          )}
+
         {isScheduled && (
           <Button
             title="Join Video Consultation"
@@ -240,6 +310,16 @@ export default function AppointmentDetailsScreen() {
           />
         )}
       </ScrollView>
+
+      <RazorpayModal
+        visible={showPayModal}
+        amount={pendingPaymentData?.amount || 500}
+        title="Dr. Consultation Fee"
+        description={`Video Consultation #${appointment._id.slice(-6).toUpperCase()}`}
+        orderId={pendingPaymentData?.orderId || ''}
+        onClose={() => setShowPayModal(false)}
+        onSuccess={handleRazorpaySuccess}
+      />
     </View>
   );
 }

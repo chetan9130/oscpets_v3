@@ -1,44 +1,221 @@
-Fix these two issues in the deployed OSCPETS backend.
+# OSCPETS V2 — Fix Render Notification Delivery
 
-## Issue 1 — Render Express Proxy
-
-Render is sending `X-Forwarded-For`, and `express-rate-limit` is throwing:
+The deployed OSCPETS backend on Render currently shows:
 
 ```text
-ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+📱 Registered active push tokens: 0
+
+⚠️ Email Notification dispatch failed:
+connect ENETUNREACH 2607:f8b0:4004:c17::6c:587
 ```
 
-Configure Express correctly for Render.
+The application is deployed on a Render Free web service.
 
-Find the main Express application entry point and add:
+Fix the notification architecture without breaking existing functionality.
 
-```js
-app.set("trust proxy", 1);
-```
+---
 
-This must be configured before `express-rate-limit` middleware is initialized/used.
+# ISSUE 1 — SMTP ON RENDER FREE
 
-Do not use:
-
-```js
-app.set("trust proxy", true);
-```
-
-unless the existing architecture specifically requires it.
-
-Preserve the existing rate-limit configuration.
-
-After the change, verify that requests through Render no longer produce:
+The current Nodemailer configuration attempts:
 
 ```text
-ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+smtp.gmail.com:587
+```
+
+Render Free blocks outbound SMTP traffic on ports:
+
+```text
+25
+465
+587
+```
+
+Do NOT attempt to solve this by repeatedly changing Gmail SMTP settings.
+
+Do NOT disable TLS.
+
+Do NOT disable certificate validation.
+
+Do NOT hard-code an IPv4 address.
+
+Instead, make the email system support an HTTPS-based transactional email provider.
+
+---
+
+# 1. EMAIL PROVIDER ABSTRACTION
+
+Refactor the existing email notification service so that the notification system has an abstraction such as:
+
+```text
+email.service
+    │
+    ├── SMTP transport
+    │
+    └── HTTP/API transport
+```
+
+The notification service should not care which provider is being used.
+
+Example:
+
+```js
+await emailService.send({
+  to,
+  subject,
+  html,
+  text,
+});
 ```
 
 ---
 
-# Issue 2 — Push Tokens = 0
+# 2. USE EMAIL API ON RENDER
 
-The current production log says:
+Add support for a transactional email provider that uses HTTPS instead of SMTP.
+
+Prefer a provider with an HTTP API suitable for development/testing.
+
+Make the provider configurable:
+
+```env
+EMAIL_PROVIDER=api
+```
+
+Do not hard-code provider-specific credentials.
+
+Use environment variables.
+
+Example:
+
+```env
+EMAIL_PROVIDER=api
+EMAIL_API_KEY=
+EMAIL_FROM=
+EMAIL_FROM_NAME=OSCPETS
+```
+
+If the chosen provider requires a different variable name, follow its official API requirements.
+
+---
+
+# 3. KEEP SMTP FOR LOCAL DEVELOPMENT
+
+Preserve the existing Nodemailer implementation for local development if useful.
+
+Example:
+
+```env
+EMAIL_PROVIDER=smtp
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+```
+
+But when deployed to Render:
+
+```env
+EMAIL_PROVIDER=api
+```
+
+The production Render service must not attempt Gmail SMTP.
+
+---
+
+# 4. ENVIRONMENT-AWARE CONFIGURATION
+
+Local:
+
+```text
+NODE_ENV=development
+EMAIL_PROVIDER=smtp
+```
+
+Render:
+
+```text
+NODE_ENV=production
+EMAIL_PROVIDER=api
+```
+
+Do not automatically assume that every production environment supports SMTP.
+
+---
+
+# 5. EMAIL DELIVERY STATUS
+
+The notification system should track:
+
+```text
+emailStatus
+```
+
+with states such as:
+
+```text
+PENDING
+SENT
+FAILED
+SKIPPED
+```
+
+Example:
+
+```json
+{
+  "emailStatus": "SENT"
+}
+```
+
+If email fails:
+
+```json
+{
+  "emailStatus": "FAILED"
+}
+```
+
+Store an appropriate error message without exposing credentials.
+
+---
+
+# 6. EMAIL MUST NOT BREAK BUSINESS OPERATIONS
+
+If:
+
+```text
+Order created
+```
+
+and email fails:
+
+```text
+Order = SUCCESS
+Email = FAILED
+```
+
+Do NOT roll back the order.
+
+Same for:
+
+```text
+Payment
+Appointment
+Delivery
+Adoption
+Breeding
+Settlement
+```
+
+Notification failures must remain non-fatal.
+
+---
+
+# ISSUE 2 — ZERO PUSH TOKENS
+
+Current log:
 
 ```text
 📱 Registered active push tokens: 0
@@ -51,60 +228,71 @@ userId:
 6a4613e8944e6cd32c1ced5d
 ```
 
-Inspect the existing OSCPETS notification implementation.
+This means the backend has no active device/browser token for this user.
 
-Find:
+Do not insert a fake token.
 
-```text
-DeviceToken model
-push notification service
-register-device API
-mobile notification initialization
-web Firebase messaging initialization
-authentication flow
-```
+Trace and fix the actual token registration flow.
 
-Determine why the authenticated user's device/browser token is not being registered.
+---
 
-Do NOT manually insert a fake token into MongoDB.
+# 7. MOBILE TOKEN REGISTRATION
 
-Fix the actual registration flow:
+Inspect the existing Expo notification implementation.
+
+After login:
 
 ```text
-Login
+User Login
  ↓
-Request notification permission
+Request Notification Permission
  ↓
-Get Expo/FCM token
+Get Expo/FCM Push Token
  ↓
 POST /api/notifications/register-device
  ↓
 Backend identifies authenticated user
  ↓
-Save/update DeviceToken
- ↓
-isActive = true
- ↓
-Notification service can find token
+Store DeviceToken
 ```
 
-Support:
-
-```text
-Android
-iOS
-Web
-```
-
-where supported by the current Expo/Firebase architecture.
+Verify that the mobile application actually calls the registration endpoint.
 
 ---
 
-# DeviceToken requirements
+# 8. WEB TOKEN REGISTRATION
 
-Inspect the existing model before modifying it.
+Inspect the existing Firebase Web Messaging implementation.
 
-It should support fields similar to:
+After web login:
+
+```text
+User Login
+ ↓
+Notification Permission
+ ↓
+Firebase getToken()
+ ↓
+POST /api/notifications/register-device
+ ↓
+Backend stores token
+```
+
+Verify:
+
+* Firebase web app is configured.
+* VAPID key is configured.
+* Messaging service worker exists.
+* Browser notification permission is granted.
+* Token registration succeeds.
+
+---
+
+# 9. DEVICE TOKEN MODEL
+
+Inspect the existing DeviceToken model.
+
+It should support:
 
 ```text
 userId
@@ -118,119 +306,170 @@ createdAt
 updatedAt
 ```
 
-Do not overwrite one user's token when another device logs in.
+A user may have multiple active devices.
 
-Allow one user to have multiple active devices.
+Do not overwrite an existing device token unnecessarily.
 
 ---
 
-# Registration API
+# 10. REGISTER DEVICE API
 
-Inspect the existing endpoint.
-
-If one does not exist, create:
+Inspect the existing:
 
 ```text
 POST /api/notifications/register-device
 ```
 
-Require authentication.
+If missing, implement it.
 
-The `userId` must come from the authenticated user/session.
+The user ID must come from authentication.
 
-Never trust a client-provided userId.
-
-Example request:
+Never trust:
 
 ```json
 {
-  "token": "DEVICE_TOKEN",
-  "platform": "android",
-  "provider": "expo"
+  "userId": "some-other-user"
 }
 ```
 
-Adapt the payload to the existing notification architecture.
+sent by the client.
+
+The backend should use the authenticated user ID.
 
 ---
 
-# Add useful production logging
+# 11. TOKEN REGISTRATION LOGGING
 
-After successful registration:
+Add safe logs:
 
 ```text
-🔔 Device token registered
-   👤 User: USER_ID
-   📱 Platform: android
-   🔑 Provider: expo
+🔔 Device registration
+👤 User: USER_ID
+📱 Platform: android
+🔑 Provider: expo
+✅ Token registered
 ```
 
-Do not print the complete token.
+Do not print the complete push token.
 
-When the notification service sends an order notification, it should eventually show:
+---
+
+# 12. ORDER / APPOINTMENT NOTIFICATION
+
+After fixing token registration, test:
 
 ```text
+APPOINTMENT_BOOKED
+```
+
+Expected:
+
+```text
+🔔 Notification request
+👤 Recipient: USER_ID
+📋 Type: APPOINTMENT_BOOKED
 📱 Registered active push tokens: 1
 ```
 
-or more if the user has multiple devices.
-
----
-
-# Order notification test
-
-After fixing the registration flow:
-
-1. Log into OSCPETS mobile.
-2. Grant notification permission.
-3. Verify the device token is registered.
-4. Create an order.
-5. Verify backend logs show an active token.
-6. Verify the phone receives:
+Then:
 
 ```text
-🛒 Order Placed Successfully
-
-Your order #OSC... has been placed.
+📱 Push notification sent
 ```
 
-Also test web notification registration separately.
-
----
-
-# Do not break existing systems
-
-Preserve:
-
-* Authentication
-* JWT/session
-* Firebase
-* Expo
-* Web notifications
-* Nodemailer
-* Razorpay
-* Orders
-* Rate limiting
-* WebSockets
-
-Do not rewrite the notification architecture unnecessarily.
-
----
-
-# Final verification
-
-Confirm both issues are fixed:
+and the user's device should receive:
 
 ```text
-✓ Render X-Forwarded-For error fixed
-✓ Rate limiting works
-✓ Device token registration works
-✓ Mobile token stored
-✓ Web token stored where applicable
-✓ Notification service finds active tokens
-✓ ORDER_PLACED push notification works
-✓ Payment notifications continue working
-✓ Email notifications continue working
+🩺 Appointment Confirmed
+
+Your appointment with Dr. Ashish Anand for Moti is booked for 8/28/2026 at 13:00.
 ```
 
-Report the exact files changed and explain why the previous push-token count was `0`.
+---
+
+# 13. EMAIL TEST
+
+After switching Render to the HTTP email API:
+
+Create an appointment and verify:
+
+```text
+📧 Email sent successfully
+```
+
+Then verify the recipient inbox.
+
+Do not use SMTP port 587 from the Render Free service.
+
+---
+
+# 14. FINAL ARCHITECTURE
+
+The final notification architecture should be:
+
+```text
+                    OSCPETS EVENT
+                         │
+                         ▼
+                Notification Service
+                         │
+        ┌────────────────┼────────────────┐
+        ▼                ▼                ▼
+     Firebase         Firebase         Email API
+        │                │                │
+        ▼                ▼                ▼
+     Mobile            Web              Email
+       📱               🌐                📧
+                         │
+                         ▼
+                    MongoDB History
+```
+
+Keep WebSocket support for real-time in-app notifications.
+
+---
+
+# 15. TEST ALL CHANNELS
+
+Test:
+
+```text
+✓ ORDER_PLACED
+✓ PAYMENT_SUCCESS
+✓ APPOINTMENT_BOOKED
+✓ APPOINTMENT_CONFIRMED
+✓ DELIVERY_ASSIGNED
+✓ ORDER_DELIVERED
+✓ REFUND_COMPLETED
+```
+
+For every event verify:
+
+```text
+✓ MongoDB notification created
+✓ Mobile push where token exists
+✓ Web push where token exists
+✓ Email sent where enabled
+✓ WebSocket update where applicable
+```
+
+---
+
+# 16. FINAL REPORT
+
+Report:
+
+1. Root cause of Render email failure.
+2. Email API provider selected.
+3. Files changed.
+4. New environment variables.
+5. How local SMTP still works, if retained.
+6. Why push token count was zero.
+7. How mobile token registration was fixed.
+8. How web token registration was fixed.
+9. Tests performed.
+10. Exact Render environment variables that need to be configured.
+
+Never expose API keys, SMTP passwords, Firebase private keys, or push tokens.
+
+Do not claim email or push is working until an actual delivery test succeeds.

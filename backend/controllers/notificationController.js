@@ -136,9 +136,10 @@ const notificationController = {
           : "fcm"
       );
 
-      console.log(`📱 Registering push token`);
-      console.log(`   👤 User: ${userId} (${req.user.email || ""})`);
-      console.log(`   🔑 Provider: ${resolvedProvider} | Platform: ${platform}`);
+      console.log(`🔔 Device registration`);
+      console.log(`👤 User: ${userId}`);
+      console.log(`📱 Platform: ${platform}`);
+      console.log(`🔑 Provider: ${resolvedProvider}`);
 
       const savedToken = await notificationService.registerPushToken(
         userId,
@@ -148,9 +149,7 @@ const notificationController = {
         resolvedProvider
       );
 
-      console.log(`   ✅ Push token saved`);
-      console.log(`   👤 User: ${userId}`);
-      console.log(`   Active tokens: 1`);
+      console.log(`✅ Token registered`);
 
       res.json({
         success: true,

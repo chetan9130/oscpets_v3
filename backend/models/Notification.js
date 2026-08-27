@@ -54,9 +54,15 @@ const NotificationSchema = new mongoose.Schema(
         // Chat & Communication
         "NEW_MESSAGE",
 
-        // Payment
+        // Delivery events
+        "DELIVERY_ASSIGNED",
+        "DELIVERY_PICKED_UP",
+
+        // Payment & Refund
         "PAYMENT_SUCCESS",
         "PAYMENT_FAILED",
+        "REFUND_INITIATED",
+        "REFUND_COMPLETED",
 
         // Vendor & System
         "VENDOR_STOCK_LOW",
@@ -120,6 +126,16 @@ const NotificationSchema = new mongoose.Schema(
       type: [String],
       enum: ["in-app", "socket", "push", "email"],
       default: ["in-app", "socket", "push", "email"],
+    },
+    emailStatus: {
+      type: String,
+      enum: ["PENDING", "SENT", "FAILED", "SKIPPED"],
+      default: "PENDING",
+      index: true,
+    },
+    emailError: {
+      type: String,
+      default: null,
     },
     deliveryStatus: {
       push: { type: String, enum: ["PENDING", "SENT", "FAILED", "SKIPPED"], default: "PENDING" },

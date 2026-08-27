@@ -155,7 +155,7 @@ const UserAppointments = () => {
         key: keyId || "rzp_test_placeholder",
         amount: Math.round(fee * 100),
         currency: "INR",
-        name: a.vetId?.name || "Dr. OSCPETS Specialist",
+        name: a.vetId?.name ? `Dr. ${a.vetId.name}` : "Dr. OSCPETS Specialist",
         description: `Video Consultation Fee (${a.petName})`,
         order_id: razorpayOrderId,
         prefill: {
@@ -163,7 +163,7 @@ const UserAppointments = () => {
           contact: user?.phone || "",
           email: user?.email || "",
         },
-        theme: { color: "#059669" },
+        theme: { color: "#0066FF" },
         handler: async (response) => {
           try {
             await axios.post(`${API}/payments/verify`, {
@@ -173,14 +173,23 @@ const UserAppointments = () => {
               razorpaySignature: response.razorpay_signature,
               paymentMethod: "razorpay",
             });
-          } catch (e) {}
+          } catch (e) {
+            console.warn("Payment verify note:", e);
+          }
 
-          alert("🎉 Consultation Fee Paid & Verified!");
+          toast({
+            title: "🎉 Consultation Fee Paid & Verified!",
+            description: `Payment of ₹${fee} was successful.`,
+          });
           fetchAppointments();
         },
       });
     } catch (err: any) {
-      alert(err.response?.data?.error || "Failed to initiate consultation payment.");
+      toast({
+        title: "Payment Error",
+        description: err.response?.data?.error || "Failed to initiate consultation payment.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -250,7 +259,7 @@ const UserAppointments = () => {
                 className="glass-card p-6 border border-white/40 dark:border-gray-700/20 hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col justify-between"
               >
                 <div className="space-y-4">
-                  {/* Top Row: ID & Status */}
+                  {/* Top Row: ID, Appointment Status & Payment Status */}
                   <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-3">
                     <div className="space-y-0.5">
                       <span className="block text-[10px] text-gray-400 dark:text-gray-500 font-bold uppercase tracking-wider">Booking ID</span>
@@ -258,9 +267,20 @@ const UserAppointments = () => {
                         #{a._id.toUpperCase().slice(-8)}
                       </span>
                     </div>
-                    <Badge className={`${statusColors[a.status] || "bg-gray-100 text-gray-700"} capitalize px-2.5 py-0.5 rounded-full font-bold text-[10px]`}>
-                      {a.status}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge className={`${statusColors[a.status] || "bg-gray-100 text-gray-700"} capitalize px-2.5 py-0.5 rounded-full font-bold text-[10px]`}>
+                        {a.status}
+                      </Badge>
+                      <Badge className={`capitalize px-2 py-0.5 rounded-full font-bold text-[10px] border ${
+                        a.paymentStatus === "paid"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40"
+                          : a.paymentStatus === "free"
+                          ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/30 dark:text-purple-400 dark:border-purple-800/40"
+                          : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/40"
+                      }`}>
+                        {a.paymentStatus === "paid" ? "Paid ✓" : a.paymentStatus === "free" ? "Free" : "Payment Pending"}
+                      </Badge>
+                    </div>
                   </div>
 
                   {/* Booking Metadata Details */}
@@ -362,18 +382,21 @@ const UserAppointments = () => {
                 <div className="mt-4 pt-3 border-t border-gray-150/50 dark:border-gray-800/40 flex items-center justify-between text-[10px] text-gray-400 font-semibold uppercase">
                   <span>Booked: {new Date(a.createdAt).toLocaleDateString()}</span>
                   <div className="flex items-center gap-2">
-                    {a.paymentStatus === "unpaid" && a.status !== "cancelled" && (
+                    {(a.paymentStatus === "pending" || a.paymentStatus === "unpaid" || a.paymentStatus === "failed" || !a.paymentStatus) && 
+                     a.paymentStatus !== "paid" && 
+                     a.paymentStatus !== "free" && 
+                     a.status !== "cancelled" && (
                       <Button
                         size="sm"
                         onClick={() => handlePayConsultationFee(a)}
-                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] py-1 px-2.5 h-auto rounded-lg flex items-center gap-1"
+                        className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-bold text-[10px] py-1.5 px-3 h-auto rounded-lg flex items-center gap-1.5 shadow-sm shadow-blue-500/20"
                       >
-                        <CreditCard size={11} /> Pay ₹{a.amount || 299}
+                        <CreditCard size={12} /> Pay ₹{a.amount || 500}
                       </Button>
                     )}
                     {a.amount !== undefined && (
                       <span className="text-xs font-extrabold text-osc-slate dark:text-white normal-case">
-                        Fee: ₹{a.amount} {a.paymentStatus === "paid" ? "✓" : ""}
+                        Fee: ₹{a.amount}
                       </span>
                     )}
                   </div>
