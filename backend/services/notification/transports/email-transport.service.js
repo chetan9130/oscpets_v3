@@ -57,7 +57,8 @@ class HttpApiEmailTransport {
 
     // 1. Resend API (https://api.resend.com/emails)
     if (this.provider === "resend" || (!this.apiUrl && this.apiKey && this.apiKey.startsWith("re_"))) {
-      return this._sendWithResend({ to, subject, html, text: plainText, from: fromFormatted, replyTo });
+      const resendFrom = process.env.RESEND_FROM || fromFormatted;
+      return this._sendWithResend({ to, subject, html, text: plainText, from: resendFrom, replyTo });
     }
 
     // 2. Brevo / Sendinblue REST API (https://api.brevo.com/v3/smtp/email)
@@ -77,37 +78,56 @@ class HttpApiEmailTransport {
 
     // 5. Default Fallback HTTP dispatch if API key is provided
     if (this.apiKey) {
-      return this._sendWithResend({ to, subject, html, text: plainText, from: fromFormatted, replyTo });
+      const resendFrom = process.env.RESEND_FROM || fromFormatted;
+      return this._sendWithResend({ to, subject, html, text: plainText, from: resendFrom, replyTo });
     }
 
     throw new Error("HTTP Email API key or endpoint not configured (set EMAIL_API_KEY or RESEND_API_KEY or BREVO_API_KEY)");
   }
 
   async _sendWithResend({ to, subject, html, text, from, replyTo }) {
-    const response = await axios.post(
-      "https://api.resend.com/emails",
-      {
-        from,
-        to: [to],
-        subject,
-        html,
-        text,
-        reply_to: replyTo || undefined,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          "Content-Type": "application/json",
-        },
-        timeout: 10000,
-      }
-    );
+    try {
+      const payload = {
+        from: from || "OSCPETS <onboarding@resend.dev>",
+        to: Array.isArray(to) ? to : [to.trim()],
+        subject: subject || "OSCPETS Notification",
+        html: html || `<p>${text || "Notification from OSCPETS"}</p>`,
+      };
 
-    return {
-      success: true,
-      provider: "resend",
-      messageId: response.data?.id || `resend_${Date.now()}`,
-    };
+      if (text) {
+        payload.text = text;
+      }
+      if (replyTo) {
+        payload.reply_to = replyTo;
+      }
+
+      const response = await axios.post(
+        "https://api.resend.com/emails",
+        payload,
+        {
+          headers: {
+            Authorization: `Bearer ${this.apiKey.trim()}`,
+            "Content-Type": "application/json",
+          },
+          timeout: 10000,
+        }
+      );
+
+      return {
+        success: true,
+        provider: "resend",
+        messageId: response.data?.id || `resend_${Date.now()}`,
+      };
+    } catch (error) {
+      const resendError = {
+        status: error.response?.status,
+        message: error.response?.data?.message || error.message,
+        name: error.response?.data?.name || error.name,
+      };
+
+      console.error("❌ Resend email failed:", resendError);
+      throw new Error(resendError.message);
+    }
   }
 
   async _sendWithBrevo({ to, subject, html, text, senderEmail, senderName, replyTo }) {
