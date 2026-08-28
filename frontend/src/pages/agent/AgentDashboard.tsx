@@ -6,27 +6,27 @@ import {
   Plus,
   FileText,
   Eye,
-  LogOut,
   Briefcase,
   AlertCircle,
   FileCode,
-  User,
   X,
-  FileCheck,
   Stethoscope,
   Phone,
   Mail,
   ShieldCheck,
-  Calendar,
-  CheckCircle,
-  Award,
   Truck,
   Trash2,
-  Power
+  Power,
+  ChevronRight,
+  Search,
+  RefreshCw,
+  Sparkles,
+  Users,
+  CheckCircle2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { Badge } from "@/components/ui/badge";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface Vet {
   _id: string;
@@ -61,8 +61,11 @@ const AgentDashboard: React.FC = () => {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [vets, setVets] = useState<Vet[]>([]);
   const [deliveryPartners, setDeliveryPartners] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<"vendors" | "vets" | "delivery">("vendors");
-  
+  const [activeTab, setActiveTab] = useState<"overview" | "vendors" | "vets" | "delivery">("overview");
+
+  const [tableSearch, setTableSearch] = useState<string>("");
+  const [refreshing, setRefreshing] = useState(false);
+
   // Modal visibility
   const [showAddVendor, setShowAddVendor] = useState(false);
   const [showAddVet, setShowAddVet] = useState(false);
@@ -95,30 +98,29 @@ const AgentDashboard: React.FC = () => {
     }
   }, []);
 
-  const loadAgentVendors = async () => {
+  const loadAgentData = async () => {
     if (!agent?._id) return;
     try {
-      const res = await axios.get(`/agents/${agent._id}/vendors`);
-      setVendors(res.data || []);
-    } catch (err) {
-      console.error("Failed to load agent vendors", err);
-    }
-  };
+      setRefreshing(true);
+      const [vendorsRes, vetsRes, dpRes] = await Promise.all([
+        axios.get(`/agents/${agent._id}/vendors`).catch(() => ({ data: [] })),
+        axios.get(`/agents/${agent._id}/vets`).catch(() => ({ data: [] })),
+        axios.get("/delivery-partners").catch(() => ({ data: [] })),
+      ]);
 
-  const loadAgentVets = async () => {
-    if (!agent?._id) return;
-    try {
-      const res = await axios.get(`/agents/${agent._id}/vets`);
-      setVets(res.data || []);
+      if (Array.isArray(vendorsRes.data)) setVendors(vendorsRes.data);
+      if (Array.isArray(vetsRes.data)) setVets(vetsRes.data);
+      if (Array.isArray(dpRes.data)) setDeliveryPartners(dpRes.data);
     } catch (err) {
-      console.error("Failed to load agent vets", err);
+      console.error("Failed to load agent operations data", err);
+    } finally {
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
     if (agent) {
-      loadAgentVendors();
-      loadAgentVets();
+      loadAgentData();
     }
   }, [agent]);
 
@@ -146,12 +148,12 @@ const AgentDashboard: React.FC = () => {
       setShowAddVendor(false);
       setVendorForm({ name: "", shopName: "", email: "", mobile: "", shopSince: "" });
       setVendorPhotos({});
-      loadAgentVendors();
+      loadAgentData();
     } catch (err: any) {
       toast({
         title: "Registration failed",
         description: err.response?.data?.error || "Unknown error occurred",
-        variant: "destructive"
+        variant: "destructive",
       });
     } finally {
       setLoading(false);
@@ -168,7 +170,7 @@ const AgentDashboard: React.FC = () => {
     data.append("mobile", vetForm.mobile);
     data.append("experience", vetForm.experience);
     data.append("agentId", agent._id);
-    data.append("status", "inactive"); // pending verification
+    data.append("status", "inactive");
 
     if (vetPhotos.idProof) data.append("idProof", vetPhotos.idProof);
     if (vetPhotos.license) data.append("license", vetPhotos.license);
@@ -180,25 +182,15 @@ const AgentDashboard: React.FC = () => {
       setShowAddVet(false);
       setVetForm({ name: "", email: "", mobile: "", experience: "" });
       setVetPhotos({});
-      loadAgentVets();
+      loadAgentData();
     } catch (err: any) {
       toast({
         title: "Registration failed",
         description: err.response?.data?.error || "Unknown error occurred",
-        variant: "destructive"
+        variant: "destructive",
       });
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Load Delivery Partners
-  const loadDeliveryPartners = async () => {
-    try {
-      const res = await axios.get("/delivery-partners");
-      setDeliveryPartners(res.data);
-    } catch (err) {
-      console.error("Failed to load delivery partners", err);
     }
   };
 
@@ -211,7 +203,7 @@ const AgentDashboard: React.FC = () => {
       toast({ title: "Delivery Partner added successfully!" });
       setShowAddDelivery(false);
       setDeliveryForm({ name: "", email: "", phone: "", password: "" });
-      loadDeliveryPartners();
+      loadAgentData();
     } catch (err) {
       toast({ title: "Failed to add delivery partner", variant: "destructive" });
     } finally {
@@ -224,7 +216,7 @@ const AgentDashboard: React.FC = () => {
     try {
       await axios.put(`/delivery-partners/${dp._id}`, { status: newStatus });
       toast({ title: `Status set to ${newStatus}!` });
-      loadDeliveryPartners();
+      loadAgentData();
     } catch (err) {
       toast({ title: "Failed to update status", variant: "destructive" });
     }
@@ -235,202 +227,444 @@ const AgentDashboard: React.FC = () => {
     try {
       await axios.delete(`/delivery-partners/${id}`);
       toast({ title: "Delivery Partner deleted!" });
-      loadDeliveryPartners();
+      loadAgentData();
     } catch (err) {
       toast({ title: "Failed to delete", variant: "destructive" });
     }
   };
 
-  // Stats calculation
-  const pendingCount = 
-    vendors.filter(v => v.status === "inactive").length + 
-    vets.filter(v => v.status === "inactive").length;
+  const pendingCount =
+    vendors.filter((v) => v.status === "inactive").length +
+    vets.filter((v) => v.status === "inactive").length;
+
+  const filterList = (list: any[], searchFields: string[]) => {
+    if (!tableSearch) return list;
+    const q = tableSearch.toLowerCase();
+    return list.filter((item) =>
+      searchFields.some((f) => {
+        const val = f.split(".").reduce((o, i) => (o ? o[i] : null), item);
+        return val ? String(val).toLowerCase().includes(q) : false;
+      })
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-white via-blue-50/20 to-sky-100/10 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/20 text-gray-900 dark:text-gray-100 flex flex-col font-sans">
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-500/20">
       <Helmet>
-        <title>Agent Dashboard | Field Operations | OSCPETS</title>
+        <title>Field Ops | OSCPETS Agent Portal</title>
       </Helmet>
-      
-      {/* NAVBAR */}
-      <header className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 py-4 px-6 shadow-sm flex items-center justify-between z-10">
-        <div className="flex items-center gap-3">
-          <img
-            src="/lovable-uploads/oscnew.png"
-            alt="OSCPETS"
-            className="h-10 object-contain"
-          />
-          <span className="h-5 w-px bg-gray-300 dark:bg-gray-700 inline-block" />
-          <span className="text-sm font-bold bg-gradient-to-r from-[#0066FF] to-blue-700 bg-clip-text text-transparent flex items-center gap-1.5 font-sora">
-            <Briefcase size={16} /> Field Agent Workspace
-          </span>
+
+      {/* ========================================================= */}
+      {/* SIDEBAR NAVIGATION */}
+      {/* ========================================================= */}
+      <aside className="w-72 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 p-5 flex flex-col justify-between shrink-0 sticky top-0 h-screen z-30 transition-all">
+        <div className="space-y-6">
+          {/* Brand Header */}
+          <div className="flex items-center justify-between px-2 pt-1">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 p-0.5 shadow-lg shadow-blue-500/20 flex items-center justify-center">
+                <Briefcase size={22} className="text-white" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-base tracking-tight font-sora text-slate-900 dark:text-white">
+                    {agent?.name || "Field Agent"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60">
+                    Field Operations
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick System Health Pill */}
+          <div className="px-3.5 py-2 rounded-xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/50 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Onboarding Ready
+              </span>
+            </div>
+            <span className="text-[10px] font-mono text-slate-400">Node :3001</span>
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="space-y-1.5">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+              Partner Operations
+            </p>
+
+            <button
+              onClick={() => {
+                setActiveTab("overview");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "overview"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Briefcase size={18} />
+                <span>Overview</span>
+              </div>
+              {activeTab === "overview" && <ChevronRight size={14} className="opacity-80" />}
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("vendors");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "vendors"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Store size={18} />
+                <span>Merchant Shops</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{vendors.length}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("vets");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "vets"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Stethoscope size={18} />
+                <span>Veterinarians</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{vets.length}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("delivery");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "delivery"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Truck size={18} />
+                <span>Delivery Fleet</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{deliveryPartners.length}</span>
+            </button>
+          </nav>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="text-right hidden md:block">
-            <div className="font-bold text-sm text-gray-800 dark:text-gray-200">{agent?.name}</div>
-            <div className="text-xs text-[#0066FF] font-bold uppercase tracking-wider">Field Registration Partner</div>
+        {/* Footer Profile & Exit */}
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+          <div className="flex items-center gap-3 px-2">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-inner">
+              {agent?.name ? agent.name.slice(0, 2).toUpperCase() : "AG"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold truncate text-slate-800 dark:text-slate-200">
+                {agent?.name || "Field Agent"}
+              </p>
+              <p className="text-[10px] text-slate-400 truncate">{agent?.email || "Agent Ops"}</p>
+            </div>
           </div>
+
           <button
             onClick={() => {
               localStorage.removeItem("agent");
               window.location.href = "/login";
             }}
-            className="flex items-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/20 dark:hover:bg-red-950/45 text-red-600 rounded-xl transition text-xs font-bold"
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl transition text-xs font-bold border border-rose-200/60 dark:border-rose-900/30"
           >
-            <LogOut size={14} /> Logout
+            <Power size={14} /> Exit Agent Panel
           </button>
         </div>
-      </header>
+      </aside>
 
-      {/* DASHBOARD HERO */}
-      <main className="flex-grow p-6 md:p-8 space-y-8 max-w-7xl mx-auto w-full">
-        
-        {/* Workspace Title & Add Button */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-gray-100 dark:border-gray-800 pb-6">
+      {/* ========================================================= */}
+      {/* MAIN CONTENT AREA */}
+      {/* ========================================================= */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto max-h-screen">
+        {/* Top Sticky Header */}
+        <header className="sticky top-0 z-20 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800 px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold font-sora text-osc-slate dark:text-white">Field Agent Panel</h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm mt-1.5 font-medium">
-              Register local shop stores or veterinarians. All submissions undergo document verification by admin.
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-black font-sora tracking-tight text-slate-900 dark:text-white capitalize">
+                {activeTab === "overview" ? "Field Operations Desk" : `${activeTab} Management`}
+              </h1>
+              <Badge variant="outline" className="text-[10px] font-bold text-blue-600 border-blue-200">
+                FIELD OPS
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Onboard regional stores, register verified doctors, and manage delivery fleet partners.
             </p>
           </div>
 
-          <div className="flex gap-3">
-            <button
-              onClick={() => setActiveTab("vendors")}
-              className={`px-4 py-2.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
-                activeTab === "vendors"
-                  ? "bg-[#0066FF] text-white border-transparent shadow-md shadow-blue-500/10"
-                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-650 hover:bg-gray-50 dark:border-gray-700"
-              }`}
-            >
-              <Store size={14} /> Registered Shops ({vendors.length})
-            </button>
-            
-            <button
-              onClick={() => setActiveTab("vets")}
-              className={`px-4 py-2.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
-                activeTab === "vets"
-                  ? "bg-[#0066FF] text-white border-transparent shadow-md shadow-blue-500/10"
-                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-655 hover:bg-gray-50 dark:border-gray-700"
-              }`}
-            >
-              <Stethoscope size={14} /> Registered Vets ({vets.length})
-            </button>
-
-            <button
-              onClick={() => { setActiveTab("delivery"); loadDeliveryPartners(); }}
-              className={`px-4 py-2.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
-                activeTab === "delivery"
-                  ? "bg-[#0066FF] text-white border-transparent shadow-md shadow-blue-500/10"
-                  : "bg-white dark:bg-gray-800 border-gray-200 text-gray-655 hover:bg-gray-50 dark:border-gray-700"
-              }`}
-            >
-              <Truck size={14} /> Delivery Partners ({deliveryPartners.length})
-            </button>
-          </div>
-        </div>
-
-        {/* STATS PANEL */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-            <div>
-              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Shops Added</h3>
-              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{vendors.length}</p>
-            </div>
-            <div className="bg-gradient-to-tr from-blue-500/10 to-[#0066FF]/10 p-3.5 rounded-[16px] text-[#0066FF]">
-              <Store size={24} />
-            </div>
-          </div>
-
-          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-            <div>
-              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Vets Added</h3>
-              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{vets.length}</p>
-            </div>
-            <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
-              <Stethoscope size={24} />
-            </div>
-          </div>
-
-          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-            <div>
-              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Delivery Partners</h3>
-              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{deliveryPartners.length}</p>
-            </div>
-            <div className="bg-gradient-to-tr from-teal-500/10 to-emerald-500/10 p-3.5 rounded-[16px] text-teal-600">
-              <Truck size={24} />
-            </div>
-          </div>
-
-          <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-            <div>
-              <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Pending Verification</h3>
-              <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{pendingCount}</p>
-            </div>
-            <div className="bg-gradient-to-tr from-amber-500/10 to-yellow-500/10 p-3.5 rounded-[16px] text-amber-600">
-              <AlertCircle size={24} />
-            </div>
-          </div>
-        </div>
-
-        {/* TAB 1: MANAGE SHOpS */}
-        {activeTab === "vendors" && (
-          <div className="space-y-6">
-            <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-blue-500/10 bg-blue-500/5">
-              <div className="space-y-1 text-center md:text-left">
-                <h3 className="font-bold text-lg font-sora text-blue-955 dark:text-blue-300">Register new pet shop vendor</h3>
-                <p className="text-xs text-blue-800 dark:text-blue-450 font-semibold">Store details, license, and ID proof are required for approval.</p>
+          <div className="flex items-center gap-3">
+            {activeTab !== "overview" && (
+              <div className="relative w-64">
+                <Search className="absolute left-3 top-2.5 text-slate-400" size={15} />
+                <input
+                  type="text"
+                  placeholder={`Search ${activeTab}...`}
+                  value={tableSearch}
+                  onChange={(e) => setTableSearch(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition"
+                />
               </div>
+            )}
+
+            <button
+              onClick={loadAgentData}
+              disabled={refreshing}
+              className="p-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition border border-slate-200/80 dark:border-slate-700 flex items-center justify-center"
+              title="Refresh Data"
+            >
+              <RefreshCw size={16} className={refreshing ? "animate-spin text-blue-600" : ""} />
+            </button>
+
+            {activeTab === "vendors" && (
               <button
                 onClick={() => setShowAddVendor(true)}
-                className="btn-primary bg-gradient-to-r from-[#0066FF] to-blue-700 hover:from-blue-700 hover:to-blue-800 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-blue-500/10 text-xs font-bold shrink-0"
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
               >
-                <Plus size={16} /> Register New Shop (Vendor)
+                <Plus size={16} /> Register Shop
               </button>
-            </div>
+            )}
 
-            {/* Vendors Table */}
-            <div className="glass-card border border-white/40 dark:border-gray-700/20 overflow-hidden">
-              <div className="p-6 border-b border-gray-150 dark:border-gray-750">
-                <h2 className="text-lg font-bold font-sora text-osc-slate dark:text-white">Registered Shop Stores</h2>
+            {activeTab === "vets" && (
+              <button
+                onClick={() => setShowAddVet(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+              >
+                <Plus size={16} /> Register Vet
+              </button>
+            )}
+
+            {activeTab === "delivery" && (
+              <button
+                onClick={() => setShowAddDelivery(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+              >
+                <Plus size={16} /> Add Rider
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Tab Content */}
+        <div className="p-8 space-y-8 flex-1">
+          {/* ========================================================= */}
+          {/* 1. OVERVIEW TAB */}
+          {/* ========================================================= */}
+          {activeTab === "overview" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8"
+            >
+              {/* Top Hero KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-700 text-white shadow-xl shadow-blue-500/10">
+                  <div className="relative z-10 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-100">
+                        Shops Onboarded
+                      </span>
+                      <div className="p-2 bg-white/15 backdrop-blur-md rounded-xl">
+                        <Store size={18} />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-black font-sora tracking-tight">
+                      {vendors.length}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[11px] text-blue-100 font-medium">
+                      <CheckCircle2 size={14} className="text-emerald-300" />
+                      <span>{vendors.filter((v) => v.status === "active").length} active merchant partners</span>
+                    </div>
+                  </div>
+                  <div className="absolute -right-6 -bottom-6 w-32 h-32 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                      Doctors Registered
+                    </span>
+                    <div className="p-2.5 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-600 rounded-xl">
+                      <Stethoscope size={18} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
+                    {vets.length}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">Verified veterinary doctors</p>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                      Delivery Fleet
+                    </span>
+                    <div className="p-2.5 bg-teal-50 dark:bg-teal-950/40 text-teal-600 rounded-xl">
+                      <Truck size={18} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
+                    {deliveryPartners.length}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">Active fulfillment riders</p>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                      Verification Queue
+                    </span>
+                    <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 text-amber-600 rounded-xl">
+                      <AlertCircle size={18} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-black font-sora mt-3 text-amber-600 dark:text-amber-400">
+                    {pendingCount}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">Awaiting admin KYC verification</p>
+                </div>
               </div>
+
+              {/* Quick Partner Registration Panels */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/40 text-amber-600 rounded-2xl w-fit">
+                    <Store size={22} />
+                  </div>
+                  <h3 className="font-extrabold font-sora text-base text-slate-900 dark:text-white">
+                    Register Pet Store
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Add new pet food, accessories, or grooming storefronts to the ecosystem.
+                  </p>
+                  <button
+                    onClick={() => setShowAddVendor(true)}
+                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold text-xs shadow-sm transition"
+                  >
+                    + Register Store
+                  </button>
+                </div>
+
+                <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                  <div className="p-3 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-600 rounded-2xl w-fit">
+                    <Stethoscope size={22} />
+                  </div>
+                  <h3 className="font-extrabold font-sora text-base text-slate-900 dark:text-white">
+                    Register Veterinarian
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Submit verified doctor profiles with council registration licenses.
+                  </p>
+                  <button
+                    onClick={() => setShowAddVet(true)}
+                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold text-xs shadow-sm transition"
+                  >
+                    + Register Doctor
+                  </button>
+                </div>
+
+                <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                  <div className="p-3 bg-teal-50 dark:bg-teal-950/40 text-teal-600 rounded-2xl w-fit">
+                    <Truck size={22} />
+                  </div>
+                  <h3 className="font-extrabold font-sora text-base text-slate-900 dark:text-white">
+                    Add Delivery Rider
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Expand logistics fleet capacity for fast local door-to-door delivery.
+                  </p>
+                  <button
+                    onClick={() => setShowAddDelivery(true)}
+                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold text-xs shadow-sm transition"
+                  >
+                    + Add Rider
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ========================================================= */}
+          {/* 2. VENDORS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "vendors" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
-                      <th className="p-4 font-bold text-gray-550 text-xs">Shop Details</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">Contact Details</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">Status</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">ID Documents</th>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Shop Details</th>
+                      <th className="p-4">Contact Info</th>
+                      <th className="p-4">Status</th>
+                      <th className="p-4 pr-6 text-right">Verification Documents</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {vendors.map((v) => (
-                      <tr key={v._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20 text-xs font-semibold text-gray-600 dark:text-gray-300">
-                        <td className="p-4">
-                          <div className="font-bold text-sm text-gray-900 dark:text-white">{v.shopName || "Unspecified Shop"}</div>
-                          <div className="text-gray-400 mt-0.5">Rep Name: {v.name}</div>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(vendors, ["name", "shopName", "email", "mobile", "status"]).map((v) => (
+                      <tr
+                        key={v._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6">
+                          <p className="font-bold text-slate-900 dark:text-white text-sm">
+                            {v.shopName || "Store Vendor"}
+                          </p>
+                          <p className="text-[11px] text-slate-400">Representative: {v.name}</p>
                         </td>
                         <td className="p-4">
-                          <div>{v.email}</div>
-                          <div className="text-gray-400 mt-0.5">{v.mobile}</div>
+                          <p className="text-slate-800 dark:text-slate-200">{v.email}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">{v.mobile}</p>
                         </td>
                         <td className="p-4">
-                          <span className={`px-2.5 py-1 text-[10px] font-bold rounded-full border ${
-                            v.status === "active"
-                              ? "bg-blue-50/80 border-blue-200/50 text-blue-600"
-                              : "bg-blue-50/80 border-blue-200/50 text-blue-600"
-                          }`}>
-                            {v.status === "active" ? "Approved & Active" : "Pending Verification"}
+                          <span
+                            className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full border ${
+                              v.status === "active"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40"
+                                : "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40"
+                            }`}
+                          >
+                            {v.status === "active" ? "Approved & Live" : "Pending Approval"}
                           </span>
                         </td>
-                        <td className="p-4">
-                          <div className="flex gap-2">
+                        <td className="p-4 pr-6 text-right">
+                          <div className="flex items-center justify-end gap-2">
                             {v.idProof && (
                               <button
                                 onClick={() => setShowDocModal({ title: `${v.shopName} ID Proof`, path: v.idProof })}
-                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl border border-slate-200 dark:border-slate-700 transition"
                                 title="ID Proof"
                               >
                                 <FileText size={14} />
@@ -438,8 +672,8 @@ const AgentDashboard: React.FC = () => {
                             )}
                             {v.license && (
                               <button
-                                onClick={() => setShowDocModal({ title: `${v.shopName} License`, path: v.license })}
-                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                onClick={() => setShowDocModal({ title: `${v.shopName} Trade License`, path: v.license })}
+                                className="p-2 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-xl border border-slate-200 dark:border-slate-700 transition"
                                 title="License"
                               >
                                 <FileCode size={14} />
@@ -448,7 +682,7 @@ const AgentDashboard: React.FC = () => {
                             {v.shopDocs && (
                               <button
                                 onClick={() => setShowDocModal({ title: `${v.shopName} Shop Docs`, path: v.shopDocs })}
-                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                className="p-2 text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-xl border border-slate-200 dark:border-slate-700 transition"
                                 title="Shop Docs"
                               >
                                 <Eye size={14} />
@@ -458,84 +692,84 @@ const AgentDashboard: React.FC = () => {
                         </td>
                       </tr>
                     ))}
+
                     {vendors.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="p-12 text-center text-gray-400 font-semibold">No vendor stores registered by you.</td>
+                        <td colSpan={4} className="p-12 text-center text-slate-400">
+                          No merchant shops onboarded yet.
+                        </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        )}
+            </motion.div>
+          )}
 
-        {/* TAB 2: MANAGE VETS */}
-        {activeTab === "vets" && (
-          <div className="space-y-6">
-            <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-blue-500/10 bg-blue-500/5">
-              <div className="space-y-1 text-center md:text-left">
-                <h3 className="font-bold text-lg font-sora text-blue-955 dark:text-blue-300">Register new veterinarian doctor</h3>
-                <p className="text-xs text-blue-800 dark:text-blue-450 font-semibold">Doctor credentials, medical license, and ID proof are required.</p>
-              </div>
-              <button
-                onClick={() => setShowAddVet(true)}
-                className="btn-primary bg-gradient-to-r from-[#0066FF] to-blue-700 hover:from-blue-700 hover:to-blue-800 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-blue-500/10 text-xs font-bold shrink-0"
-              >
-                <Plus size={16} /> Register New Veterinarian
-              </button>
-            </div>
-
-            {/* Vets Table */}
-            <div className="glass-card border border-white/40 dark:border-gray-700/20 overflow-hidden">
-              <div className="p-6 border-b border-gray-150 dark:border-gray-750">
-                <h2 className="text-lg font-bold font-sora text-osc-slate dark:text-white">Registered Veterinarians</h2>
-              </div>
+          {/* ========================================================= */}
+          {/* 3. VETS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "vets" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
-                      <th className="p-4 font-bold text-gray-550 text-xs">Doctor details</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">Experience</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">Contact Details</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">Status</th>
-                      <th className="p-4 font-bold text-gray-550 text-xs">Documents</th>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Doctor Details</th>
+                      <th className="p-4">Experience</th>
+                      <th className="p-4">Contact Details</th>
+                      <th className="p-4">Status</th>
+                      <th className="p-4 pr-6 text-right">Verification Documents</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {vets.map((v) => (
-                      <tr key={v._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20 text-xs font-semibold text-gray-600 dark:text-gray-300">
-                        <td className="p-4 flex items-center gap-3">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(vets, ["name", "email", "mobile", "status"]).map((v) => (
+                      <tr
+                        key={v._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6 flex items-center gap-3">
                           <img
                             src={v.photo || "https://via.placeholder.com/80"}
                             alt={v.name}
-                            className="w-10 h-10 object-cover rounded-full border"
+                            className="w-10 h-10 object-cover rounded-2xl border border-slate-200 dark:border-slate-700"
                           />
                           <div>
-                            <div className="font-bold text-sm text-gray-900 dark:text-white">{v.name}</div>
-                            <div className="text-[10px] text-gray-400 mt-0.5">Added {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—"}</div>
+                            <p className="font-bold text-slate-900 dark:text-white text-sm">{v.name}</p>
+                            <p className="text-[10px] text-slate-400">
+                              Added {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—"}
+                            </p>
                           </div>
                         </td>
-                        <td className="p-4 font-bold text-[#0066FF]">{v.experience} Years Exp</td>
-                        <td className="p-4">
-                          <div>{v.email}</div>
-                          <div className="text-gray-400 mt-0.5">{v.mobile}</div>
+                        <td className="p-4 font-bold text-blue-600 dark:text-blue-400">
+                          {v.experience} Years Exp
                         </td>
                         <td className="p-4">
-                          <span className={`px-2.5 py-1 text-[10px] font-bold rounded-full border ${
-                            v.status === "active"
-                              ? "bg-green-50/80 border-green-200/50 text-green-600"
-                              : "bg-amber-50/80 border-amber-200/50 text-amber-600"
-                          }`}>
-                            {v.status === "active" ? "Approved & Active" : "Pending Verification"}
+                          <p className="text-slate-800 dark:text-slate-200">{v.email}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">{v.mobile}</p>
+                        </td>
+                        <td className="p-4">
+                          <span
+                            className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full border ${
+                              v.status === "active"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40"
+                                : "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40"
+                            }`}
+                          >
+                            {v.status === "active" ? "Verified & Live" : "Pending Verification"}
                           </span>
                         </td>
-                        <td className="p-4">
-                          <div className="flex gap-2">
+                        <td className="p-4 pr-6 text-right">
+                          <div className="flex items-center justify-end gap-2">
                             {v.idProof && (
                               <button
                                 onClick={() => setShowDocModal({ title: `${v.name} ID Proof`, path: v.idProof })}
-                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl border border-slate-200 dark:border-slate-700 transition"
                                 title="ID Proof"
                               >
                                 <FileText size={14} />
@@ -544,7 +778,7 @@ const AgentDashboard: React.FC = () => {
                             {v.license && (
                               <button
                                 onClick={() => setShowDocModal({ title: `${v.name} Medical License`, path: v.license })}
-                                className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm"
+                                className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-xl border border-slate-200 dark:border-slate-700 transition"
                                 title="Medical License"
                               >
                                 <FileCode size={14} />
@@ -554,377 +788,409 @@ const AgentDashboard: React.FC = () => {
                         </td>
                       </tr>
                     ))}
+
                     {vets.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="p-12 text-center text-gray-400 font-semibold">No doctors registered by you.</td>
+                        <td colSpan={5} className="p-12 text-center text-slate-400">
+                          No veterinary doctors registered yet.
+                        </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        )}
+            </motion.div>
+          )}
 
+          {/* ========================================================= */}
+          {/* 4. DELIVERY TAB */}
+          {/* ========================================================= */}
+          {activeTab === "delivery" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Rider Name</th>
+                      <th className="p-4">Email</th>
+                      <th className="p-4">Phone</th>
+                      <th className="p-4">Status</th>
+                      <th className="p-4 pr-6 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(deliveryPartners, ["name", "email", "phone", "status"]).map((dp: any) => (
+                      <tr
+                        key={dp._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6 font-bold text-slate-900 dark:text-white text-sm">
+                          {dp.name}
+                        </td>
+                        <td className="p-4 text-slate-600 dark:text-slate-300">{dp.email}</td>
+                        <td className="p-4 text-slate-400 font-mono">{dp.phone || "—"}</td>
+                        <td className="p-4">
+                          <span
+                            className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
+                              dp.status === "active"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40"
+                                : "bg-amber-50 text-amber-700 dark:bg-amber-950/40"
+                            }`}
+                          >
+                            {dp.status}
+                          </span>
+                        </td>
+                        <td className="p-4 pr-6 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => handleToggleDeliveryStatus(dp)}
+                              className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl transition"
+                              title="Toggle Active Status"
+                            >
+                              <Power size={15} />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteDelivery(dp._id)}
+                              className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition"
+                              title="Delete Rider"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+
+                    {deliveryPartners.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="p-12 text-center text-slate-400">
+                          No delivery partners registered in your fleet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+        </div>
       </main>
 
-      {/* DOCUMENT PREVIEW MODAL */}
-      {showDocModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">{showDocModal.title}</h3>
-              <button
-                onClick={() => setShowDocModal(null)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6 flex justify-center bg-gray-50 dark:bg-gray-900/50">
-              <img
-                src={showDocModal.path}
-                alt={showDocModal.title}
-                className="max-h-[500px] object-contain rounded-xl border border-gray-200 dark:border-gray-700"
-                onError={(e: any) => {
-                  e.target.onerror = null;
-                  e.target.src = "https://via.placeholder.com/500x300?text=Document+Format+Not+Supported+Or+Not+Found";
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ========================================================= */}
+      {/* MODALS */}
+      {/* ========================================================= */}
 
-      {/* ADD VENDOR MODAL */}
-      {showAddVendor && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">Register Shop Vendor</h3>
-              <button
-                onClick={() => setShowAddVendor(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleAddVendor} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-              <input
-                placeholder="Shop Representative Name"
-                required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vendorForm.name}
-                onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })}
-              />
-              <input
-                placeholder="Shop / Store Name"
-                required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vendorForm.shopName}
-                onChange={(e) => setVendorForm({ ...vendorForm, shopName: e.target.value })}
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vendorForm.email}
-                onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })}
-              />
-              <input
-                placeholder="Mobile / Contact Number"
-                required
-                maxLength={10}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vendorForm.mobile}
-                onChange={(e) => setVendorForm({ ...vendorForm, mobile: e.target.value.replace(/\D/g, "") })}
-              />
-              <input
-                type="date"
-                required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-750 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-gray-500"
-                value={vendorForm.shopSince}
-                onChange={(e) => setVendorForm({ ...vendorForm, shopSince: e.target.value })}
-              />
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">ID Proof</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, idProof: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Store / Business License</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, license: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Shop Documents</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-455"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, shopDocs: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Representative Photo</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-455"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, photo: e.target.files?.[0] })}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-4 py-3.5 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-[16px] text-sm font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
-              >
-                {loading ? "Submitting Registration..." : "Submit Registration"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ADD VET MODAL */}
-      {showAddVet && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">Register Veterinarian Doctor</h3>
-              <button
-                onClick={() => setShowAddVet(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleAddVet} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-              <input
-                placeholder="Doctor Full Name"
-                required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vetForm.name}
-                onChange={(e) => setVetForm({ ...vetForm, name: e.target.value })}
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                required
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vetForm.email}
-                onChange={(e) => setVetForm({ ...vetForm, email: e.target.value })}
-              />
-              <input
-                placeholder="Mobile / Contact Number"
-                required
-                maxLength={10}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={vetForm.mobile}
-                onChange={(e) => setVetForm({ ...vetForm, mobile: e.target.value.replace(/\D/g, "") })}
-              />
-              <input
-                type="number"
-                placeholder="Years of Experience"
-                required
-                min={0}
-                className="w-full px-4 py-3 rounded-[16px] border border-gray-200/85 dark:border-gray-755 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold text-gray-500"
-                value={vetForm.experience}
-                onChange={(e) => setVetForm({ ...vetForm, experience: e.target.value })}
-              />
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">ID Proof (Passport / Aadhar)</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
-                  onChange={(e) => setVetPhotos({ ...vetPhotos, idProof: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Medical Council license</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-450"
-                  onChange={(e) => setVetPhotos({ ...vetPhotos, license: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Doctor Photo</label>
-                <input
-                  type="file"
-                  required
-                  className="text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-455"
-                  onChange={(e) => setVetPhotos({ ...vetPhotos, photo: e.target.files?.[0] })}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-4 py-3.5 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-[16px] text-sm font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
-              >
-                {loading ? "Submitting Registration..." : "Submit Vet Registration"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: DELIVERY PARTNERS */}
-      {activeTab === "delivery" && (
-        <div className="space-y-6">
-          <div className="glass-card p-6 flex flex-col md:flex-row justify-between items-center gap-6 border-blue-500/10 bg-blue-500/5">
-            <div className="space-y-1 text-center md:text-left">
-              <h3 className="font-bold text-lg font-sora text-blue-955 dark:text-blue-300">Register new delivery partner</h3>
-              <p className="text-xs text-blue-800 dark:text-blue-450 font-semibold">Add delivery partners who will handle order shipments.</p>
-            </div>
-            <button
-              onClick={() => setShowAddDelivery(true)}
-              className="btn-primary bg-gradient-to-r from-[#0066FF] to-blue-700 hover:from-blue-700 hover:to-blue-800 py-3.5 px-6 rounded-full flex items-center gap-1.5 transform hover:scale-[1.02] transition shadow-lg shadow-blue-500/10 text-xs font-bold shrink-0"
+      {/* 1. DOCUMENT PREVIEW MODAL */}
+      <AnimatePresence>
+        {showDocModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
             >
-              <Plus size={16} /> Add Delivery Partner
-            </button>
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">
+                  {showDocModal.title}
+                </h3>
+                <button
+                  onClick={() => setShowDocModal(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="p-6 flex justify-center bg-slate-50 dark:bg-slate-800/40">
+                <img
+                  src={showDocModal.path}
+                  alt={showDocModal.title}
+                  className="max-h-[500px] object-contain rounded-2xl border border-slate-200 dark:border-slate-700"
+                  onError={(e: any) => {
+                    e.target.onerror = null;
+                    e.target.src = "https://via.placeholder.com/500x300?text=Document+Format+Not+Supported";
+                  }}
+                />
+              </div>
+            </motion.div>
           </div>
+        )}
+      </AnimatePresence>
 
-          <div className="glass-card overflow-hidden border border-white/40 dark:border-gray-700/20">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Name</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Email</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Phone</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Status</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {deliveryPartners.map((dp: any) => (
-                    <tr key={dp._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
-                      <td className="p-4 font-bold text-sm">{dp.name}</td>
-                      <td className="p-4 text-sm text-gray-500">{dp.email}</td>
-                      <td className="p-4 text-sm text-gray-500">{dp.phone || "—"}</td>
-                      <td className="p-4">
-                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-full ${
-                          dp.status === "active"
-                            ? "bg-green-50 text-green-600 border border-green-200/50"
-                            : "bg-amber-50 text-amber-600 border border-amber-200/50"
-                        }`}>
-                          {dp.status}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleToggleDeliveryStatus(dp)}
-                            className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition"
-                            title="Toggle Status"
-                          >
-                            <Power size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteDelivery(dp._id)}
-                            className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition"
-                            title="Delete"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {deliveryPartners.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="p-12 text-center text-gray-400 font-semibold">
-                        No delivery partners registered yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+      {/* 2. ADD VENDOR MODAL */}
+      <AnimatePresence>
+        {showAddVendor && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">
+                  Register Shop Vendor
+                </h3>
+                <button
+                  onClick={() => setShowAddVendor(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form onSubmit={handleAddVendor} className="p-6 space-y-3.5 max-h-[70vh] overflow-y-auto">
+                <input
+                  placeholder="Representative Full Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.name}
+                  onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })}
+                />
+                <input
+                  placeholder="Shop / Store Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.shopName}
+                  onChange={(e) => setVendorForm({ ...vendorForm, shopName: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.email}
+                  onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })}
+                />
+                <input
+                  placeholder="Mobile Number (10 digits)"
+                  required
+                  maxLength={10}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.mobile}
+                  onChange={(e) => setVendorForm({ ...vendorForm, mobile: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="date"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900 dark:text-white"
+                  value={vendorForm.shopSince}
+                  onChange={(e) => setVendorForm({ ...vendorForm, shopSince: e.target.value })}
+                />
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">ID Proof</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setVendorPhotos({ ...vendorPhotos, idProof: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Business License</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setVendorPhotos({ ...vendorPhotos, license: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Representative Photo</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setVendorPhotos({ ...vendorPhotos, photo: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-3 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition"
+                >
+                  {loading ? "Submitting Registration..." : "Submit Store Registration"}
+                </button>
+              </form>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
-      {/* ADD DELIVERY PARTNER MODAL */}
-      {showAddDelivery && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">Add Delivery Partner</h3>
-              <button
-                onClick={() => setShowAddDelivery(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleAddDelivery} className="p-6 space-y-4">
-              <input
-                placeholder="Full Name"
-                required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={deliveryForm.name}
-                onChange={(e) => setDeliveryForm({ ...deliveryForm, name: e.target.value })}
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={deliveryForm.email}
-                onChange={(e) => setDeliveryForm({ ...deliveryForm, email: e.target.value })}
-              />
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                maxLength={10}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={deliveryForm.phone}
-                onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value.replace(/\D/g, "") })}
-              />
-              <input
-                type="password"
-                placeholder="Password"
-                required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                value={deliveryForm.password}
-                onChange={(e) => setDeliveryForm({ ...deliveryForm, password: e.target.value })}
-              />
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-4 py-3.5 bg-gradient-to-r from-[#0066FF] to-blue-700 text-white rounded-[16px] text-sm font-bold hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition shadow-md shadow-blue-500/10"
-              >
-                {loading ? "Adding..." : "Add Delivery Partner"}
-              </button>
-            </form>
+      {/* 3. ADD VET MODAL */}
+      <AnimatePresence>
+        {showAddVet && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">
+                  Register Veterinarian Doctor
+                </h3>
+                <button
+                  onClick={() => setShowAddVet(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form onSubmit={handleAddVet} className="p-6 space-y-3.5 max-h-[70vh] overflow-y-auto">
+                <input
+                  placeholder="Doctor Full Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.name}
+                  onChange={(e) => setVetForm({ ...vetForm, name: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.email}
+                  onChange={(e) => setVetForm({ ...vetForm, email: e.target.value })}
+                />
+                <input
+                  placeholder="Mobile Number (10 digits)"
+                  required
+                  maxLength={10}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.mobile}
+                  onChange={(e) => setVetForm({ ...vetForm, mobile: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="number"
+                  placeholder="Years of Experience"
+                  required
+                  min={0}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.experience}
+                  onChange={(e) => setVetForm({ ...vetForm, experience: e.target.value })}
+                />
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">ID Proof (Passport / Aadhaar)</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setVetPhotos({ ...vetPhotos, idProof: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Medical Council License</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setVetPhotos({ ...vetPhotos, license: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Doctor Photo</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setVetPhotos({ ...vetPhotos, photo: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-3 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition"
+                >
+                  {loading ? "Submitting Registration..." : "Submit Doctor Registration"}
+                </button>
+              </form>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
+      {/* 4. ADD DELIVERY PARTNER MODAL */}
+      <AnimatePresence>
+        {showAddDelivery && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">
+                  Add Delivery Partner
+                </h3>
+                <button
+                  onClick={() => setShowAddDelivery(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form onSubmit={handleAddDelivery} className="p-6 space-y-3.5">
+                <input
+                  placeholder="Rider Full Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.name}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, name: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.email}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, email: e.target.value })}
+                />
+                <input
+                  type="tel"
+                  placeholder="Phone Number (10 digits)"
+                  maxLength={10}
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.phone}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="password"
+                  placeholder="Password"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.password}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, password: e.target.value })}
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-3 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition"
+                >
+                  {loading ? "Adding Rider..." : "Register Delivery Rider"}
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
 
-export default AgentDashboard;
+export default AgentDashboard;ard;
