@@ -21,14 +21,8 @@ import {
   X,
   IndianRupee,
   FileText,
-  User,
   Settings,
-  Phone,
-  Mail,
   Printer,
-  Sparkles,
-  HeartPulse,
-  AlertCircle,
   Lock,
   Unlock,
 } from "lucide-react";
@@ -206,21 +200,25 @@ const VetDashboard: React.FC = () => {
     try {
       setRefreshing(true);
       const [statsRes, appointmentsRes] = await Promise.all([
-        axios.get(`/stats/vet/${vet._id}`).catch(() => ({ data: {} })),
+        axios.get(`/stats/vet/${vet._id}`).catch(() => ({ data: null })),
         axios.get(`/appointments/vet/${vet._id}`).catch(() => ({ data: [] })),
       ]);
 
-      if (statsRes.data) setStats(statsRes.data);
-      if (Array.isArray(appointmentsRes.data)) setAppointments(appointmentsRes.data);
-
-      // Load Financial Ledger & Balance
-      const balanceRes = await axios.get(`/payments/balance/vet/${vet._id}`).catch(() => ({ data: { balance: {} } }));
-      if (balanceRes.data?.balance) {
-        setLedgerSummary(balanceRes.data.balance);
+      if (statsRes?.data && typeof statsRes.data.totalAppointments === "number") {
+        setStats((prev) => ({ ...prev, ...statsRes.data }));
+      }
+      if (Array.isArray(appointmentsRes?.data)) {
+        setAppointments(appointmentsRes.data);
       }
 
-      const ledgerRes = await axios.get(`/payments/ledger/vet/${vet._id}`).catch(() => ({ data: { entries: [] } }));
-      if (ledgerRes.data?.entries) {
+      // Load Financial Ledger & Balance
+      const balanceRes = await axios.get(`/payments/balance/vet/${vet._id}`).catch(() => ({ data: null }));
+      if (balanceRes?.data?.balance) {
+        setLedgerSummary((prev) => ({ ...prev, ...balanceRes.data.balance }));
+      }
+
+      const ledgerRes = await axios.get(`/payments/ledger/vet/${vet._id}`).catch(() => ({ data: null }));
+      if (Array.isArray(ledgerRes?.data?.entries)) {
         setLedgerEntries(ledgerRes.data.entries);
       }
     } catch (err) {
@@ -241,16 +239,18 @@ const VetDashboard: React.FC = () => {
     axios
       .get(`/vets/${vet._id}`)
       .then((res) => {
-        const updatedVet = { ...vet, ...res.data };
-        setVet(updatedVet);
-        localStorage.setItem("vet", JSON.stringify(updatedVet));
-        setConsultationFee(res.data.fee || 500);
-        setProfileForm({
-          name: res.data.name || "",
-          email: res.data.email || "",
-          mobile: res.data.mobile || "",
-          experience: res.data.experience || 0,
-        });
+        if (res?.data) {
+          const updatedVet = { ...vet, ...res.data };
+          setVet(updatedVet);
+          localStorage.setItem("vet", JSON.stringify(updatedVet));
+          setConsultationFee(res.data.fee || 500);
+          setProfileForm({
+            name: res.data.name || "",
+            email: res.data.email || "",
+            mobile: res.data.mobile || "",
+            experience: res.data.experience || 0,
+          });
+        }
       })
       .catch((err) => {
         console.error("Failed to load live vet profile:", err);
@@ -682,11 +682,11 @@ const VetDashboard: React.FC = () => {
                       </div>
                     </div>
                     <p className="text-3xl font-black font-sora tracking-tight">
-                      ₹{stats.totalRevenue.toLocaleString()}
+                      ₹{(stats?.totalRevenue ?? 0).toLocaleString()}
                     </p>
                     <div className="flex items-center gap-1.5 text-[11px] text-cyan-100 font-medium">
                       <TrendingUp size={14} className="text-emerald-300" />
-                      <span>{stats.completed} successfully fulfilled checkups</span>
+                      <span>{stats?.completed ?? 0} successfully fulfilled checkups</span>
                     </div>
                   </div>
                   <div className="absolute -right-6 -bottom-6 w-32 h-32 rounded-full bg-white/10 blur-2xl pointer-events-none" />
@@ -702,7 +702,7 @@ const VetDashboard: React.FC = () => {
                     </div>
                   </div>
                   <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
-                    {stats.totalAppointments}
+                    {stats?.totalAppointments ?? 0}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1">Lifetime consultations requested</p>
                 </div>
@@ -717,7 +717,7 @@ const VetDashboard: React.FC = () => {
                     </div>
                   </div>
                   <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
-                    {stats.scheduled}
+                    {stats?.scheduled ?? 0}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1">{upcomingConsultationsCount} active in queue</p>
                 </div>
@@ -732,7 +732,7 @@ const VetDashboard: React.FC = () => {
                     </div>
                   </div>
                   <p className="text-3xl font-black font-sora mt-3 text-emerald-600 dark:text-emerald-400">
-                    ₹{(ledgerSummary.availableBalance || 0).toLocaleString()}
+                    ₹{(ledgerSummary?.availableBalance ?? 0).toLocaleString()}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1">Disbursable payout credit</p>
                 </div>
@@ -1104,7 +1104,7 @@ const VetDashboard: React.FC = () => {
                   <div>
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Available Balance</span>
                     <p className="text-2xl font-black font-sora text-emerald-600 dark:text-emerald-400 mt-1">
-                      ₹{(ledgerSummary.availableBalance || 0).toLocaleString()}
+                      ₹{(ledgerSummary?.availableBalance ?? 0).toLocaleString()}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">Disbursable payout credit</p>
                   </div>
@@ -1117,7 +1117,7 @@ const VetDashboard: React.FC = () => {
                   <div>
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Hold Queue</span>
                     <p className="text-2xl font-black font-sora text-amber-600 dark:text-amber-400 mt-1">
-                      ₹{(ledgerSummary.pendingHold || 0).toLocaleString()}
+                      ₹{(ledgerSummary?.pendingHold ?? 0).toLocaleString()}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">Settlement security window</p>
                   </div>
@@ -1130,7 +1130,7 @@ const VetDashboard: React.FC = () => {
                   <div>
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Total Settled</span>
                     <p className="text-2xl font-black font-sora text-blue-600 dark:text-blue-400 mt-1">
-                      ₹{(ledgerSummary.totalSettled || 0).toLocaleString()}
+                      ₹{(ledgerSummary?.totalSettled ?? 0).toLocaleString()}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">Paid to doctor bank account</p>
                   </div>
@@ -1181,10 +1181,10 @@ const VetDashboard: React.FC = () => {
                             -₹{entry.platformFee?.toLocaleString() || 0}
                           </td>
                           <td className="p-4 font-black font-sora text-sm text-emerald-600 dark:text-emerald-400">
-                            ₹{entry.netAmount?.toLocaleString()}
+                            ₹{entry.netAmount?.toLocaleString() || 0}
                           </td>
                           <td className="p-4 font-mono text-slate-600 dark:text-slate-300">
-                            ₹{entry.balanceAfter?.toLocaleString()}
+                            ₹{entry.balanceAfter?.toLocaleString() || 0}
                           </td>
                           <td className="p-4 text-slate-500 text-[11px]">
                             {new Date(entry.createdAt).toLocaleDateString()}
