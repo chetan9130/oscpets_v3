@@ -88,13 +88,26 @@ const AdminDashboard: React.FC = () => {
     totalGrossRevenue: 0,
     totalPlatformCommission: 0,
     totalProviderEarnings: 0,
+    totalProviderPayable: 0,
+    totalSettledAmount: 0,
+    pendingSettlementAmount: 0,
+    eligibleSettlementAmount: 0,
+    totalRefundAmount: 0,
     totalRefunded: 0,
     paidTransactionsCount: 0,
     recentPayments: [] as any[],
   });
+  const [financialSubTab, setFinancialSubTab] = useState<"transactions" | "settlements" | "ledgers" | "commissions">("transactions");
+  const [payments, setPayments] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [ledgerEntries, setLedgerEntries] = useState<any[]>([]);
   const [settlements, setSettlements] = useState<any[]>([]);
   const [commissionConfigs, setCommissionConfigs] = useState<any[]>([]);
   const [editingCommission, setEditingCommission] = useState<any | null>(null);
+  const [selectedTransactionDetail, setSelectedTransactionDetail] = useState<any | null>(null);
+  const [transactionModuleFilter, setTransactionModuleFilter] = useState<string>("ALL");
+  const [transactionStatusFilter, setTransactionStatusFilter] = useState<string>("ALL");
+  const [transactionSearch, setTransactionSearch] = useState<string>("");
 
   // Modal / Add Form States
   const [showAddVet, setShowAddVet] = useState(false);
@@ -119,23 +132,191 @@ const AdminDashboard: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Universal CSV Exporter Helper
+  const downloadCSV = (
+    data: any[],
+    filename: string,
+    columns: { header: string; key: string | ((item: any) => any) }[]
+  ) => {
+    if (!data || data.length === 0) {
+      toast({ title: `No ${filename.replace(/_/g, " ")} data available to download`, variant: "destructive" });
+      return;
+    }
+
+    try {
+      const headers = columns.map((c) => `"${c.header}"`).join(",");
+      const rows = data.map((item) =>
+        columns
+          .map((col) => {
+            let val = typeof col.key === "function" ? col.key(item) : item[col.key];
+            if (val === undefined || val === null) val = "";
+            const strVal = String(val).replace(/"/g, '""');
+            return `"${strVal}"`;
+          })
+          .join(",")
+      );
+
+      const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `${filename}_${new Date().toISOString().split("T")[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      toast({ title: `📥 ${filename}.csv downloaded successfully!` });
+    } catch (err) {
+      console.error("Export error:", err);
+      toast({ title: "Failed to export data", variant: "destructive" });
+    }
+  };
+
+  // Specific Module Exporters
+  const exportTransactionsCSV = () => {
+    downloadCSV(filteredPayments, "transactions_report", [
+      { header: "Transaction ID", key: "_id" },
+      { header: "Razorpay Order ID", key: (p) => p.razorpayOrderId || "—" },
+      { header: "Module", key: (p) => p.module || "Order" },
+      { header: "Customer Name", key: (p) => (p.userId?.firstName ? `${p.userId.firstName} ${p.userId.lastName || ""}` : p.customer?.name || "Customer") },
+      { header: "Customer Email", key: (p) => p.userId?.email || p.customer?.email || "—" },
+      { header: "Customer Phone", key: (p) => p.userId?.phone || p.customer?.phone || "—" },
+      { header: "Gross Amount (INR)", key: (p) => p.grossAmount || p.amount || 0 },
+      { header: "Platform Fee (INR)", key: (p) => p.platformCommission || 0 },
+      { header: "Provider Share (INR)", key: (p) => p.providerAmount || 0 },
+      { header: "Payment Method", key: (p) => p.paymentMethod || "Online / UPI" },
+      { header: "Status", key: (p) => p.status || "PAID" },
+      { header: "Created At", key: (p) => (p.createdAt ? new Date(p.createdAt).toLocaleString() : "—") },
+    ]);
+  };
+
+  const exportOrdersCSV = () => {
+    downloadCSV(orders, "orders_report", [
+      { header: "Order ID", key: "_id" },
+      { header: "Customer Name", key: (o) => o.customer?.name || o.shippingAddress?.fullName || "Customer" },
+      { header: "Customer Phone", key: (o) => o.customer?.phone || o.shippingAddress?.phone || "—" },
+      { header: "Customer Email", key: (o) => o.customer?.email || "—" },
+      { header: "Items Count", key: (o) => o.items?.length || 0 },
+      { header: "Total Amount (INR)", key: (o) => o.totalAmount || 0 },
+      { header: "Payment Method", key: (o) => o.paymentMethod || "online" },
+      { header: "Payment Status", key: (o) => o.paymentStatus || "paid" },
+      { header: "Order Status", key: (o) => o.status || "pending" },
+      { header: "Vendor Name", key: (o) => o.vendorId?.name || o.vendorId?.shopName || "Vendor" },
+      { header: "Delivery Partner", key: (o) => o.deliveryPartnerId?.name || "Unassigned" },
+      { header: "Order Date", key: (o) => (o.createdAt ? new Date(o.createdAt).toLocaleString() : "—") },
+    ]);
+  };
+
+  const exportVetsCSV = () => {
+    downloadCSV(vets, "veterinarians_list", [
+      { header: "Vet ID", key: "_id" },
+      { header: "Doctor Name", key: "name" },
+      { header: "Email", key: "email" },
+      { header: "Mobile", key: "mobile" },
+      { header: "Experience (Years)", key: (v) => v.experience || 0 },
+      { header: "Consultation Fee (INR)", key: (v) => v.fee || 500 },
+      { header: "Verification Status", key: (v) => (v.isVerified ? "Verified" : "Pending") },
+      { header: "Joined Date", key: (v) => (v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—") },
+    ]);
+  };
+
+  const exportVendorsCSV = () => {
+    downloadCSV(vendors, "vendors_list", [
+      { header: "Vendor ID", key: "_id" },
+      { header: "Owner Name", key: "name" },
+      { header: "Shop Name", key: (v) => v.shopName || "—" },
+      { header: "Email", key: "email" },
+      { header: "Mobile", key: "mobile" },
+      { header: "Shop Since", key: (v) => v.shopSince || "—" },
+      { header: "Verification Status", key: (v) => (v.isVerified ? "Verified" : "Pending") },
+      { header: "Joined Date", key: (v) => (v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—") },
+    ]);
+  };
+
+  const exportAgentsCSV = () => {
+    downloadCSV(agents, "adoption_agents_list", [
+      { header: "Agent ID", key: "_id" },
+      { header: "Agent Name", key: "name" },
+      { header: "Email", key: "email" },
+      { header: "Phone", key: (a) => a.phone || a.mobile || "—" },
+      { header: "Verification Status", key: (a) => (a.isVerified ? "Verified" : "Pending") },
+      { header: "Joined Date", key: (a) => (a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "—") },
+    ]);
+  };
+
+  const exportDeliveryCSV = () => {
+    downloadCSV(deliveryPartners, "delivery_partners_list", [
+      { header: "Partner ID", key: "_id" },
+      { header: "Name", key: "name" },
+      { header: "Email", key: "email" },
+      { header: "Phone", key: (d) => d.phone || d.mobile || "—" },
+      { header: "Vehicle Type", key: (d) => d.vehicleType || "Bike / 2-Wheeler" },
+      { header: "Verification Status", key: (d) => (d.isVerified ? "Verified" : "Active") },
+      { header: "Joined Date", key: (d) => (d.createdAt ? new Date(d.createdAt).toLocaleDateString() : "—") },
+    ]);
+  };
+
+  const exportReturnsCSV = () => {
+    downloadCSV(adminReturns, "returns_refunds_report", [
+      { header: "Return ID", key: "_id" },
+      { header: "Order ID", key: (r) => r.orderId?._id || r.orderId || "—" },
+      { header: "Customer Name", key: (r) => r.userId?.name || r.userId?.email || "Customer" },
+      { header: "Refund Amount (INR)", key: (r) => r.refundAmount || r.orderId?.totalAmount || 0 },
+      { header: "Reason", key: "reason" },
+      { header: "Status", key: "status" },
+      { header: "Created At", key: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString() : "—") },
+    ]);
+  };
+
+  const exportSettlementsCSV = () => {
+    downloadCSV(settlements, "provider_settlements_report", [
+      { header: "Settlement ID", key: "_id" },
+      { header: "Provider Name", key: (s) => s.providerId?.name || s.providerId?.shopName || "Provider" },
+      { header: "Provider Type", key: "providerType" },
+      { header: "Payable Amount (INR)", key: (s) => s.netPayableAmount ?? s.amount ?? 0 },
+      { header: "Hold Release Date", key: (s) => (s.eligibleAt ? new Date(s.eligibleAt).toLocaleDateString() : "—") },
+      { header: "Status", key: "status" },
+      { header: "Date", key: (s) => (s.createdAt ? new Date(s.createdAt).toLocaleDateString() : "—") },
+    ]);
+  };
+
+  const exportLedgersCSV = () => {
+    downloadCSV(ledgerEntries, "provider_ledgers_report", [
+      { header: "Ledger ID", key: "_id" },
+      { header: "Provider ID", key: (l) => l.providerId || "—" },
+      { header: "Entry Type", key: "type" },
+      { header: "Gross Amount (INR)", key: (l) => l.grossAmount || 0 },
+      { header: "Platform Fee (INR)", key: (l) => l.platformFee || 0 },
+      { header: "Net Credit (INR)", key: (l) => l.netAmount || 0 },
+      { header: "Balance After (INR)", key: (l) => l.balanceAfter || 0 },
+      { header: "Status", key: "status" },
+      { header: "Date", key: (l) => (l.createdAt ? new Date(l.createdAt).toLocaleDateString() : "—") },
+    ]);
+  };
+
   // Load Data
   const loadDashboardData = async () => {
     try {
       setRefreshing(true);
-      const [statsRes, vetsRes, agentsRes, vendorsRes, dpRes] = await Promise.all([
+      const [statsRes, vetsRes, agentsRes, vendorsRes, dpRes, paymentsRes, ordersRes, ledgerRes] = await Promise.all([
         axios.get("/admin/stats").catch(() => ({ data: {} })),
         axios.get("/vets").catch(() => ({ data: [] })),
         axios.get("/agents").catch(() => ({ data: [] })),
         axios.get("/vendors").catch(() => ({ data: [] })),
         axios.get("/delivery-partners").catch(() => ({ data: [] })),
+        axios.get("/admin/payments?limit=200").catch(() => ({ data: { payments: [] } })),
+        axios.get("/orders?limit=200").catch(() => ({ data: [] })),
+        axios.get("/admin/ledger?limit=200").catch(() => ({ data: { entries: [] } })),
       ]);
 
-      if (statsRes.data) setStats((prev) => ({ ...prev, ...statsRes.data }));
-      if (Array.isArray(vetsRes.data)) setVets(vetsRes.data);
-      if (Array.isArray(agentsRes.data)) setAgents(agentsRes.data);
-      if (Array.isArray(vendorsRes.data)) setVendors(vendorsRes.data);
-      if (Array.isArray(dpRes.data)) setDeliveryPartners(dpRes.data);
+      if (statsRes?.data) setStats((prev) => ({ ...prev, ...statsRes.data }));
+      if (Array.isArray(vetsRes?.data)) setVets(vetsRes.data);
+      if (Array.isArray(agentsRes?.data)) setAgents(agentsRes.data);
+      if (Array.isArray(vendorsRes?.data)) setVendors(vendorsRes.data);
+      if (Array.isArray(dpRes?.data)) setDeliveryPartners(dpRes.data);
+      if (Array.isArray(paymentsRes?.data?.payments)) setPayments(paymentsRes.data.payments);
+      if (Array.isArray(ordersRes?.data)) setOrders(ordersRes.data);
+      if (Array.isArray(ledgerRes?.data?.entries)) setLedgerEntries(ledgerRes.data.entries);
 
       // Load Returns
       const returnsRes = await axios.get("/admin/returns").catch(() => ({ data: { returns: [] } }));
@@ -144,9 +325,9 @@ const AdminDashboard: React.FC = () => {
       }
 
       // Load Financials
-      const finRes = await axios.get("/admin/financial-overview").catch(() => ({ data: { overview: {} } }));
-      if (finRes.data?.overview) {
-        setFinancialOverview(finRes.data.overview);
+      const finRes = await axios.get("/admin/financial-overview").catch(() => ({ data: { data: {} } }));
+      if (finRes.data?.data || finRes.data?.overview) {
+        setFinancialOverview(finRes.data.data || finRes.data.overview);
       }
 
       const settleRes = await axios.get("/admin/settlements").catch(() => ({ data: { settlements: [] } }));
@@ -168,6 +349,35 @@ const AdminDashboard: React.FC = () => {
   useEffect(() => {
     loadDashboardData();
   }, []);
+
+  // Filtered Payments / Transactions
+  const filteredPayments = payments
+    .filter((p) => {
+      if (transactionModuleFilter === "ALL") return true;
+      return (p.module || "").toLowerCase() === transactionModuleFilter.toLowerCase();
+    })
+    .filter((p) => {
+      if (transactionStatusFilter === "ALL") return true;
+      return (p.status || "").toUpperCase() === transactionStatusFilter.toUpperCase();
+    })
+    .filter((p) => {
+      if (!transactionSearch) return true;
+      const q = transactionSearch.toLowerCase();
+      const userName = `${p.userId?.firstName || ""} ${p.userId?.lastName || ""}`.toLowerCase();
+      const customerName = (p.customer?.name || "").toLowerCase();
+      const userEmail = (p.userId?.email || p.customer?.email || "").toLowerCase();
+      const userPhone = (p.userId?.phone || p.customer?.phone || "").toLowerCase();
+      const txnId = (p._id || "").toLowerCase();
+      const razorpayId = (p.razorpayOrderId || p.razorpayPaymentId || "").toLowerCase();
+      return (
+        txnId.includes(q) ||
+        razorpayId.includes(q) ||
+        userName.includes(q) ||
+        customerName.includes(q) ||
+        userEmail.includes(q) ||
+        userPhone.includes(q)
+      );
+    });
 
   const pendingReturnsCount = adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length;
   const pendingSettlementsCount = settlements.filter((s) => s.status === "ELIGIBLE" || s.status === "PENDING").length;
@@ -751,38 +961,100 @@ const AdminDashboard: React.FC = () => {
               <RefreshCw size={16} className={refreshing ? "animate-spin text-blue-600" : ""} />
             </button>
 
-            {/* Tab-Specific Primary Action Buttons */}
+            {/* Tab-Specific Primary & Export Action Buttons */}
+            {activeTab === "overview" && (
+              <button
+                onClick={exportOrdersCSV}
+                className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold text-xs shadow-sm transition-all hover:scale-[1.02]"
+              >
+                <Download size={15} /> Export Orders CSV
+              </button>
+            )}
+
+            {activeTab === "financials" && (
+              <button
+                onClick={exportTransactionsCSV}
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+              >
+                <Download size={15} /> Export Transactions CSV
+              </button>
+            )}
+
+            {activeTab === "returns" && (
+              <button
+                onClick={exportReturnsCSV}
+                className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold text-xs shadow-sm transition-all hover:scale-[1.02]"
+              >
+                <Download size={15} /> Export Returns CSV
+              </button>
+            )}
+
             {activeTab === "vets" && (
-              <button
-                onClick={() => setShowAddVet(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
-              >
-                <Plus size={16} /> Add Veterinarian
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={exportVetsCSV}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
+                >
+                  <Download size={14} /> Export CSV
+                </button>
+                <button
+                  onClick={() => setShowAddVet(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                >
+                  <Plus size={16} /> Add Veterinarian
+                </button>
+              </div>
             )}
+
             {activeTab === "agents" && (
-              <button
-                onClick={() => setShowAddAgent(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
-              >
-                <Plus size={16} /> Add Adoption Agent
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={exportAgentsCSV}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
+                >
+                  <Download size={14} /> Export CSV
+                </button>
+                <button
+                  onClick={() => setShowAddAgent(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                >
+                  <Plus size={16} /> Add Adoption Agent
+                </button>
+              </div>
             )}
+
             {activeTab === "vendors" && (
-              <button
-                onClick={() => setShowAddVendor(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
-              >
-                <Plus size={16} /> Add Shop Vendor
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={exportVendorsCSV}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
+                >
+                  <Download size={14} /> Export CSV
+                </button>
+                <button
+                  onClick={() => setShowAddVendor(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                >
+                  <Plus size={16} /> Add Shop Vendor
+                </button>
+              </div>
             )}
+
             {activeTab === "delivery" && (
-              <button
-                onClick={() => setShowAddDelivery(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
-              >
-                <Plus size={16} /> Add Delivery Partner
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={exportDeliveryCSV}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
+                >
+                  <Download size={14} /> Export CSV
+                </button>
+                <button
+                  onClick={() => setShowAddDelivery(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                >
+                  <Plus size={16} /> Add Delivery Partner
+                </button>
+              </div>
             )}
           </div>
         </header>
@@ -1394,12 +1666,12 @@ const AdminDashboard: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Gross Volume</p>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Total Gross GMV</p>
                     <p className="text-2xl font-black font-sora text-slate-900 dark:text-white mt-1">
                       ₹{(financialOverview?.totalGrossRevenue ?? 0).toLocaleString()}
                     </p>
                     <p className="text-[11px] text-emerald-600 font-semibold mt-1">
-                      {financialOverview?.paidTransactionsCount ?? 0} settled transactions
+                      {financialOverview?.paidTransactionsCount ?? payments.length} settled checkouts
                     </p>
                   </div>
                   <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-bold text-xl">
@@ -1413,7 +1685,7 @@ const AdminDashboard: React.FC = () => {
                     <p className="text-2xl font-black font-sora text-blue-600 dark:text-blue-400 mt-1">
                       ₹{(financialOverview?.totalPlatformCommission ?? 0).toLocaleString()}
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-1">Direct platform retained fee</p>
+                    <p className="text-[11px] text-slate-400 mt-1">Direct platform net retained fee</p>
                   </div>
                   <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 flex items-center justify-center">
                     <TrendingUp size={22} />
@@ -1422,9 +1694,9 @@ const AdminDashboard: React.FC = () => {
 
                 <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Provider Earnings</p>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Provider Payouts</p>
                     <p className="text-2xl font-black font-sora text-emerald-600 dark:text-emerald-400 mt-1">
-                      ₹{(financialOverview?.totalProviderEarnings ?? 0).toLocaleString()}
+                      ₹{(financialOverview?.totalProviderPayable ?? financialOverview?.totalProviderEarnings ?? 0).toLocaleString()}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">In vendor/vet ledgers</p>
                   </div>
@@ -1437,9 +1709,9 @@ const AdminDashboard: React.FC = () => {
                   <div>
                     <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Customer Refunds</p>
                     <p className="text-2xl font-black font-sora text-rose-600 dark:text-rose-400 mt-1">
-                      ₹{(financialOverview?.totalRefunded ?? 0).toLocaleString()}
+                      ₹{(financialOverview?.totalRefundAmount ?? financialOverview?.totalRefunded ?? 0).toLocaleString()}
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-1">Reversed via Razorpay</p>
+                    <p className="text-[11px] text-slate-400 mt-1">Reversed via Razorpay gateway</p>
                   </div>
                   <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center">
                     <AlertCircle size={22} />
@@ -1447,141 +1719,461 @@ const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Commission Matrix */}
-              <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-4">
-                  <div>
-                    <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
-                      Marketplace Commission Engine
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Configure automated commission splits and flat handling fees across modules
-                    </p>
-                  </div>
+              {/* Financial Sub-Navigation Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setFinancialSubTab("transactions")}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                      financialSubTab === "transactions"
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    <DollarSign size={14} /> Transaction Report
+                    <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-mono">
+                      {payments.length}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => setFinancialSubTab("settlements")}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                      financialSubTab === "settlements"
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    <ShieldCheck size={14} /> Provider Settlements
+                    {pendingSettlementsCount > 0 && (
+                      <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-amber-100 text-amber-800 font-mono">
+                        {pendingSettlementsCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => setFinancialSubTab("ledgers")}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                      financialSubTab === "ledgers"
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    <FileText size={14} /> Audit Ledgers
+                  </button>
+
+                  <button
+                    onClick={() => setFinancialSubTab("commissions")}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                      financialSubTab === "commissions"
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    <Sparkles size={14} /> Commission Rules
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {commissionConfigs.map((config: any) => (
-                    <div
-                      key={config._id}
-                      className="p-5 rounded-2xl border border-slate-200/80 dark:border-slate-750 bg-slate-50/50 dark:bg-slate-800/40 space-y-3 relative group"
+                <div className="flex items-center gap-2">
+                  {financialSubTab === "transactions" && (
+                    <button
+                      onClick={exportTransactionsCSV}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
                     >
-                      <div className="flex justify-between items-start">
-                        <span className="px-2.5 py-1 text-[10px] font-extrabold rounded-md uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
-                          {config.module}
-                        </span>
-                        <button
-                          onClick={() => setEditingCommission(config)}
-                          className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline"
-                        >
-                          Edit
-                        </button>
+                      <Download size={14} /> Download Transactions CSV
+                    </button>
+                  )}
+                  {financialSubTab === "settlements" && (
+                    <button
+                      onClick={exportSettlementsCSV}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
+                    >
+                      <Download size={14} /> Download Settlements CSV
+                    </button>
+                  )}
+                  {financialSubTab === "ledgers" && (
+                    <button
+                      onClick={exportLedgersCSV}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition"
+                    >
+                      <Download size={14} /> Download Ledgers CSV
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 1. TRANSACTION REPORT TABLE */}
+              {financialSubTab === "transactions" && (
+                <div className="space-y-4">
+                  {/* Transaction Search & Filters Bar */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="relative flex-1 max-w-md">
+                      <Search className="absolute left-3 top-2.5 text-slate-400" size={15} />
+                      <input
+                        type="text"
+                        placeholder="Search Txn ID, Order ID, Customer Name, Email..."
+                        value={transactionSearch}
+                        onChange={(e) => setTransactionSearch(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
+                        <span className="px-2 text-slate-400">Module:</span>
+                        {["ALL", "Order", "Vet", "Agent"].map((mod) => (
+                          <button
+                            key={mod}
+                            onClick={() => setTransactionModuleFilter(mod)}
+                            className={`px-2.5 py-1 rounded-lg transition ${
+                              transactionModuleFilter === mod
+                                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-100"
+                            }`}
+                          >
+                            {mod}
+                          </button>
+                        ))}
                       </div>
 
-                      <div>
-                        <p className="text-3xl font-black font-sora text-slate-900 dark:text-white">
-                          {config.commissionPercentage}%
-                        </p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          Base Fee: ₹{config.fixedFee || 0}
-                        </p>
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700 flex justify-between items-center text-[11px]">
-                        <span className="text-slate-400">Rule Status</span>
-                        <span className={`font-bold ${config.isActive ? "text-emerald-600" : "text-rose-500"}`}>
-                          {config.isActive ? "Active" : "Disabled"}
-                        </span>
+                      <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
+                        <span className="px-2 text-slate-400">Status:</span>
+                        {["ALL", "PAID", "PENDING", "REFUNDED"].map((st) => (
+                          <button
+                            key={st}
+                            onClick={() => setTransactionStatusFilter(st)}
+                            className={`px-2.5 py-1 rounded-lg transition ${
+                              transactionStatusFilter === st
+                                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-100"
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
 
-              {/* Provider Settlement Queue */}
-              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                  <div>
-                    <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
-                      Provider Settlement Queue
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Disbursement approvals with automated hold-period evaluation
-                    </p>
+                  {/* Transactions Table */}
+                  <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <th className="p-4 pl-6">Transaction / Reference</th>
+                            <th className="p-4">Customer</th>
+                            <th className="p-4">Module</th>
+                            <th className="p-4">Gross Total</th>
+                            <th className="p-4">Platform Fee</th>
+                            <th className="p-4">Provider Net</th>
+                            <th className="p-4">Method & Status</th>
+                            <th className="p-4">Date</th>
+                            <th className="p-4 pr-6 text-right">Details</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                          {filteredPayments.map((p) => (
+                            <tr
+                              key={p._id}
+                              className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                            >
+                              <td className="p-4 pl-6">
+                                <p className="font-mono font-bold text-slate-900 dark:text-white text-xs">
+                                  #{p._id ? p._id.slice(-8).toUpperCase() : "TXN"}
+                                </p>
+                                <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                  {p.razorpayOrderId || p.razorpayPaymentId || "Direct Gateway"}
+                                </p>
+                              </td>
+                              <td className="p-4">
+                                <p className="font-bold text-slate-800 dark:text-slate-200">
+                                  {p.userId?.firstName ? `${p.userId.firstName} ${p.userId.lastName || ""}` : p.customer?.name || "Customer"}
+                                </p>
+                                <p className="text-[11px] text-slate-400">
+                                  {p.userId?.phone || p.customer?.phone || p.userId?.email || "—"}
+                                </p>
+                              </td>
+                              <td className="p-4">
+                                <span className="px-2.5 py-0.5 text-[10px] font-extrabold rounded-md uppercase bg-blue-50 text-blue-700 dark:bg-blue-950/40 border border-blue-200/60">
+                                  {p.module || "Order"}
+                                </span>
+                              </td>
+                              <td className="p-4 font-black font-sora text-sm text-slate-900 dark:text-white">
+                                ₹{(p.grossAmount || p.amount || 0).toLocaleString()}
+                              </td>
+                              <td className="p-4 font-semibold text-rose-500">
+                                +₹{(p.platformCommission || 0).toLocaleString()}
+                              </td>
+                              <td className="p-4 font-bold text-emerald-600 dark:text-emerald-400">
+                                ₹{(p.providerAmount || 0).toLocaleString()}
+                              </td>
+                              <td className="p-4">
+                                <div className="flex flex-col gap-1">
+                                  <span
+                                    className={`px-2 py-0.5 text-[10px] font-extrabold rounded-full uppercase inline-flex items-center w-fit ${
+                                      p.status === "PAID"
+                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                        : p.status === "REFUNDED"
+                                        ? "bg-purple-50 text-purple-700 border border-purple-200"
+                                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                                    }`}
+                                  >
+                                    {p.status || "PAID"}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-mono">
+                                    {p.paymentMethod || "Online"}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="p-4 text-slate-500 text-[11px]">
+                                {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : "—"}
+                              </td>
+                              <td className="p-4 pr-6 text-right">
+                                <button
+                                  onClick={() => setSelectedTransactionDetail(p)}
+                                  className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl transition"
+                                  title="View Transaction Breakdown"
+                                >
+                                  <Eye size={15} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+
+                          {filteredPayments.length === 0 && (
+                            <tr>
+                              <td colSpan={9} className="p-12 text-center text-slate-400">
+                                No transactions found matching the selected filter.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-                        <th className="p-4 pl-6">Provider</th>
-                        <th className="p-4">Type</th>
-                        <th className="p-4">Payable Amount</th>
-                        <th className="p-4">Hold Release</th>
-                        <th className="p-4">Status</th>
-                        <th className="p-4 pr-6 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
-                      {settlements.map((s: any) => (
-                        <tr
-                          key={s._id}
-                          className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
-                        >
-                          <td className="p-4 pl-6 font-bold text-slate-900 dark:text-white">
-                            {s.providerId?.name || s.providerId?.shopName || s.providerId?._id || "Verified Provider"}
-                          </td>
-                          <td className="p-4">
-                            <span className="px-2.5 py-0.5 text-[10px] font-extrabold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase">
-                              {s.providerType}
-                            </span>
-                          </td>
-                          <td className="p-4 font-black font-sora text-sm text-emerald-600 dark:text-emerald-400">
-                            ₹{(s.netPayableAmount ?? s.amount ?? 0).toLocaleString()}
-                          </td>
-                          <td className="p-4 text-slate-500 text-[11px]">
-                            {s.eligibleAt ? new Date(s.eligibleAt).toLocaleDateString() : "—"}
-                          </td>
-                          <td className="p-4">
-                            <span
-                              className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
-                                s.status === "PAID"
-                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30"
-                                  : s.status === "ELIGIBLE"
-                                  ? "bg-blue-50 text-blue-700 dark:bg-blue-950/30"
-                                  : "bg-amber-50 text-amber-700 dark:bg-amber-950/30"
-                              }`}
-                            >
-                              {s.status}
-                            </span>
-                          </td>
-                          <td className="p-4 pr-6 text-right">
-                            {s.status !== "PAID" ? (
-                              <button
-                                onClick={() => handleProcessSettlement(s._id)}
-                                disabled={loading}
-                                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs"
+              {/* 2. PROVIDER SETTLEMENTS */}
+              {financialSubTab === "settlements" && (
+                <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                  <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                    <div>
+                      <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
+                        Provider Settlement Queue
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Disbursement approvals with automated hold-period evaluation
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+                          <th className="p-4 pl-6">Provider</th>
+                          <th className="p-4">Type</th>
+                          <th className="p-4">Payable Amount</th>
+                          <th className="p-4">Hold Release</th>
+                          <th className="p-4">Status</th>
+                          <th className="p-4 pr-6 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                        {settlements.map((s: any) => (
+                          <tr
+                            key={s._id}
+                            className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                          >
+                            <td className="p-4 pl-6 font-bold text-slate-900 dark:text-white">
+                              {s.providerId?.name || s.providerId?.shopName || s.providerId?._id || "Verified Provider"}
+                            </td>
+                            <td className="p-4">
+                              <span className="px-2.5 py-0.5 text-[10px] font-extrabold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase">
+                                {s.providerType}
+                              </span>
+                            </td>
+                            <td className="p-4 font-black font-sora text-sm text-emerald-600 dark:text-emerald-400">
+                              ₹{(s.netPayableAmount ?? s.amount ?? 0).toLocaleString()}
+                            </td>
+                            <td className="p-4 text-slate-500 text-[11px]">
+                              {s.eligibleAt ? new Date(s.eligibleAt).toLocaleDateString() : "—"}
+                            </td>
+                            <td className="p-4">
+                              <span
+                                className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
+                                  s.status === "PAID"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30"
+                                    : s.status === "ELIGIBLE"
+                                    ? "bg-blue-50 text-blue-700 dark:bg-blue-950/30"
+                                    : "bg-amber-50 text-amber-700 dark:bg-amber-950/30"
+                                }`}
                               >
-                                Disburse
-                              </button>
-                            ) : (
-                              <span className="text-xs text-slate-400 font-semibold">Disbursed ✓</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {settlements.length === 0 && (
-                        <tr>
-                          <td colSpan={6} className="p-12 text-center text-slate-400">
-                            No pending settlements in queue.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                                {s.status}
+                              </span>
+                            </td>
+                            <td className="p-4 pr-6 text-right">
+                              {s.status !== "PAID" ? (
+                                <button
+                                  onClick={() => handleProcessSettlement(s._id)}
+                                  disabled={loading}
+                                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs"
+                                >
+                                  Disburse
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400 font-semibold">Disbursed ✓</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                        {settlements.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="p-12 text-center text-slate-400">
+                              No pending settlements in queue.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* 3. AUDIT LEDGERS */}
+              {financialSubTab === "ledgers" && (
+                <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                  <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                    <div>
+                      <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
+                        Immutable Practice & Store Ledgers
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Double-entry ledger audit trail across all merchants, vets, and coordinators
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="p-4 pl-6">Entry Type</th>
+                          <th className="p-4">Gross Amount</th>
+                          <th className="p-4">Platform Cut</th>
+                          <th className="p-4">Net Credit</th>
+                          <th className="p-4">Balance After</th>
+                          <th className="p-4">Date</th>
+                          <th className="p-4 pr-6 text-right">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                        {ledgerEntries.map((l: any) => (
+                          <tr
+                            key={l._id}
+                            className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                          >
+                            <td className="p-4 pl-6">
+                              <p className="font-bold text-slate-900 dark:text-white uppercase text-[11px]">{l.type}</p>
+                              <p className="text-[10px] text-slate-400 font-mono">{l.referenceId || "Transaction"}</p>
+                            </td>
+                            <td className="p-4 text-slate-600 dark:text-slate-300">
+                              ₹{(l.grossAmount || 0).toLocaleString()}
+                            </td>
+                            <td className="p-4 text-rose-500 font-semibold">
+                              -₹{(l.platformFee || 0).toLocaleString()}
+                            </td>
+                            <td className="p-4 font-black font-sora text-sm text-emerald-600 dark:text-emerald-400">
+                              ₹{(l.netAmount || 0).toLocaleString()}
+                            </td>
+                            <td className="p-4 font-mono text-slate-600 dark:text-slate-300">
+                              ₹{(l.balanceAfter || 0).toLocaleString()}
+                            </td>
+                            <td className="p-4 text-slate-500 text-[11px]">
+                              {l.createdAt ? new Date(l.createdAt).toLocaleDateString() : "—"}
+                            </td>
+                            <td className="p-4 pr-6 text-right">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${
+                                  l.status === "CONFIRMED"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40"
+                                    : "bg-amber-50 text-amber-700 dark:bg-amber-950/40"
+                                }`}
+                              >
+                                {l.status || "CONFIRMED"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+
+                        {ledgerEntries.length === 0 && (
+                          <tr>
+                            <td colSpan={7} className="p-12 text-center text-slate-400">
+                              No ledger transactions recorded yet.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* 4. COMMISSION ENGINE */}
+              {financialSubTab === "commissions" && (
+                <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+                  <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <div>
+                      <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
+                        Marketplace Commission Engine
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Configure automated commission splits and flat handling fees across modules
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {commissionConfigs.map((config: any) => (
+                      <div
+                        key={config._id}
+                        className="p-5 rounded-2xl border border-slate-200/80 dark:border-slate-750 bg-slate-50/50 dark:bg-slate-800/40 space-y-3 relative group"
+                      >
+                        <div className="flex justify-between items-start">
+                          <span className="px-2.5 py-1 text-[10px] font-extrabold rounded-md uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                            {config.module}
+                          </span>
+                          <button
+                            onClick={() => setEditingCommission(config)}
+                            className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline"
+                          >
+                            Edit
+                          </button>
+                        </div>
+
+                        <div>
+                          <p className="text-3xl font-black font-sora text-slate-900 dark:text-white">
+                            {config.commissionPercentage}%
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            Base Fee: ₹{config.fixedFee || 0}
+                          </p>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700 flex justify-between items-center text-[11px]">
+                          <span className="text-slate-400">Rule Status</span>
+                          <span className={`font-bold ${config.isActive ? "text-emerald-600" : "text-rose-500"}`}>
+                            {config.isActive ? "Active" : "Disabled"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </motion.div>
           )}
 
@@ -2379,6 +2971,124 @@ const AdminDashboard: React.FC = () => {
                     )}
                   </div>
                 )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 6.5. TRANSACTION DETAILS BREAKDOWN MODAL */}
+      <AnimatePresence>
+        {selectedTransactionDetail && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4"
+            >
+              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-bold text-sm">
+                    <DollarSign size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">
+                      Transaction Receipt Breakdown
+                    </h3>
+                    <p className="text-[11px] font-mono text-slate-400">
+                      #{selectedTransactionDetail._id}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedTransactionDetail(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="space-y-3 font-sans text-xs">
+                {/* Financial Summary Card */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700 space-y-2">
+                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                    <span>Gross Customer Payment:</span>
+                    <span className="font-black font-sora text-sm text-slate-900 dark:text-white">
+                      ₹{(selectedTransactionDetail.grossAmount || selectedTransactionDetail.amount || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-rose-500">
+                    <span>Platform Commission (Retained):</span>
+                    <span className="font-bold">
+                      -₹{(selectedTransactionDetail.platformCommission || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <span className="font-bold">Net Provider Payable:</span>
+                    <span className="font-black font-sora text-base">
+                      ₹{(selectedTransactionDetail.providerAmount || 0).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Metadata & Gateway Details */}
+                <div className="grid grid-cols-2 gap-3 text-[11px]">
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block mb-0.5">Module Type</span>
+                    <span className="font-bold uppercase text-blue-600">
+                      {selectedTransactionDetail.module || "Pet Shop Order"}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block mb-0.5">Payment Status</span>
+                    <span className="font-bold uppercase text-emerald-600">
+                      {selectedTransactionDetail.status || "PAID"}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block mb-0.5">Razorpay Order ID</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200 truncate block">
+                      {selectedTransactionDetail.razorpayOrderId || "—"}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-400 block mb-0.5">Payment Method</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                      {selectedTransactionDetail.paymentMethod || "Online / UPI"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Customer Details */}
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800 text-[11px] space-y-1">
+                  <span className="text-slate-400 font-bold block uppercase tracking-wider text-[10px]">
+                    Customer & Payer Information
+                  </span>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {selectedTransactionDetail.userId?.firstName
+                      ? `${selectedTransactionDetail.userId.firstName} ${selectedTransactionDetail.userId.lastName || ""}`
+                      : selectedTransactionDetail.customer?.name || "Customer"}
+                  </p>
+                  <p className="text-slate-500">
+                    {selectedTransactionDetail.userId?.email || selectedTransactionDetail.customer?.email || "—"} • {selectedTransactionDetail.userId?.phone || selectedTransactionDetail.customer?.phone || "—"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  onClick={() => window.print()}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5"
+                >
+                  Print Receipt
+                </button>
+                <button
+                  onClick={() => setSelectedTransactionDetail(null)}
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold rounded-xl text-xs transition"
+                >
+                  Close Breakdown
+                </button>
               </div>
             </motion.div>
           </div>

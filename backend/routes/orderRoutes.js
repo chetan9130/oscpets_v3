@@ -158,6 +158,27 @@ router.post("/orders/checkout", async (req, res) => {
   }
 });
 
+// Get all orders (Admin / Overview)
+router.get("/orders", async (req, res) => {
+  try {
+    const { status, limit = 200 } = req.query;
+    const query = {};
+    if (status && status !== "all") query.status = status;
+
+    const orders = await Order.find(query)
+      .populate("vendorId", "name shopName email mobile")
+      .populate("agentId", "name email phone")
+      .populate("deliveryPartnerId", "name email phone")
+      .sort({ createdAt: -1 })
+      .limit(Number(limit))
+      .lean();
+
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Get orders by Vendor
 router.get("/orders/vendor/:vendorId", async (req, res) => {
   try {
