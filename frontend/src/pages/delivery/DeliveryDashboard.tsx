@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Truck,
+  Package,
   PackageOpen,
   MapPin,
   Phone,
@@ -70,12 +71,13 @@ const DeliveryDashboard: React.FC = () => {
   const { toast } = useToast();
   const [partner, setPartner] = useState<any>(null);
   
-  // Tabs: "available" | "active" | "history"
-  const [activeTab, setActiveTab] = useState<"available" | "active" | "history">("available");
+  // Tabs: "available" | "active" | "returns" | "history"
+  const [activeTab, setActiveTab] = useState<"available" | "active" | "returns" | "history">("available");
 
   // Delivery data states
   const [availableOrders, setAvailableOrders] = useState<Order[]>([]);
   const [myShipments, setMyShipments] = useState<Order[]>([]);
+  const [returnPickups, setReturnPickups] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -113,8 +115,12 @@ const DeliveryDashboard: React.FC = () => {
     if (!partner?._id) return;
     try {
       setLoading(true);
-      const res = await axios.get(`/orders/agent/${partner._id}`);
-      setMyShipments(res.data || []);
+      const [shipmentsRes, returnsRes] = await Promise.all([
+        axios.get(`/orders/agent/${partner._id}`),
+        axios.get(`/delivery/returns/assigned/${partner._id}`).catch(() => ({ data: { returns: [] } })),
+      ]);
+      setMyShipments(shipmentsRes.data || []);
+      setReturnPickups(returnsRes.data?.returns || []);
     } catch (err) {
       console.error("Failed to load my shipments", err);
     } finally {
@@ -128,6 +134,28 @@ const DeliveryDashboard: React.FC = () => {
       loadMyShipments();
     }
   }, [partner]);
+
+  // Handle Mark Return as Picked Up
+  const handleMarkReturnPickedUp = async (returnId: string) => {
+    try {
+      await axios.patch(`/delivery/returns/${returnId}/picked-up`, { agentId: partner?._id });
+      toast({ title: "📦 Return Picked Up Successfully", description: "In transit to vendor / hub." });
+      loadMyShipments();
+    } catch (err: any) {
+      toast({ title: err.response?.data?.error || "Failed to mark as picked up", variant: "destructive" });
+    }
+  };
+
+  // Handle Mark Return as Delivered to Facility
+  const handleMarkReturnReceived = async (returnId: string) => {
+    try {
+      await axios.patch(`/delivery/returns/${returnId}/received`, { agentId: partner?._id });
+      toast({ title: "🏢 Returned Item Handed Over", description: "Facility verification confirmed." });
+      loadMyShipments();
+    } catch (err: any) {
+      toast({ title: err.response?.data?.error || "Failed to mark received", variant: "destructive" });
+    }
+  };
 
   // Accept a pickup
   const handleAcceptDelivery = async (orderId: string) => {
@@ -325,6 +353,20 @@ const DeliveryDashboard: React.FC = () => {
           >
             Active Shipments ({activeShipments.length})
             {activeTab === "active" && (
+              <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab("returns")}
+            className={`pb-4 text-sm font-bold font-sora tracking-wide transition-all relative ${
+              activeTab === "returns" 
+                ? "text-blue-600 dark:text-blue-400" 
+                : "text-gray-400 dark:text-gray-500 hover:text-gray-600"
+            }`}
+          >
+            Return Pickups ({returnPickups.length})
+            {activeTab === "returns" && (
               <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
             )}
           </button>
@@ -559,6 +601,108 @@ const DeliveryDashboard: React.FC = () => {
                     <h3 className="text-lg font-sora font-bold text-gray-800 dark:text-white">No Active Shipments</h3>
                     <p className="text-sm text-gray-400 max-w-xs mx-auto mt-2">
                       Go to the **Available Jobs** tab to accept package pick-ups.
+                    </p>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* RETURN PICKUPS TAB */}
+            {activeTab === "returns" && (
+              <motion.div
+                key="returns-tab"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="grid grid-cols-1 md:grid-cols-2 gap-6"
+              >
+                {returnPickups.map((ret) => (
+                  <motion.div
+                    key={ret._id}
+                    className="bg-white dark:bg-gray-900 rounded-[24px] border border-amber-200/60 dark:border-gray-800 shadow-sm p-6 flex flex-col justify-between space-y-4 hover:shadow-md transition-shadow"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+                            Return ID: #{ret._id.slice(-8).toUpperCase()}
+                          </span>
+                          <h4 className="text-base font-bold font-sora text-slate-900 dark:text-white mt-0.5">
+                            Order #{ret.orderNumber || "—"}
+                          </h4>
+                        </div>
+                        <Badge className="px-2.5 py-0.5 text-[9px] font-bold rounded-full bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                          {ret.status.replace(/_/g, " ")}
+                        </Badge>
+                      </div>
+
+                      {/* Items to pick up */}
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-xl space-y-1 text-xs">
+                        <span className="font-bold text-gray-500 uppercase text-[10px] block">Items for Pickup</span>
+                        {ret.items?.map((item: any, iIdx: number) => (
+                          <div key={iIdx} className="flex justify-between font-semibold text-slate-800 dark:text-slate-200">
+                            <span>{item.name}</span>
+                            <span className="font-mono text-gray-500">Qty: {item.quantity}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Customer Address (Pickup Point) */}
+                      <div className="space-y-1 text-xs">
+                        <span className="font-bold text-gray-400 uppercase text-[10px] block">Customer Pickup Point</span>
+                        <p className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                          <User size={13} className="text-gray-400" /> {ret.customer?.name}
+                        </p>
+                        <p className="text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
+                          <Phone size={13} className="text-gray-400" />
+                          <a href={`tel:${ret.customer?.phone}`} className="font-bold text-blue-600 underline">
+                            {ret.customer?.phone}
+                          </a>
+                        </p>
+                        <p className="text-gray-600 dark:text-gray-300 flex items-start gap-1.5">
+                          <MapPin size={13} className="text-gray-400 shrink-0 mt-0.5" /> {ret.customer?.address}
+                        </p>
+                      </div>
+
+                      {/* Destination Vendor */}
+                      {ret.vendorId && (
+                        <div className="p-2.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl text-xs space-y-0.5">
+                          <span className="text-[10px] font-bold text-blue-700 uppercase block">Drop-off Destination</span>
+                          <p className="font-bold text-slate-800 dark:text-white">{ret.vendorId.shopName || ret.vendorId.name}</p>
+                          <p className="text-gray-500 text-[11px]">{ret.vendorId.mobile || ret.vendorId.email}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action buttons */}
+                    <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
+                      {ret.status === "PICKUP_ASSIGNED" && (
+                        <button
+                          onClick={() => handleMarkReturnPickedUp(ret._id)}
+                          className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                        >
+                          <Package size={14} /> Confirm Picked Up from Customer
+                        </button>
+                      )}
+
+                      {ret.status === "PICKED_UP" && (
+                        <button
+                          onClick={() => handleMarkReturnReceived(ret._id)}
+                          className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                        >
+                          <CheckCircle2 size={14} /> Confirm Handover to Vendor / Hub
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                ))}
+
+                {returnPickups.length === 0 && (
+                  <div className="col-span-2 bg-white dark:bg-gray-900 rounded-[24px] p-12 text-center border border-gray-100 dark:border-gray-800">
+                    <PackageCheck className="mx-auto text-gray-350 mb-4" size={44} />
+                    <h3 className="text-lg font-sora font-bold text-gray-800 dark:text-white">No Return Pickups Assigned</h3>
+                    <p className="text-sm text-gray-400 max-w-xs mx-auto mt-2">
+                      When customers request product returns and you are assigned, they will appear here.
                     </p>
                   </div>
                 )}

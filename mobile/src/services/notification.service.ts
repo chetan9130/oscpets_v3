@@ -200,8 +200,10 @@ export const notificationService = {
     try {
       if (
         referenceType === 'Order' ||
+        referenceType === 'Return' ||
         category === 'order' ||
-        (type && (type.startsWith('ORDER_') || type === 'ORDER_CANCELLED'))
+        category === 'return' ||
+        (type && (type.startsWith('ORDER_') || type.startsWith('RETURN_') || type.startsWith('REFUND_') || type === 'ORDER_CANCELLED'))
       ) {
         if (referenceId) {
           router.push(`/orders/${referenceId}` as any);

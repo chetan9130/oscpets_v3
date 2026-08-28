@@ -58,11 +58,22 @@ const NotificationSchema = new mongoose.Schema(
         "DELIVERY_ASSIGNED",
         "DELIVERY_PICKED_UP",
 
-        // Payment & Refund
-        "PAYMENT_SUCCESS",
-        "PAYMENT_FAILED",
+        // Return & Refund events
+        "RETURN_REQUESTED",
+        "RETURN_APPROVED",
+        "RETURN_REJECTED",
+        "RETURN_PICKUP_ASSIGNED",
+        "RETURN_PICKED_UP",
+        "RETURN_RECEIVED",
+        "REFUND_PROCESSING",
+        "REFUND_SUCCESS",
+        "REFUND_FAILED",
         "REFUND_INITIATED",
         "REFUND_COMPLETED",
+
+        // Payment events
+        "PAYMENT_SUCCESS",
+        "PAYMENT_FAILED",
 
         // Vendor & System
         "VENDOR_STOCK_LOW",
@@ -84,6 +95,7 @@ const NotificationSchema = new mongoose.Schema(
         "prescription",
         "delivery",
         "payment",
+        "return",
         "system",
         "vendor",
       ],
@@ -105,7 +117,7 @@ const NotificationSchema = new mongoose.Schema(
     },
     referenceType: {
       type: String,
-      enum: ["Order", "Appointment", "Payment", "Settlement", "Delivery", "Pet", "Product", "User", "Message", "Consultation", "Prescription", "None", null],
+      enum: ["Order", "Return", "Appointment", "Payment", "Settlement", "Delivery", "Pet", "Product", "User", "Message", "Consultation", "Prescription", "None", null],
       default: null,
     },
     metadata: {

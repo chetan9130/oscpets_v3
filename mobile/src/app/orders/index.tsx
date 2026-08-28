@@ -31,6 +31,9 @@ export default function OrdersScreen() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case 'returned':
+      case 'return_successful':
+        return { color: colors.success, bg: '#DCFCE7', label: 'Return Successful', icon: 'return-down-back' as const };
       case 'delivered':
         return { color: colors.success, bg: '#DCFCE7', label: 'Delivered', icon: 'checkmark-circle' as const };
       case 'shipped':

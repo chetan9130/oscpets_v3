@@ -1,475 +1,1082 @@
-# OSCPETS V2 — Fix Render Notification Delivery
+You are working on my existing **OSCPETS v2** project, a pet-care ecosystem with:
 
-The deployed OSCPETS backend on Render currently shows:
+* Backend: Node.js + Express.js + MongoDB + Mongoose
+* Frontend: React + Vite + TypeScript + Tailwind CSS
+* Mobile: Expo + React Native + TypeScript + Expo Router
+* Authentication: JWT + role-based authorization
+* Payments: Razorpay
+* Realtime: Socket.IO
+* Notifications: Firebase FCM + Expo Push + email
+* Media: Cloudinary + Multer
+* Roles: Customer/Pet Parent, Vendor, Admin, Delivery Partner, Agent, Veterinarian
 
-```text
-📱 Registered active push tokens: 0
+## IMPORTANT
 
-⚠️ Email Notification dispatch failed:
-connect ENETUNREACH 2607:f8b0:4004:c17::6c:587
-```
+Do NOT blindly create duplicate architecture.
 
-The application is deployed on a Render Free web service.
+First inspect the existing codebase thoroughly and understand:
 
-Fix the notification architecture without breaking existing functionality.
+1. `backend/models/Order.js`
+2. Product and Vendor models
+3. Existing order controllers/services/routes
+4. Existing payment/Razorpay implementation
+5. Existing Razorpay webhook implementation, if any
+6. Existing notification system
+7. Existing delivery-partner/order-delivery workflow
+8. Existing authentication and role middleware
+9. Frontend order pages/components
+10. Mobile order pages/components
+11. Admin order management
+12. Vendor order management
 
----
+Reuse the existing architecture, naming conventions, middleware, utilities, API patterns, error handling, and notification system wherever possible.
 
-# ISSUE 1 — SMTP ON RENDER FREE
-
-The current Nodemailer configuration attempts:
-
-```text
-smtp.gmail.com:587
-```
-
-Render Free blocks outbound SMTP traffic on ports:
-
-```text
-25
-465
-587
-```
-
-Do NOT attempt to solve this by repeatedly changing Gmail SMTP settings.
-
-Do NOT disable TLS.
-
-Do NOT disable certificate validation.
-
-Do NOT hard-code an IPv4 address.
-
-Instead, make the email system support an HTTPS-based transactional email provider.
+Do not rewrite working functionality.
 
 ---
 
-# 1. EMAIL PROVIDER ABSTRACTION
+# FEATURE: RETURN ORDER + REFUND SYSTEM
 
-Refactor the existing email notification service so that the notification system has an abstraction such as:
+Implement a complete production-ready **Return & Refund Management System** for OSCPETS.
 
-```text
-email.service
-    │
-    ├── SMTP transport
-    │
-    └── HTTP/API transport
-```
+The feature must work across:
 
-The notification service should not care which provider is being used.
+* Customer Web
+* Customer Mobile App
+* Vendor Dashboard
+* Admin Dashboard
+* Backend API
+* Delivery workflow
+* Razorpay refund
+* Notifications
+* Database
 
-Example:
+---
+
+# 1. RETURN WORKFLOW
+
+Implement this lifecycle:
+
+DELIVERED
+↓
+RETURN_REQUESTED
+↓
+├── RETURN_REJECTED
+│
+└── RETURN_APPROVED
+↓
+PICKUP_ASSIGNED
+↓
+PICKED_UP
+↓
+RETURN_RECEIVED
+↓
+REFUND_PROCESSING
+↓
+REFUNDED
+
+Also support:
+
+REFUND_FAILED
+
+and cancellation of a return request where appropriate.
+
+Do not allow invalid status transitions.
+
+Create a centralized status-transition validation mechanism instead of allowing arbitrary status changes from APIs.
+
+---
+
+# 2. RETURN MODEL
+
+Create a new model if the existing architecture does not already have an appropriate return model:
+
+`backend/models/Return.js`
+
+Design it to support partial returns and multi-vendor orders.
+
+Suggested structure:
 
 ```js
-await emailService.send({
-  to,
-  subject,
-  html,
-  text,
-});
-```
-
----
-
-# 2. USE EMAIL API ON RENDER
-
-Add support for a transactional email provider that uses HTTPS instead of SMTP.
-
-Prefer a provider with an HTTP API suitable for development/testing.
-
-Make the provider configurable:
-
-```env
-EMAIL_PROVIDER=api
-```
-
-Do not hard-code provider-specific credentials.
-
-Use environment variables.
-
-Example:
-
-```env
-EMAIL_PROVIDER=api
-EMAIL_API_KEY=
-EMAIL_FROM=
-EMAIL_FROM_NAME=OSCPETS
-```
-
-If the chosen provider requires a different variable name, follow its official API requirements.
-
----
-
-# 3. KEEP SMTP FOR LOCAL DEVELOPMENT
-
-Preserve the existing Nodemailer implementation for local development if useful.
-
-Example:
-
-```env
-EMAIL_PROVIDER=smtp
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=
-SMTP_PASS=
-```
-
-But when deployed to Render:
-
-```env
-EMAIL_PROVIDER=api
-```
-
-The production Render service must not attempt Gmail SMTP.
-
----
-
-# 4. ENVIRONMENT-AWARE CONFIGURATION
-
-Local:
-
-```text
-NODE_ENV=development
-EMAIL_PROVIDER=smtp
-```
-
-Render:
-
-```text
-NODE_ENV=production
-EMAIL_PROVIDER=api
-```
-
-Do not automatically assume that every production environment supports SMTP.
-
----
-
-# 5. EMAIL DELIVERY STATUS
-
-The notification system should track:
-
-```text
-emailStatus
-```
-
-with states such as:
-
-```text
-PENDING
-SENT
-FAILED
-SKIPPED
-```
-
-Example:
-
-```json
 {
-  "emailStatus": "SENT"
+  order: ObjectId,
+  user: ObjectId,
+
+  items: [
+    {
+      product: ObjectId,
+      vendor: ObjectId,
+
+      quantity: Number,
+
+      reason: String,
+
+      description: String,
+
+      images: [String],
+
+      refundAmount: Number
+    }
+  ],
+
+  status: String,
+
+  refund: {
+    amount: Number,
+    status: String,
+    razorpayRefundId: String,
+    paymentId: String,
+    processedAt: Date,
+    failureReason: String
+  },
+
+  pickup: {
+    status: String,
+    deliveryPartner: ObjectId,
+    assignedAt: Date,
+    pickedAt: Date,
+    receivedAt: Date
+  },
+
+  requestedAt: Date,
+  approvedAt: Date,
+  rejectedAt: Date,
+  completedAt: Date,
+
+  rejectionReason: String,
+
+  createdAt: Date,
+  updatedAt: Date
 }
 ```
 
-If email fails:
+Adapt the schema to the existing OSCPETS conventions.
+
+Add appropriate indexes.
+
+---
+
+# 3. ORDER MODEL
+
+Inspect the existing `Order.js`.
+
+Do NOT unnecessarily replace the existing order status system.
+
+Add return-related fields only where needed.
+
+Support item-level return tracking because OSCPETS is a multi-vendor marketplace.
+
+For example:
+
+```js
+returnStatus
+returnedQuantity
+returnEligible
+```
+
+or an equivalent structure that fits the existing schema.
+
+The system must support:
+
+Order:
+
+```text
+Order #1001
+
+Vendor A
+ ├── Dog Food → RETURNED
+ └── Dog Toy  → DELIVERED
+
+Vendor B
+ └── Cat Food → DELIVERED
+```
+
+Therefore, do not assume the entire order is returned when only one product is returned.
+
+---
+
+# 4. RETURN ELIGIBILITY
+
+Create a backend function/service such as:
+
+```text
+checkReturnEligibility()
+```
+
+The backend must verify:
+
+* User owns the order
+* Order exists
+* Order status is DELIVERED
+* Product exists in the order
+* Requested quantity does not exceed purchased quantity
+* Product has not already been fully returned
+* No duplicate active return request exists
+* Return window has not expired
+* Product is returnable
+* Return reason is valid
+* Refund amount is calculated server-side
+
+Do NOT trust refund amount, product price, user ID, vendor ID, or order ownership sent from frontend.
+
+All important values must be derived from the database.
+
+Make the return window configurable if the project already has configuration/settings infrastructure.
+
+Default to 7 days only if no existing business rule exists.
+
+---
+
+# 5. RETURN REASONS
+
+Support at least:
+
+```text
+DAMAGED_PRODUCT
+WRONG_PRODUCT
+PRODUCT_NOT_AS_DESCRIBED
+QUALITY_ISSUE
+EXPIRED_PRODUCT
+MISSING_ITEM
+OTHER
+```
+
+Store the reason in the Return document.
+
+Allow an optional customer description.
+
+---
+
+# 6. RETURN IMAGE UPLOAD
+
+Customers should be able to upload evidence photos.
+
+Reuse the existing:
+
+* Multer
+* Cloudinary
+* upload utilities
+* validation
+
+Do not create a second upload architecture.
+
+Validate:
+
+* file type
+* file size
+* maximum number of images
+
+Store only the resulting Cloudinary URLs/public IDs as appropriate for the existing project.
+
+---
+
+# 7. BACKEND API
+
+Inspect existing API conventions and implement equivalent routes.
+
+Expected functionality:
+
+```text
+POST   /api/returns
+GET    /api/returns/my
+GET    /api/returns/:id
+
+PATCH  /api/returns/:id/cancel
+
+GET    /api/admin/returns
+GET    /api/admin/returns/:id
+PATCH  /api/admin/returns/:id/approve
+PATCH  /api/admin/returns/:id/reject
+
+PATCH  /api/admin/returns/:id/assign-pickup
+PATCH  /api/returns/:id/picked-up
+PATCH  /api/returns/:id/received
+
+POST   /api/admin/returns/:id/refund
+```
+
+If the project follows different route naming conventions, follow the existing conventions instead.
+
+Implement:
+
+* authentication
+* role authorization
+* validation
+* proper HTTP status codes
+* consistent API responses
+* error handling
+
+---
+
+# 8. CUSTOMER RETURN API
+
+Customer should be able to submit:
 
 ```json
 {
-  "emailStatus": "FAILED"
+  "orderId": "...",
+  "items": [
+    {
+      "productId": "...",
+      "quantity": 1,
+      "reason": "DAMAGED_PRODUCT",
+      "description": "Product was damaged when received"
+    }
+  ]
 }
 ```
 
-Store an appropriate error message without exposing credentials.
+Images should use the existing upload mechanism.
+
+The backend must calculate:
+
+```text
+refundAmount
+```
+
+Do not accept the refund amount from the frontend.
 
 ---
 
-# 6. EMAIL MUST NOT BREAK BUSINESS OPERATIONS
+# 9. CUSTOMER WEB UI
 
-If:
+Find the existing:
 
-```text
-Order created
-```
+* My Orders
+* Order Details
+* Order History
+* Order tracking
 
-and email fails:
+pages.
 
-```text
-Order = SUCCESS
-Email = FAILED
-```
-
-Do NOT roll back the order.
-
-Same for:
+Add:
 
 ```text
-Payment
-Appointment
-Delivery
-Adoption
-Breeding
-Settlement
+[ Return Item ]
 ```
 
-Notification failures must remain non-fatal.
+only when the item is eligible.
+
+When clicked, show a return form:
+
+```text
+Return Product
+
+Product
+Quantity
+
+Reason
+○ Damaged product
+○ Wrong product
+○ Product not as described
+○ Quality issue
+○ Expired product
+○ Missing item
+○ Other
+
+Description
+[________________________]
+
+Upload Photos
+[ + Add Photos ]
+
+Estimated Refund
+₹XXX
+
+[Submit Return Request]
+```
+
+Add proper loading, validation, success, and error states.
+
+Do not show the return button when:
+
+* order isn't delivered
+* return window expired
+* item already fully returned
+* product is non-returnable
 
 ---
 
-# ISSUE 2 — ZERO PUSH TOKENS
+# 10. CUSTOMER RETURN TRACKING
 
-Current log:
+Add a return section to Order Details.
 
-```text
-📱 Registered active push tokens: 0
-```
-
-for:
+Example:
 
 ```text
-userId:
-6a4613e8944e6cd32c1ced5d
+Return Status
+
+✓ Return Requested
+✓ Return Approved
+✓ Pickup Assigned
+✓ Product Picked Up
+✓ Product Received
+✓ Refund Processing
+✓ Refund Completed
 ```
 
-This means the backend has no active device/browser token for this user.
+Use the existing UI design system.
 
-Do not insert a fake token.
+Do not create an unrelated visual style.
 
-Trace and fix the actual token registration flow.
+Show:
+
+* return ID
+* returned products
+* quantity
+* reason
+* refund amount
+* refund status
+* pickup status
+* timestamps
+* rejection reason where applicable
 
 ---
 
-# 7. MOBILE TOKEN REGISTRATION
+# 11. MOBILE APP
 
-Inspect the existing Expo notification implementation.
+Inspect the existing Expo Router structure.
 
-After login:
+Find existing order screens.
+
+Add return functionality to the mobile application too.
+
+Suggested route:
 
 ```text
-User Login
- ↓
-Request Notification Permission
- ↓
-Get Expo/FCM Push Token
- ↓
-POST /api/notifications/register-device
- ↓
-Backend identifies authenticated user
- ↓
-Store DeviceToken
+mobile/src/app/orders/[id]/return.tsx
 ```
 
-Verify that the mobile application actually calls the registration endpoint.
+Only create this exact route if it matches the existing routing structure.
+
+Implement:
+
+* Return Item button
+* Product selection
+* Quantity selection
+* Reason selection
+* Description
+* Photo upload
+* Refund estimate
+* Submit return
+* Return status tracking
+
+Use existing authentication/API utilities and UI components.
+
+Do not duplicate API clients.
 
 ---
 
-# 8. WEB TOKEN REGISTRATION
+# 12. VENDOR DASHBOARD
 
-Inspect the existing Firebase Web Messaging implementation.
+Inspect the existing Vendor Dashboard and order management.
 
-After web login:
+Add:
 
 ```text
-User Login
- ↓
-Notification Permission
- ↓
-Firebase getToken()
- ↓
-POST /api/notifications/register-device
- ↓
-Backend stores token
+Returns
 ```
 
-Verify:
+Vendor should only see return requests for products belonging to that vendor.
 
-* Firebase web app is configured.
-* VAPID key is configured.
-* Messaging service worker exists.
-* Browser notification permission is granted.
-* Token registration succeeds.
+Vendor should be able to:
+
+* View return request
+* View customer reason
+* View uploaded images
+* View order details
+* Approve/recommend approval if the existing business rules allow
+* Reject with reason if permitted
+* See pickup status
+* See refund status
+
+Do NOT expose returns belonging to other vendors.
+
+If OSCPETS currently centralizes return approval under Admin, keep approval with Admin and make Vendor read-only where appropriate.
+
+Follow the existing authorization model.
 
 ---
 
-# 9. DEVICE TOKEN MODEL
+# 13. ADMIN DASHBOARD
 
-Inspect the existing DeviceToken model.
-
-It should support:
+Add:
 
 ```text
-userId
-token
-platform
-provider
-deviceId
-isActive
-lastUsedAt
-createdAt
-updatedAt
+Admin Dashboard
+ └── Orders
+      └── Returns
 ```
 
-A user may have multiple active devices.
+Create a return-management interface.
 
-Do not overwrite an existing device token unnecessarily.
+Display:
+
+```text
+Return ID
+Order ID
+Customer
+Vendor
+Product
+Amount
+Reason
+Requested Date
+Status
+Actions
+```
+
+Filters:
+
+* Requested
+* Approved
+* Rejected
+* Pickup Assigned
+* Picked Up
+* Received
+* Refund Processing
+* Refunded
+* Refund Failed
+
+Admin detail page should show:
+
+* customer
+* order
+* products
+* quantities
+* prices
+* return reason
+* description
+* uploaded evidence
+* vendor
+* pickup information
+* refund information
+* timeline
+
+Actions should respect valid state transitions.
 
 ---
 
-# 10. REGISTER DEVICE API
+# 14. DELIVERY PARTNER INTEGRATION
 
-Inspect the existing:
+Inspect the existing delivery partner/order assignment system.
+
+Reuse it.
+
+Do not create a separate delivery system.
+
+When a return is approved:
 
 ```text
-POST /api/notifications/register-device
+RETURN_APPROVED
+      ↓
+Pickup assignment
+      ↓
+Delivery Partner
+      ↓
+PICKED_UP
+      ↓
+RETURN_RECEIVED
 ```
 
-If missing, implement it.
+If the existing delivery system cannot support return pickups cleanly, extend it in a backward-compatible way.
 
-The user ID must come from authentication.
-
-Never trust:
-
-```json
-{
-  "userId": "some-other-user"
-}
-```
-
-sent by the client.
-
-The backend should use the authenticated user ID.
+Do not break normal order delivery.
 
 ---
 
-# 11. TOKEN REGISTRATION LOGGING
+# 15. RAZORPAY REFUND
 
-Add safe logs:
+Inspect the current Razorpay implementation.
+
+Reuse existing Razorpay configuration and services.
+
+Refund must be performed by the backend.
+
+Never allow frontend/mobile clients to directly trigger a Razorpay refund.
+
+Before refund:
+
+* verify return status
+* verify order/payment
+* verify refund hasn't already been processed
+* calculate refund amount server-side
+* prevent duplicate refund requests
+
+Store:
 
 ```text
-🔔 Device registration
-👤 User: USER_ID
-📱 Platform: android
-🔑 Provider: expo
-✅ Token registered
+razorpayRefundId
+paymentId
+refundAmount
+refundStatus
+processedAt
+failureReason
 ```
 
-Do not print the complete push token.
+Use the existing Razorpay SDK/service pattern.
+
+If Razorpay refund functionality already exists, reuse it instead of creating duplicate code.
 
 ---
 
-# 12. ORDER / APPOINTMENT NOTIFICATION
+# 16. RAZORPAY WEBHOOK
 
-After fixing token registration, test:
+Inspect the existing webhook implementation.
 
-```text
-APPOINTMENT_BOOKED
-```
+If webhook support exists, integrate refund events into it.
 
-Expected:
+Handle appropriate refund events, such as:
 
 ```text
-🔔 Notification request
-👤 Recipient: USER_ID
-📋 Type: APPOINTMENT_BOOKED
-📱 Registered active push tokens: 1
+refund.processed
+refund.failed
 ```
 
-Then:
+Use the exact event names supported by the currently installed Razorpay SDK/API implementation.
 
-```text
-📱 Push notification sent
-```
+Webhook processing must be idempotent.
 
-and the user's device should receive:
-
-```text
-🩺 Appointment Confirmed
-
-Your appointment with Dr. Ashish Anand for Moti is booked for 8/28/2026 at 13:00.
-```
+Do not mark a refund successful multiple times if the same webhook is received more than once.
 
 ---
 
-# 13. EMAIL TEST
+# 17. REFUND CALCULATION
 
-After switching Render to the HTTP email API:
+Create a centralized refund calculation service.
 
-Create an appointment and verify:
+Example:
 
 ```text
-📧 Email sent successfully
+Product amount
++ applicable refundable charges
+- non-refundable charges
+= refund amount
 ```
 
-Then verify the recipient inbox.
+But DO NOT assume this exact formula.
 
-Do not use SMTP port 587 from the Render Free service.
+Inspect the current OSCPETS order/checkout/payment calculation and preserve the existing financial logic.
+
+The refund should correctly account for:
+
+* item price
+* quantity
+* discounts
+* coupons
+* platform charges
+* shipping
+* taxes
+* vendor commission
+* any other existing order-level financial fields
+
+Do not refund more than the amount actually paid.
+
+Do not use client-provided prices.
 
 ---
 
-# 14. FINAL ARCHITECTURE
+# 18. FINANCE / LEDGER / SETTLEMENTS
 
-The final notification architecture should be:
+OSCPETS already has:
 
-```text
-                    OSCPETS EVENT
-                         │
-                         ▼
-                Notification Service
-                         │
-        ┌────────────────┼────────────────┐
-        ▼                ▼                ▼
-     Firebase         Firebase         Email API
-        │                │                │
-        ▼                ▼                ▼
-     Mobile            Web              Email
-       📱               🌐                📧
-                         │
-                         ▼
-                    MongoDB History
-```
+* CommissionConfig
+* Ledger
+* Settlement
 
-Keep WebSocket support for real-time in-app notifications.
+Inspect how completed orders create financial records.
+
+When a refund happens, correctly account for the reversal/refund in the existing financial system.
+
+Do not simply delete the original ledger transaction.
+
+Create an auditable reversal/refund transaction according to the existing accounting architecture.
+
+Ensure vendor settlement calculations remain correct after refunds.
 
 ---
 
-# 15. TEST ALL CHANNELS
+# 19. NOTIFICATIONS
 
-Test:
+Reuse the existing notification system.
 
-```text
-✓ ORDER_PLACED
-✓ PAYMENT_SUCCESS
-✓ APPOINTMENT_BOOKED
-✓ APPOINTMENT_CONFIRMED
-✓ DELIVERY_ASSIGNED
-✓ ORDER_DELIVERED
-✓ REFUND_COMPLETED
-```
-
-For every event verify:
+Add notification types:
 
 ```text
-✓ MongoDB notification created
-✓ Mobile push where token exists
-✓ Web push where token exists
-✓ Email sent where enabled
-✓ WebSocket update where applicable
+RETURN_REQUESTED
+RETURN_APPROVED
+RETURN_REJECTED
+RETURN_PICKUP_ASSIGNED
+RETURN_PICKED_UP
+RETURN_RECEIVED
+REFUND_PROCESSING
+REFUND_SUCCESS
+REFUND_FAILED
 ```
+
+Notify the appropriate users.
+
+Example:
+
+```text
+🔄 Return Request Approved
+
+Your return request for Order #1024 has been approved.
+Refund Amount: ₹899
+```
+
+Refund success:
+
+```text
+💰 Refund Successful
+
+₹899 has been refunded for Order #1024.
+```
+
+Use existing:
+
+* FCM
+* Expo Push
+* email
+* Socket.IO
+
+where appropriate.
 
 ---
 
-# 16. FINAL REPORT
+# 20. REALTIME UPDATES
 
-Report:
+Inspect the existing Socket.IO events.
 
-1. Root cause of Render email failure.
-2. Email API provider selected.
-3. Files changed.
-4. New environment variables.
-5. How local SMTP still works, if retained.
-6. Why push token count was zero.
-7. How mobile token registration was fixed.
-8. How web token registration was fixed.
-9. Tests performed.
-10. Exact Render environment variables that need to be configured.
+If order status updates are already realtime, integrate return updates into the same architecture.
 
-Never expose API keys, SMTP passwords, Firebase private keys, or push tokens.
+For example:
 
-Do not claim email or push is working until an actual delivery test succeeds.
+```text
+return:requested
+return:approved
+return:picked_up
+return:received
+return:refund_processing
+return:refunded
+```
+
+Do not create unnecessary duplicate socket connections.
+
+---
+
+# 21. SECURITY
+
+Implement strong authorization.
+
+Customer:
+
+* Can create returns only for their own orders
+* Can view only their own returns
+* Cannot approve/reject returns
+* Cannot modify refund amount
+* Cannot trigger refunds
+
+Vendor:
+
+* Can access only returns associated with their products/orders
+
+Delivery Partner:
+
+* Can access only assigned return pickups
+
+Admin:
+
+* Can manage all returns
+
+Validate every permission server-side.
+
+Never rely on frontend role checks for security.
+
+---
+
+# 22. DATABASE CONSISTENCY
+
+Use MongoDB transactions where appropriate, especially when multiple documents must change atomically.
+
+Avoid:
+
+```text
+Return created successfully
+but Order wasn't updated
+```
+
+or:
+
+```text
+Refund created
+but return status wasn't updated
+```
+
+Handle partial failures properly.
+
+Do not create duplicate returns or duplicate refunds.
+
+---
+
+# 23. AUDIT TIMELINE
+
+Add a return timeline/history if the existing project has an audit/event pattern.
+
+Example:
+
+```text
+28 Aug 10:30
+Return requested by customer
+
+28 Aug 11:15
+Return approved by admin
+
+29 Aug 09:00
+Pickup assigned
+
+29 Aug 15:20
+Product picked up
+
+30 Aug 12:10
+Product received
+
+30 Aug 12:30
+Refund processing
+
+30 Aug 12:31
+Refund completed
+```
+
+Store actor and timestamp where practical.
+
+---
+
+# 24. VALIDATION
+
+Implement backend validation for:
+
+* orderId
+* productId
+* quantity
+* reason
+* description
+* images
+* return status
+* refund amount
+
+Use the validation library/pattern already used by OSCPETS.
+
+---
+
+# 25. ERROR HANDLING
+
+Handle cases such as:
+
+```text
+Order not found
+Return not found
+Unauthorized access
+Order not delivered
+Return window expired
+Product not in order
+Quantity exceeds purchased quantity
+Product already returned
+Duplicate return request
+Invalid status transition
+Refund already processed
+Razorpay refund failure
+Webhook duplicate
+Invalid image
+Vendor unauthorized
+Delivery partner unauthorized
+```
+
+Return clear user-friendly error messages.
+
+---
+
+# 26. TESTING
+
+After implementation, test the complete flow.
+
+At minimum test:
+
+### Customer
+
+1. Delivered order → return button visible
+2. Non-delivered order → return unavailable
+3. Expired return window → return unavailable
+4. Submit valid return
+5. Duplicate return blocked
+6. Invalid quantity blocked
+7. Unauthorized order blocked
+
+### Admin
+
+8. View return
+9. Approve return
+10. Reject return
+11. Invalid status transition blocked
+12. Assign pickup
+
+### Delivery
+
+13. Pickup assigned
+14. Mark picked up
+15. Mark received
+
+### Refund
+
+16. Refund initiated
+17. Razorpay refund ID stored
+18. Successful refund updates return
+19. Failed refund updates return
+20. Duplicate refund prevented
+
+### Vendor
+
+21. Vendor can see own product returns
+22. Vendor cannot see another vendor's returns
+
+### Notifications
+
+23. Return request notification
+24. Approval notification
+25. Rejection notification
+26. Refund notification
+
+---
+
+# 27. DO NOT BREAK EXISTING FEATURES
+
+Before modifying anything, understand the current implementation.
+
+Existing functionality that MUST continue working:
+
+* Normal order placement
+* Cart
+* Checkout
+* Razorpay payment
+* Payment verification
+* Order tracking
+* Vendor orders
+* Delivery assignment
+* Settlements
+* Ledger
+* Notifications
+* Socket.IO
+* Authentication
+* Mobile orders
+* Admin orders
+
+Do not perform broad refactors unless absolutely necessary.
+
+---
+
+# 28. IMPLEMENTATION PROCESS
+
+Follow this sequence:
+
+### Step 1
+
+Inspect the entire relevant existing architecture.
+
+### Step 2
+
+Create a short implementation plan based on the actual codebase.
+
+### Step 3
+
+Implement backend models/services/controllers/routes.
+
+### Step 4
+
+Implement return eligibility and status transitions.
+
+### Step 5
+
+Integrate Razorpay refunds.
+
+### Step 6
+
+Integrate finance/ledger/settlement handling.
+
+### Step 7
+
+Integrate notifications and Socket.IO.
+
+### Step 8
+
+Implement customer web UI.
+
+### Step 9
+
+Implement mobile UI.
+
+### Step 10
+
+Implement vendor return management.
+
+### Step 11
+
+Implement admin return management.
+
+### Step 12
+
+Run lint/type checks/tests.
+
+### Step 13
+
+Fix all errors.
+
+### Step 14
+
+Review the entire implementation for security and duplicate logic.
+
+---
+
+# 29. IMPORTANT CODING RULES
+
+* TypeScript frontend/mobile code must remain properly typed.
+* Follow existing project formatting.
+* Reuse existing components.
+* Reuse existing API client.
+* Reuse existing authentication.
+* Reuse existing upload service.
+* Reuse existing notification service.
+* Reuse existing Razorpay service.
+* Reuse existing Socket.IO architecture.
+* Reuse existing delivery architecture.
+* Do not hardcode secrets.
+* Do not expose Razorpay secret keys to frontend/mobile.
+* Do not trust client-side financial values.
+* Do not remove existing functionality.
+* Do not silently change existing order statuses.
+* Do not create duplicate models/services when an existing equivalent exists.
+
+---
+
+# 30. FINAL OUTPUT
+
+After implementation, provide me with:
+
+1. Files created
+2. Files modified
+3. Database/model changes
+4. New API endpoints
+5. New frontend pages/components
+6. New mobile pages/components
+7. Razorpay refund changes
+8. Notification changes
+9. Delivery changes
+10. Finance/ledger changes
+11. Environment variables required
+12. Commands to run
+13. Tests performed
+14. Any remaining issues or manual configuration required
+
+Most importantly:
+
+**Inspect first, then implement. Do not guess the existing architecture.**
+
+Build this as a production-ready feature integrated into the existing OSCPETS v2 system, not as a standalone demo.

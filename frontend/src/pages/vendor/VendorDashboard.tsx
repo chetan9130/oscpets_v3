@@ -22,11 +22,13 @@ import { API_URL as API_BASE, formatImageUrl } from "@/lib/utils";
 const VendorDashboard: React.FC = () => {
   const { toast } = useToast();
   const [vendor, setVendor] = useState<any>(null);
-  const [activeSubTab, setActiveSubTab] = useState<"products" | "orders" | "financials">("products");
+  const [activeSubTab, setActiveSubTab] = useState<"products" | "orders" | "returns" | "financials">("products");
 
   // State lists
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [vendorReturns, setVendorReturns] = useState<any[]>([]);
+  const [selectedReturnImage, setSelectedReturnImage] = useState<string | null>(null);
   const [stats, setStats] = useState({
     totalProducts: 0,
     totalOrders: 0,
@@ -81,6 +83,12 @@ const VendorDashboard: React.FC = () => {
       // Load orders
       const ordersRes = await axios.get(`/orders/vendor/${vendor._id}`);
       setOrders(ordersRes.data);
+
+      // Load returns for this vendor
+      const returnsRes = await axios.get(`/returns/vendor/${vendor._id}`).catch(() => ({ data: { returns: [] } }));
+      if (returnsRes.data?.returns) {
+        setVendorReturns(returnsRes.data.returns);
+      }
 
       // Load Financial Ledger & Balance
       const balanceRes = await axios.get(`/payments/balance/vendor/${vendor._id}`).catch(() => ({ data: { balance: {} } }));
@@ -318,6 +326,16 @@ const VendorDashboard: React.FC = () => {
             Incoming Orders ({orders.length})
           </button>
           <button
+            onClick={() => setActiveSubTab("returns")}
+            className={`pb-3 font-bold text-sm transition-all border-b-2 ${
+              activeSubTab === "returns"
+                ? "border-osc-blue text-osc-blue"
+                : "border-transparent text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            Return Requests ({vendorReturns.length})
+          </button>
+          <button
             onClick={() => setActiveSubTab("financials")}
             className={`pb-3 font-bold text-sm transition-all border-b-2 ${
               activeSubTab === "financials"
@@ -503,6 +521,156 @@ const VendorDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+
+        {/* RETURNS SUBTAB */}
+        {activeSubTab === "returns" && (
+          <div className="glass-card p-6 md:p-8 border border-white/40 dark:border-gray-700/20 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 dark:border-gray-800 pb-4">
+              <div>
+                <h2 className="text-xl font-bold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+                  <RefreshCw className="text-amber-500" size={20} /> Product Return Requests
+                </h2>
+                <p className="text-xs text-gray-400 mt-1">
+                  Customer return requests, uploaded evidence photos, pickup statuses, and refund calculations for your items.
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 dark:border-gray-800 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                    <th className="pb-3">Return ID / Order</th>
+                    <th className="pb-3">Customer</th>
+                    <th className="pb-3">Returned Product(s)</th>
+                    <th className="pb-3">Reason / Note</th>
+                    <th className="pb-3">Evidence</th>
+                    <th className="pb-3">Refund Amount</th>
+                    <th className="pb-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+                  {vendorReturns.map((ret: any) => (
+                    <tr key={ret._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                      <td className="py-3.5">
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200 block text-[11px]">
+                          #{ret._id.slice(-8).toUpperCase()}
+                        </span>
+                        <span className="text-[10px] text-gray-400">
+                          Order #{ret.orderNumber || (ret.orderId?._id ? ret.orderId._id.slice(-6) : "—")}
+                        </span>
+                        <span className="text-[10px] text-gray-400 block">
+                          {new Date(ret.createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5">
+                        <p className="font-bold text-slate-800 dark:text-slate-200">{ret.customer?.name || "Customer"}</p>
+                        <p className="text-gray-400 text-[11px]">{ret.customer?.phone || "—"}</p>
+                      </td>
+
+                      <td className="py-3.5 space-y-1">
+                        {ret.items?.map((item: any, idx: number) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">{item.name}</span>
+                            <span className="text-gray-400 font-mono text-[10px]">x{item.quantity}</span>
+                          </div>
+                        ))}
+                      </td>
+
+                      <td className="py-3.5 max-w-xs">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400">
+                          {(ret.items?.[0]?.reason || "OTHER").replace(/_/g, " ")}
+                        </span>
+                        {ret.items?.[0]?.description && (
+                          <p className="text-gray-500 text-[11px] mt-1 line-clamp-2 italic">
+                            "{ret.items[0].description}"
+                          </p>
+                        )}
+                        {ret.rejectionReason && (
+                          <p className="text-red-500 text-[10px] mt-1 font-semibold">
+                            Rejected: {ret.rejectionReason}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="py-3.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {ret.items?.flatMap((i: any) => i.images || []).map((imgUrl: string, imgIdx: number) => (
+                            <img
+                              key={imgIdx}
+                              src={imgUrl}
+                              alt="Evidence"
+                              onClick={() => setSelectedReturnImage(imgUrl)}
+                              className="w-9 h-9 object-cover rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:opacity-80 transition-opacity"
+                            />
+                          ))}
+                          {(!ret.items || !ret.items.some((i: any) => i.images && i.images.length > 0)) && (
+                            <span className="text-gray-400 text-[11px] italic">No photos</span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 font-bold font-sora text-sm text-osc-blue">
+                        ₹{ret.totalRefundAmount?.toLocaleString() || 0}
+                      </td>
+
+                      <td className="py-3.5 text-right">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase inline-block border ${
+                            ret.status === "REFUNDED"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : ret.status === "RETURN_REJECTED"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : ret.status === "RETURN_APPROVED"
+                              ? "bg-blue-50 text-blue-700 border-blue-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                        >
+                          {ret.status.replace(/_/g, " ")}
+                        </span>
+                        {ret.pickup?.deliveryPartner && (
+                          <span className="block text-[10px] text-gray-400 mt-1">
+                            Pickup: {ret.pickup.deliveryPartner.name}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {vendorReturns.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-12 text-center text-gray-400 font-semibold">
+                        No return requests found for your store products.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Photo Modal */}
+            {selectedReturnImage && (
+              <div
+                onClick={() => setSelectedReturnImage(null)}
+                className="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4"
+              >
+                <div className="relative max-w-xl max-h-[85vh] bg-white rounded-2xl overflow-hidden shadow-2xl p-2">
+                  <img
+                    src={selectedReturnImage}
+                    alt="Evidence Preview"
+                    className="max-h-[75vh] w-auto mx-auto object-contain rounded-xl"
+                  />
+                  <button
+                    onClick={() => setSelectedReturnImage(null)}
+                    className="absolute top-4 right-4 bg-slate-900/70 text-white rounded-full p-2 hover:bg-slate-900"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

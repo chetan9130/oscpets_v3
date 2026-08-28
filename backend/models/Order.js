@@ -41,6 +41,16 @@ const OrderSchema = new mongoose.Schema(
           type: String,
           default: "Pet Product",
         },
+        returnStatus: {
+          type: String,
+          enum: ["none", "requested", "approved", "rejected", "returned"],
+          default: "none",
+        },
+        returnedQty: {
+          type: Number,
+          default: 0,
+          min: 0,
+        },
       },
     ],
 
@@ -86,6 +96,7 @@ const OrderSchema = new mongoose.Schema(
         "delivered",
         "cancelled",
         "returned",
+        "return_successful",
       ],
       default: "confirmed",
     },

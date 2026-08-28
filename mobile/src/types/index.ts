@@ -75,11 +75,72 @@ export interface CartItem {
 
 export interface OrderItem {
   productId?: string;
+  _id?: string;
   name: string;
   price: number;
   qty: number;
   image?: string;
   category?: string;
+  returnStatus?: 'none' | 'requested' | 'approved' | 'rejected' | 'returned';
+  returnedQty?: number;
+}
+
+export type ReturnStatus =
+  | 'RETURN_REQUESTED'
+  | 'RETURN_APPROVED'
+  | 'RETURN_REJECTED'
+  | 'PICKUP_ASSIGNED'
+  | 'PICKED_UP'
+  | 'RETURN_RECEIVED'
+  | 'REFUND_PROCESSING'
+  | 'REFUNDED'
+  | 'REFUND_FAILED'
+  | 'CANCELLED';
+
+export interface ReturnItem {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  reason: string;
+  description?: string;
+  images?: string[];
+  refundAmount: number;
+}
+
+export interface ReturnRecord {
+  _id: string;
+  orderId: string | Order;
+  orderNumber: string;
+  userId: string;
+  vendorId: any;
+  items: ReturnItem[];
+  totalRefundAmount: number;
+  status: ReturnStatus;
+  rejectionReason?: string;
+  cancelReason?: string;
+  pickup?: {
+    status: string;
+    deliveryPartner?: { name: string; phone?: string };
+    assignedAt?: string;
+    pickedAt?: string;
+    receivedAt?: string;
+  };
+  refund?: {
+    amount: number;
+    status: string;
+    razorpayRefundId?: string;
+    processedAt?: string;
+    failureReason?: string;
+  };
+  timeline?: {
+    status: string;
+    message: string;
+    actorRole?: string;
+    timestamp: string;
+  }[];
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Order {
@@ -104,7 +165,8 @@ export interface Order {
     | 'out_for_delivery'
     | 'delivered'
     | 'cancelled'
-    | 'returned';
+    | 'returned'
+    | 'return_successful';
   paymentMethod?: 'cod' | 'card' | 'upi' | 'netbanking' | 'wallet' | string;
   paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded' | string;
   trackingNumber?: string;

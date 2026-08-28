@@ -20,7 +20,11 @@ import {
   Truck,
   IndianRupee,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  RotateCcw,
+  CheckCircle2,
+  XCircle,
+  Package,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -37,13 +41,21 @@ interface Stats {
 
 const AdminDashboard: React.FC = () => {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<"overview" | "vets" | "agents" | "vendors" | "delivery" | "financials">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "vets" | "agents" | "vendors" | "delivery" | "financials" | "returns">("overview");
 
   // State Lists
   const [vets, setVets] = useState<any[]>([]);
   const [agents, setAgents] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
   const [deliveryPartners, setDeliveryPartners] = useState<any[]>([]);
+  const [adminReturns, setAdminReturns] = useState<any[]>([]);
+  const [returnStatusFilter, setReturnStatusFilter] = useState<string>("ALL");
+  const [returnSearch, setReturnSearch] = useState<string>("");
+  const [selectedReturnDetail, setSelectedReturnDetail] = useState<any | null>(null);
+  const [rejectionReasonInput, setRejectionReasonInput] = useState<string>("");
+  const [selectedDeliveryPartnerForPickup, setSelectedDeliveryPartnerForPickup] = useState<string>("");
+  const [processingReturnAction, setProcessingReturnAction] = useState<boolean>(false);
+
   const [stats, setStats] = useState<Stats>({
     vetsCount: 0,
     agentsCount: 0,
@@ -106,6 +118,12 @@ const AdminDashboard: React.FC = () => {
       const dpRes = await axios.get("/delivery-partners");
       setDeliveryPartners(dpRes.data);
 
+      // Load Returns
+      const returnsRes = await axios.get("/admin/returns").catch(() => ({ data: { returns: [] } }));
+      if (returnsRes.data?.returns) {
+        setAdminReturns(returnsRes.data.returns);
+      }
+
       // Load Financials
       const finRes = await axios.get("/admin/financial-overview").catch(() => ({ data: { overview: {} } }));
       if (finRes.data?.overview) {
@@ -129,6 +147,90 @@ const AdminDashboard: React.FC = () => {
   useEffect(() => {
     loadDashboardData();
   }, []);
+
+  // Return Action Handlers
+  const handleApproveReturn = async (returnId: string) => {
+    try {
+      setProcessingReturnAction(true);
+      await axios.patch(`/admin/returns/${returnId}/approve`);
+      toast({ title: "✅ Return Request Approved!" });
+      loadDashboardData();
+      if (selectedReturnDetail?._id === returnId) {
+        const updated = await axios.get(`/returns/${returnId}`);
+        setSelectedReturnDetail(updated.data.return);
+      }
+    } catch (err: any) {
+      toast({ title: err.response?.data?.error || "Failed to approve return", variant: "destructive" });
+    } finally {
+      setProcessingReturnAction(false);
+    }
+  };
+
+  const handleRejectReturn = async (returnId: string) => {
+    if (!rejectionReasonInput.trim()) {
+      alert("Please provide a rejection reason.");
+      return;
+    }
+    try {
+      setProcessingReturnAction(true);
+      await axios.patch(`/admin/returns/${returnId}/reject`, {
+        rejectionReason: rejectionReasonInput.trim(),
+      });
+      toast({ title: "Return Request Rejected" });
+      setRejectionReasonInput("");
+      loadDashboardData();
+      if (selectedReturnDetail?._id === returnId) {
+        const updated = await axios.get(`/returns/${returnId}`);
+        setSelectedReturnDetail(updated.data.return);
+      }
+    } catch (err: any) {
+      toast({ title: err.response?.data?.error || "Failed to reject return", variant: "destructive" });
+    } finally {
+      setProcessingReturnAction(false);
+    }
+  };
+
+  const handleAssignPickup = async (returnId: string) => {
+    if (!selectedDeliveryPartnerForPickup) {
+      alert("Please select a delivery partner.");
+      return;
+    }
+    try {
+      setProcessingReturnAction(true);
+      await axios.patch(`/admin/returns/${returnId}/assign-pickup`, {
+        deliveryPartnerId: selectedDeliveryPartnerForPickup,
+      });
+      toast({ title: "🚚 Pickup Assigned to Delivery Partner!" });
+      setSelectedDeliveryPartnerForPickup("");
+      loadDashboardData();
+      if (selectedReturnDetail?._id === returnId) {
+        const updated = await axios.get(`/returns/${returnId}`);
+        setSelectedReturnDetail(updated.data.return);
+      }
+    } catch (err: any) {
+      toast({ title: err.response?.data?.error || "Failed to assign pickup", variant: "destructive" });
+    } finally {
+      setProcessingReturnAction(false);
+    }
+  };
+
+  const handleProcessReturnRefund = async (returnId: string) => {
+    if (!confirm("Are you sure you want to process the Razorpay refund and adjust vendor ledger?")) return;
+    try {
+      setProcessingReturnAction(true);
+      await axios.post(`/admin/returns/${returnId}/refund`);
+      toast({ title: "💰 Refund Processed & Vendor Ledger Adjusted Successfully!" });
+      loadDashboardData();
+      if (selectedReturnDetail?._id === returnId) {
+        const updated = await axios.get(`/returns/${returnId}`);
+        setSelectedReturnDetail(updated.data.return);
+      }
+    } catch (err: any) {
+      toast({ title: err.response?.data?.error || "Failed to process refund", variant: "destructive" });
+    } finally {
+      setProcessingReturnAction(false);
+    }
+  };
 
   // Handle Vet Actions
   const handleAddVet = async (e: React.FormEvent) => {
@@ -405,6 +507,17 @@ const AdminDashboard: React.FC = () => {
               }`}
             >
               <Truck size={20} /> Delivery
+            </button>
+
+            <button
+              onClick={() => setActiveTab("returns")}
+              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
+                activeTab === "returns"
+                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
+                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
+              }`}
+            >
+              <RotateCcw size={20} /> Returns & Refunds ({adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length})
             </button>
 
             <button
@@ -1191,10 +1304,10 @@ const AdminDashboard: React.FC = () => {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Gross Revenue</p>
                   <p className="text-2xl font-extrabold text-osc-slate dark:text-white mt-1">
-                    ₹{financialOverview.totalGrossRevenue.toLocaleString()}
+                    ₹{(financialOverview?.totalGrossRevenue ?? 0).toLocaleString()}
                   </p>
                   <p className="text-xs text-green-600 font-semibold mt-1">
-                    {financialOverview.paidTransactionsCount} paid transactions
+                    {financialOverview?.paidTransactionsCount ?? 0} paid transactions
                   </p>
                 </div>
                 <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center font-bold text-xl">
@@ -1206,7 +1319,7 @@ const AdminDashboard: React.FC = () => {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Platform Commission</p>
                   <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1">
-                    ₹{financialOverview.totalPlatformCommission.toLocaleString()}
+                    ₹{(financialOverview?.totalPlatformCommission ?? 0).toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Direct platform retained fee</p>
                 </div>
@@ -1219,7 +1332,7 @@ const AdminDashboard: React.FC = () => {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Provider Earnings</p>
                   <p className="text-2xl font-extrabold text-green-600 dark:text-green-400 mt-1">
-                    ₹{financialOverview.totalProviderEarnings.toLocaleString()}
+                    ₹{(financialOverview?.totalProviderEarnings ?? 0).toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">In vendor/vet ledgers</p>
                 </div>
@@ -1232,7 +1345,7 @@ const AdminDashboard: React.FC = () => {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Refunds & Reversals</p>
                   <p className="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">
-                    ₹{financialOverview.totalRefunded.toLocaleString()}
+                    ₹{(financialOverview?.totalRefunded ?? 0).toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Reversed to customers</p>
                 </div>
@@ -1322,10 +1435,10 @@ const AdminDashboard: React.FC = () => {
                           </span>
                         </td>
                         <td className="p-4 font-extrabold text-sm text-green-600 dark:text-green-400">
-                          ₹{s.netPayableAmount.toLocaleString()}
+                          ₹{(s.netPayableAmount ?? s.amount ?? 0).toLocaleString()}
                         </td>
                         <td className="p-4 text-xs text-gray-500">
-                          {new Date(s.eligibleAt).toLocaleDateString()}
+                          {s.eligibleAt ? new Date(s.eligibleAt).toLocaleDateString() : "—"}
                         </td>
                         <td className="p-4">
                           <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
@@ -1366,6 +1479,430 @@ const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
+          </div>
+        )}
+
+        {/* RETURNS & REFUNDS TAB */}
+        {activeTab === "returns" && (
+          <div className="space-y-6">
+            {/* Header & Quick stats */}
+            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold font-sora text-slate-900 dark:text-white flex items-center gap-2">
+                  <RotateCcw className="text-blue-600" size={22} /> Return & Refund Management
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Inspect customer return requests, assign delivery pickups, and execute automated Razorpay refunds.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="px-3.5 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/60 rounded-xl text-center">
+                  <span className="text-[10px] font-bold text-amber-700 uppercase block">Pending Approval</span>
+                  <span className="text-lg font-black text-amber-800 dark:text-amber-400">
+                    {adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length}
+                  </span>
+                </div>
+
+                <div className="px-3.5 py-2 bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 rounded-xl text-center">
+                  <span className="text-[10px] font-bold text-blue-700 uppercase block">Pickups in Transit</span>
+                  <span className="text-lg font-black text-blue-800 dark:text-blue-400">
+                    {adminReturns.filter((r) => ["PICKUP_ASSIGNED", "PICKED_UP"].includes(r.status)).length}
+                  </span>
+                </div>
+
+                <div className="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 rounded-xl text-center">
+                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">Refunds Issued</span>
+                  <span className="text-lg font-black text-emerald-800 dark:text-emerald-400">
+                    {adminReturns.filter((r) => r.status === "REFUNDED").length}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Filters & Search */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Status Filter Badges */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+                {[
+                  { key: "ALL", label: "All Returns" },
+                  { key: "RETURN_REQUESTED", label: "Requested" },
+                  { key: "RETURN_APPROVED", label: "Approved" },
+                  { key: "PICKUP_ASSIGNED", label: "Pickup Assigned" },
+                  { key: "PICKED_UP", label: "Picked Up" },
+                  { key: "RETURN_RECEIVED", label: "Received" },
+                  { key: "REFUNDED", label: "Refunded" },
+                  { key: "RETURN_REJECTED", label: "Rejected" },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    onClick={() => setReturnStatusFilter(f.key)}
+                    className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors ${
+                      returnStatusFilter === f.key
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Search Bar */}
+              <div className="w-full md:w-64">
+                <input
+                  type="text"
+                  placeholder="Search order or customer..."
+                  value={returnSearch}
+                  onChange={(e) => setReturnSearch(e.target.value)}
+                  className="w-full px-3.5 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                />
+              </div>
+            </div>
+
+            {/* Returns Table */}
+            <div className="glass-card overflow-hidden border border-white/40 dark:border-gray-700/20">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-gray-100 dark:border-gray-800 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 dark:bg-gray-800/50">
+                      <th className="p-4">Return ID / Order</th>
+                      <th className="p-4">Customer</th>
+                      <th className="p-4">Vendor</th>
+                      <th className="p-4">Returned Item(s)</th>
+                      <th className="p-4">Refund Amount</th>
+                      <th className="p-4">Status</th>
+                      <th className="p-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+                    {adminReturns
+                      .filter((r) => {
+                        if (returnStatusFilter !== "ALL" && r.status !== returnStatusFilter) return false;
+                        if (returnSearch) {
+                          const s = returnSearch.toLowerCase();
+                          const matchesOrder = (r.orderNumber || "").toLowerCase().includes(s);
+                          const matchesCust = (r.customer?.name || "").toLowerCase().includes(s);
+                          const matchesPhone = (r.customer?.phone || "").toLowerCase().includes(s);
+                          if (!matchesOrder && !matchesCust && !matchesPhone) return false;
+                        }
+                        return true;
+                      })
+                      .map((ret) => (
+                        <tr key={ret._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                          <td className="p-4">
+                            <span className="font-mono font-bold text-slate-900 dark:text-white block text-[11px]">
+                              #{ret._id.slice(-8).toUpperCase()}
+                            </span>
+                            <span className="text-[10px] text-gray-400">Order #{ret.orderNumber || "—"}</span>
+                            <span className="text-[10px] text-gray-400 block">
+                              {new Date(ret.createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
+                            </span>
+                          </td>
+
+                          <td className="p-4">
+                            <p className="font-bold text-slate-800 dark:text-slate-200">{ret.customer?.name || "Customer"}</p>
+                            <p className="text-gray-400 text-[11px]">{ret.customer?.phone || "—"}</p>
+                          </td>
+
+                          <td className="p-4">
+                            <span className="font-bold text-slate-700 dark:text-slate-300 block">
+                              {ret.vendorId?.shopName || ret.vendorId?.name || "Vendor"}
+                            </span>
+                            <span className="text-[10px] text-gray-400">{ret.vendorId?.email}</span>
+                          </td>
+
+                          <td className="p-4 space-y-1">
+                            {ret.items?.map((item: any, iIdx: number) => (
+                              <div key={iIdx} className="flex items-center gap-2">
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">{item.name}</span>
+                                <span className="text-gray-400 font-mono text-[10px]">x{item.quantity}</span>
+                              </div>
+                            ))}
+                            <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full inline-block font-semibold">
+                              {(ret.items?.[0]?.reason || "OTHER").replace(/_/g, " ")}
+                            </span>
+                          </td>
+
+                          <td className="p-4 font-extrabold font-sora text-sm text-osc-blue">
+                            ₹{ret.totalRefundAmount?.toLocaleString() || 0}
+                          </td>
+
+                          <td className="p-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase inline-block border ${
+                                ret.status === "REFUNDED"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : ret.status === "RETURN_REJECTED"
+                                  ? "bg-red-50 text-red-700 border-red-200"
+                                  : ret.status === "RETURN_APPROVED"
+                                  ? "bg-blue-50 text-blue-700 border-blue-200"
+                                  : ret.status === "RETURN_RECEIVED"
+                                  ? "bg-teal-50 text-teal-700 border-teal-200"
+                                  : "bg-amber-50 text-amber-700 border-amber-200"
+                              }`}
+                            >
+                              {ret.status.replace(/_/g, " ")}
+                            </span>
+                            {ret.pickup?.deliveryPartner && (
+                              <span className="block text-[10px] text-gray-400 mt-1">
+                                Agent: {ret.pickup.deliveryPartner.name}
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="p-4 text-right">
+                            <button
+                              onClick={() => setSelectedReturnDetail(ret)}
+                              className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 rounded-xl font-bold text-xs transition-colors inline-flex items-center gap-1"
+                            >
+                              <Eye size={13} /> Manage
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+
+                    {adminReturns.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-12 text-center text-gray-400 text-sm font-semibold">
+                          No return requests logged on the platform yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* RETURN DETAIL & ACTION MODAL */}
+        {selectedReturnDetail && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl p-6 space-y-6 my-8 max-h-[90vh] overflow-y-auto font-sans">
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <RotateCcw className="text-blue-600" size={20} />
+                    <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">
+                      Return #{selectedReturnDetail._id.slice(-8).toUpperCase()}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    Order Ref: #{selectedReturnDetail.orderNumber} • Submitted on{" "}
+                    {new Date(selectedReturnDetail.createdAt).toLocaleString("en-IN")}
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setSelectedReturnDetail(null)}
+                  className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Status Banner */}
+              <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <span className="text-gray-400 font-bold uppercase text-[10px] block">Current Status</span>
+                  <span className="font-extrabold text-sm text-slate-900 dark:text-white capitalize">
+                    {selectedReturnDetail.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-400 font-bold uppercase text-[10px] block">Refund Payable</span>
+                  <span className="text-base font-extrabold font-sora text-emerald-600">
+                    ₹{selectedReturnDetail.totalRefundAmount}
+                  </span>
+                </div>
+              </div>
+
+              {/* Customer & Vendor Details */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="p-4 bg-gray-50/70 dark:bg-gray-750/50 rounded-2xl border border-gray-100 dark:border-gray-700 space-y-1">
+                  <span className="font-bold text-gray-400 uppercase text-[10px] block">Customer Details</span>
+                  <p className="font-bold text-slate-800 dark:text-white">{selectedReturnDetail.customer?.name}</p>
+                  <p className="text-gray-500">{selectedReturnDetail.customer?.phone}</p>
+                  <p className="text-gray-500">{selectedReturnDetail.customer?.address}</p>
+                </div>
+
+                <div className="p-4 bg-gray-50/70 dark:bg-gray-750/50 rounded-2xl border border-gray-100 dark:border-gray-700 space-y-1">
+                  <span className="font-bold text-gray-400 uppercase text-[10px] block">Vendor Details</span>
+                  <p className="font-bold text-slate-800 dark:text-white">
+                    {selectedReturnDetail.vendorId?.shopName || selectedReturnDetail.vendorId?.name || "Vendor"}
+                  </p>
+                  <p className="text-gray-500">{selectedReturnDetail.vendorId?.email}</p>
+                  <p className="text-gray-500">{selectedReturnDetail.vendorId?.mobile}</p>
+                </div>
+              </div>
+
+              {/* Items & Evidence Photos */}
+              <div className="space-y-3 text-xs">
+                <span className="font-bold text-gray-400 uppercase text-[10px] block">Returned Items & Reason</span>
+                <div className="divide-y divide-gray-100 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden p-3 bg-white dark:bg-gray-800 space-y-2">
+                  {selectedReturnDetail.items?.map((item: any, idx: number) => (
+                    <div key={idx} className="pt-2 first:pt-0 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900 dark:text-white text-sm">
+                          {item.name} (Qty: {item.quantity})
+                        </span>
+                        <span className="font-extrabold text-blue-600 font-sora">₹{item.refundAmount}</span>
+                      </div>
+                      <p className="text-amber-700 dark:text-amber-400 font-semibold text-[11px]">
+                        Reason: {item.reason.replace(/_/g, " ")}
+                      </p>
+                      {item.description && (
+                        <p className="text-gray-500 italic bg-gray-50 dark:bg-gray-700 p-2 rounded-lg">
+                          "{item.description}"
+                        </p>
+                      )}
+
+                      {/* Photo evidence */}
+                      {item.images && item.images.length > 0 && (
+                        <div className="flex items-center gap-2 pt-1 flex-wrap">
+                          {item.images.map((img: string, i: number) => (
+                            <a key={i} href={img} target="_blank" rel="noreferrer">
+                              <img
+                                src={img}
+                                alt={`Evidence ${i + 1}`}
+                                className="w-16 h-16 object-cover rounded-xl border border-gray-200 dark:border-gray-700 hover:opacity-90"
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Audit Timeline */}
+              {selectedReturnDetail.timeline && selectedReturnDetail.timeline.length > 0 && (
+                <div className="space-y-2 text-xs">
+                  <span className="font-bold text-gray-400 uppercase text-[10px] block">Audit Trail & Timeline</span>
+                  <div className="p-3 bg-gray-50 dark:bg-gray-750 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-2">
+                    {selectedReturnDetail.timeline.map((event: any, eIdx: number) => (
+                      <div key={eIdx} className="flex items-start justify-between text-[11px]">
+                        <div>
+                          <span className="font-bold text-slate-800 dark:text-white block">{event.message}</span>
+                          <span className="text-gray-400 capitalize text-[10px]">Actor: {event.actorRole || "System"}</span>
+                        </div>
+                        <span className="text-gray-400 font-mono text-[10px]">
+                          {new Date(event.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Action Controls based on Status */}
+              <div className="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-4">
+                {/* 1. If RETURN_REQUESTED: Show Approve / Reject */}
+                {selectedReturnDetail.status === "RETURN_REQUESTED" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => handleApproveReturn(selectedReturnDetail._id)}
+                        disabled={processingReturnAction}
+                        className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <CheckCircle2 size={16} /> Approve Return Request
+                      </button>
+                    </div>
+
+                    <div className="pt-2 flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Rejection reason if declining..."
+                        value={rejectionReasonInput}
+                        onChange={(e) => setRejectionReasonInput(e.target.value)}
+                        className="flex-1 px-3.5 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl outline-none"
+                      />
+                      <button
+                        onClick={() => handleRejectReturn(selectedReturnDetail._id)}
+                        disabled={processingReturnAction}
+                        className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl text-xs transition-colors"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. If RETURN_APPROVED: Show Assign Delivery Partner */}
+                {selectedReturnDetail.status === "RETURN_APPROVED" && (
+                  <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-3">
+                    <span className="font-bold text-blue-900 text-xs flex items-center gap-1.5">
+                      <Truck size={15} /> Assign Pickup to Delivery Partner
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <select
+                        value={selectedDeliveryPartnerForPickup}
+                        onChange={(e) => setSelectedDeliveryPartnerForPickup(e.target.value)}
+                        className="flex-1 px-3 py-2 text-xs border border-blue-200 rounded-xl font-bold bg-white text-slate-800"
+                      >
+                        <option value="">-- Choose Delivery Partner --</option>
+                        {deliveryPartners
+                          .filter((dp) => dp.status === "active")
+                          .map((dp) => (
+                            <option key={dp._id} value={dp._id}>
+                              {dp.name} ({dp.phone || dp.email})
+                            </option>
+                          ))}
+                      </select>
+
+                      <button
+                        onClick={() => handleAssignPickup(selectedReturnDetail._id)}
+                        disabled={processingReturnAction}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors"
+                      >
+                        Assign Pickup
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. If RETURN_RECEIVED or REFUND_FAILED or Direct Refund: Show Process Razorpay Refund */}
+                {["RETURN_RECEIVED", "REFUND_FAILED", "RETURN_APPROVED"].includes(selectedReturnDetail.status) && (
+                  <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between gap-4">
+                    <div>
+                      <span className="font-bold text-emerald-900 text-xs block">
+                        Ready for Refund & Ledger Settlement
+                      </span>
+                      <span className="text-[11px] text-emerald-700">
+                        Will credit customer source account (₹{selectedReturnDetail.totalRefundAmount}) and record vendor ledger debit.
+                      </span>
+                    </div>
+
+                    <button
+                      onClick={() => handleProcessReturnRefund(selectedReturnDetail._id)}
+                      disabled={processingReturnAction}
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm flex items-center gap-1.5 shrink-0"
+                    >
+                      <IndianRupee size={15} /> Process Razorpay Refund
+                    </button>
+                  </div>
+                )}
+
+                {/* 4. If REFUNDED: Summary badge */}
+                {selectedReturnDetail.status === "REFUNDED" && (
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
+                    <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <CheckCircle2 size={16} className="text-emerald-600" />
+                      Refund of ₹{selectedReturnDetail.totalRefundAmount} completed successfully.
+                    </span>
+                    {selectedReturnDetail.refund?.razorpayRefundId && (
+                      <span className="font-mono text-[11px] text-emerald-700">
+                        Refund ID: {selectedReturnDetail.refund.razorpayRefundId}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
