@@ -25,8 +25,23 @@ import {
   CheckCircle2,
   XCircle,
   Package,
+  Search,
+  Filter,
+  RefreshCw,
+  Sparkles,
+  ChevronRight,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  ArrowUpRight,
+  ExternalLink,
+  Ban,
+  Download,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+import { motion, AnimatePresence } from "framer-motion";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -41,7 +56,9 @@ interface Stats {
 
 const AdminDashboard: React.FC = () => {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<"overview" | "vets" | "agents" | "vendors" | "delivery" | "financials" | "returns">("overview");
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "vets" | "agents" | "vendors" | "delivery" | "financials" | "returns"
+  >("overview");
 
   // State Lists
   const [vets, setVets] = useState<any[]>([]);
@@ -51,6 +68,7 @@ const AdminDashboard: React.FC = () => {
   const [adminReturns, setAdminReturns] = useState<any[]>([]);
   const [returnStatusFilter, setReturnStatusFilter] = useState<string>("ALL");
   const [returnSearch, setReturnSearch] = useState<string>("");
+  const [tableSearch, setTableSearch] = useState<string>("");
   const [selectedReturnDetail, setSelectedReturnDetail] = useState<any | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState<string>("");
   const [selectedDeliveryPartnerForPickup, setSelectedDeliveryPartnerForPickup] = useState<string>("");
@@ -62,7 +80,7 @@ const AdminDashboard: React.FC = () => {
     vendorsCount: 0,
     petsCount: 0,
     ordersCount: 0,
-    totalRevenue: 0
+    totalRevenue: 0,
   });
 
   // Financials & Settlements State
@@ -88,7 +106,7 @@ const AdminDashboard: React.FC = () => {
   // Form Field States
   const [vetForm, setVetForm] = useState({ name: "", email: "", mobile: "", experience: "" });
   const [vetPhotos, setVetPhotos] = useState<{ idProof?: File; license?: File; photo?: File }>({});
-  
+
   const [agentForm, setAgentForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [agentPhotos, setAgentPhotos] = useState<{ idProof?: File }>({});
 
@@ -99,24 +117,25 @@ const AdminDashboard: React.FC = () => {
 
   // Loading States
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Load Data
   const loadDashboardData = async () => {
     try {
-      const statsRes = await axios.get("/admin/stats");
-      setStats(statsRes.data);
+      setRefreshing(true);
+      const [statsRes, vetsRes, agentsRes, vendorsRes, dpRes] = await Promise.all([
+        axios.get("/admin/stats").catch(() => ({ data: {} })),
+        axios.get("/vets").catch(() => ({ data: [] })),
+        axios.get("/agents").catch(() => ({ data: [] })),
+        axios.get("/vendors").catch(() => ({ data: [] })),
+        axios.get("/delivery-partners").catch(() => ({ data: [] })),
+      ]);
 
-      const vetsRes = await axios.get("/vets");
-      setVets(vetsRes.data);
-
-      const agentsRes = await axios.get("/agents");
-      setAgents(agentsRes.data);
-
-      const vendorsRes = await axios.get("/vendors");
-      setVendors(vendorsRes.data);
-
-      const dpRes = await axios.get("/delivery-partners");
-      setDeliveryPartners(dpRes.data);
+      if (statsRes.data) setStats((prev) => ({ ...prev, ...statsRes.data }));
+      if (Array.isArray(vetsRes.data)) setVets(vetsRes.data);
+      if (Array.isArray(agentsRes.data)) setAgents(agentsRes.data);
+      if (Array.isArray(vendorsRes.data)) setVendors(vendorsRes.data);
+      if (Array.isArray(dpRes.data)) setDeliveryPartners(dpRes.data);
 
       // Load Returns
       const returnsRes = await axios.get("/admin/returns").catch(() => ({ data: { returns: [] } }));
@@ -141,12 +160,17 @@ const AdminDashboard: React.FC = () => {
       }
     } catch (err) {
       console.error("Failed to load admin dashboard data", err);
+    } finally {
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
     loadDashboardData();
   }, []);
+
+  const pendingReturnsCount = adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length;
+  const pendingSettlementsCount = settlements.filter((s) => s.status === "ELIGIBLE" || s.status === "PENDING").length;
 
   // Return Action Handlers
   const handleApproveReturn = async (returnId: string) => {
@@ -435,1093 +459,1181 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
+  // Filter helper for tables
+  const filterList = (list: any[], searchFields: string[]) => {
+    if (!tableSearch) return list;
+    const q = tableSearch.toLowerCase();
+    return list.filter((item) =>
+      searchFields.some((f) => {
+        const val = f.split(".").reduce((o, i) => (o ? o[i] : null), item);
+        return val ? String(val).toLowerCase().includes(q) : false;
+      })
+    );
+  };
+
   return (
-    <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-500/20">
       <Helmet>
-        <title>Admin Dashboard | Management Console | OSCPETS</title>
+        <title>Admin Command Center | OSCPETS Enterprise</title>
       </Helmet>
-      
-      {/* SIDEBAR */}
-      <div className="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 p-6 flex flex-col justify-between">
-        <div>
-          <div className="flex items-center gap-2 mb-8">
-            <img
-              src="/lovable-uploads/oscnew.png"
-              alt="OSCPETS"
-              className="h-9 object-contain"
-            />
-            <span className="text-lg font-bold bg-gradient-to-r from-[#0066FF] to-blue-700 bg-clip-text text-transparent">Admin</span>
+
+      {/* ========================================================= */}
+      {/* SIDEBAR NAVIGATION */}
+      {/* ========================================================= */}
+      <aside className="w-72 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800 p-5 flex flex-col justify-between shrink-0 sticky top-0 h-screen z-30 transition-all">
+        <div className="space-y-6">
+          {/* Brand Header */}
+          <div className="flex items-center justify-between px-2 pt-1">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 p-0.5 shadow-lg shadow-blue-500/20 flex items-center justify-center">
+                <img
+                  src="/lovable-uploads/oscnew.png"
+                  alt="OSCPETS"
+                  className="h-8 w-8 object-contain filter brightness-0 invert"
+                />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-base tracking-tight font-sora text-slate-900 dark:text-white">
+                    OSCPETS
+                  </span>
+                  <span className="px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60">
+                    Admin
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  Command & Control
+                </p>
+              </div>
+            </div>
           </div>
 
-          <nav className="space-y-2">
+          {/* Quick System Health Pill */}
+          <div className="px-3.5 py-2 rounded-xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/50 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Services Active
+              </span>
+            </div>
+            <span className="text-[10px] font-mono text-slate-400">Node :3001</span>
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="space-y-1.5">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+              Main Operations
+            </p>
+
             <button
-              onClick={() => setActiveTab("overview")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
+              onClick={() => {
+                setActiveTab("overview");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === "overview"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
               }`}
             >
-              <LayoutDashboard size={20} /> Dashboard
+              <div className="flex items-center gap-3">
+                <LayoutDashboard size={18} />
+                <span>Overview</span>
+              </div>
+              {activeTab === "overview" && <ChevronRight size={14} className="opacity-80" />}
             </button>
 
             <button
-              onClick={() => setActiveTab("agents")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
-                activeTab === "agents"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
-              }`}
-            >
-              <Users size={20} /> Agents
-            </button>
-
-            <button
-              onClick={() => setActiveTab("vendors")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
-                activeTab === "vendors"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
-              }`}
-            >
-              <Store size={20} /> Vendors
-            </button>
-
-            <button
-              onClick={() => setActiveTab("vets")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
-                activeTab === "vets"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
-              }`}
-            >
-              <Stethoscope size={20} /> Vets
-            </button>
-
-            <button
-              onClick={() => setActiveTab("delivery")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
-                activeTab === "delivery"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
-              }`}
-            >
-              <Truck size={20} /> Delivery
-            </button>
-
-            <button
-              onClick={() => setActiveTab("returns")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
+              onClick={() => {
+                setActiveTab("returns");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === "returns"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
               }`}
             >
-              <RotateCcw size={20} /> Returns & Refunds ({adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length})
+              <div className="flex items-center gap-3">
+                <RotateCcw size={18} />
+                <span>Returns & Refunds</span>
+              </div>
+              {pendingReturnsCount > 0 && (
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-black rounded-full ${
+                    activeTab === "returns"
+                      ? "bg-white text-blue-700"
+                      : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                  }`}
+                >
+                  {pendingReturnsCount}
+                </span>
+              )}
             </button>
 
             <button
-              onClick={() => setActiveTab("financials")}
-              className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl transition-all ${
+              onClick={() => {
+                setActiveTab("financials");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === "financials"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
               }`}
             >
-              <IndianRupee size={20} /> Financials & Settlements
+              <div className="flex items-center gap-3">
+                <IndianRupee size={18} />
+                <span>Financials & Payouts</span>
+              </div>
+              {pendingSettlementsCount > 0 && (
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-black rounded-full ${
+                    activeTab === "financials"
+                      ? "bg-white text-blue-700"
+                      : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                  }`}
+                >
+                  {pendingSettlementsCount}
+                </span>
+              )}
+            </button>
+
+            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 pt-4 mb-2">
+              Partners & Providers
+            </p>
+
+            <button
+              onClick={() => {
+                setActiveTab("vets");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "vets"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Stethoscope size={18} />
+                <span>Veterinarians</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{vets.length}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("vendors");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "vendors"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Store size={18} />
+                <span>Shop Vendors</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{vendors.length}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("agents");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "agents"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Users size={18} />
+                <span>Adoption Agents</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{agents.length}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("delivery");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "delivery"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Truck size={18} />
+                <span>Delivery Fleet</span>
+              </div>
+              <span className="text-[11px] opacity-70 font-mono">{deliveryPartners.length}</span>
             </button>
           </nav>
         </div>
 
-        <button
-          onClick={() => {
-            localStorage.removeItem("admin");
-            window.location.href = "/login";
-          }}
-          className="flex items-center justify-center gap-2 w-full py-2.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/20 dark:hover:bg-red-950/40 text-red-600 rounded-xl transition font-semibold"
-        >
-          Logout
-        </button>
-      </div>
+        {/* Footer Admin Info & Logout */}
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+          <div className="flex items-center gap-3 px-2">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-slate-700 to-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-inner">
+              AD
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold truncate text-slate-800 dark:text-slate-200">
+                Super Administrator
+              </p>
+              <p className="text-[10px] text-slate-400 truncate">admin@oscpets.com</p>
+            </div>
+          </div>
 
+          <button
+            onClick={() => {
+              localStorage.removeItem("admin");
+              window.location.href = "/login";
+            }}
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl transition text-xs font-bold border border-rose-200/60 dark:border-rose-900/30"
+          >
+            <Power size={14} /> Exit Admin Console
+          </button>
+        </div>
+      </aside>
+
+      {/* ========================================================= */}
       {/* MAIN CONTENT AREA */}
-      <div className="flex-grow p-8 overflow-y-auto max-h-screen">
-        
-        {/* TOP BAR */}
-        <div className="flex justify-between items-center mb-8">
+      {/* ========================================================= */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto max-h-screen">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-20 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800 px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold capitalize text-gray-900 dark:text-white">
-              {activeTab} Management
-            </h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">
-              Overview and configuration of OSCPETS platforms, staff, and partners.
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-black font-sora tracking-tight text-slate-900 dark:text-white capitalize">
+                {activeTab === "overview" ? "Dashboard Overview" : `${activeTab} Management`}
+              </h1>
+              <Badge variant="outline" className="text-[10px] font-bold text-blue-600 border-blue-200">
+                LIVE
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              System monitoring, partner authorizations, order flows, and automated payouts.
             </p>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
+            {/* Search within active tab table */}
+            {activeTab !== "overview" && activeTab !== "financials" && (
+              <div className="relative w-64">
+                <Search className="absolute left-3 top-2.5 text-slate-400" size={15} />
+                <input
+                  type="text"
+                  placeholder={`Search ${activeTab}...`}
+                  value={tableSearch}
+                  onChange={(e) => setTableSearch(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition"
+                />
+              </div>
+            )}
+
+            {/* Refresh Button */}
+            <button
+              onClick={loadDashboardData}
+              disabled={refreshing}
+              className="p-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition border border-slate-200/80 dark:border-slate-700 flex items-center justify-center"
+              title="Refresh Dashboard Data"
+            >
+              <RefreshCw size={16} className={refreshing ? "animate-spin text-blue-600" : ""} />
+            </button>
+
+            {/* Tab-Specific Primary Action Buttons */}
             {activeTab === "vets" && (
               <button
                 onClick={() => setShowAddVet(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-500/10 transition"
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
               >
-                <Plus size={18} /> Add Vet
+                <Plus size={16} /> Add Veterinarian
               </button>
             )}
             {activeTab === "agents" && (
               <button
                 onClick={() => setShowAddAgent(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-500/10 transition"
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
               >
-                <Plus size={18} /> Add Agent
+                <Plus size={16} /> Add Adoption Agent
               </button>
             )}
             {activeTab === "vendors" && (
               <button
                 onClick={() => setShowAddVendor(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-500/10 transition"
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
               >
-                <Plus size={18} /> Add Vendor
+                <Plus size={16} /> Add Shop Vendor
               </button>
             )}
             {activeTab === "delivery" && (
               <button
                 onClick={() => setShowAddDelivery(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-500/10 transition"
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
               >
-                <Plus size={18} /> Add Delivery Partner
+                <Plus size={16} /> Add Delivery Partner
               </button>
             )}
           </div>
-        </div>
+        </header>
 
-        {/* OVERVIEW TAB */}
-        {activeTab === "overview" && (
-          <div className="space-y-8 animate-fadeIn">
-            {/* STATS GRID */}
-            {/* STATS GRID */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              
-              <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-                <div>
-                  <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Total Vets</h3>
-                  <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{stats.vetsCount}</p>
-                </div>
-                <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
-                  <Stethoscope size={24} />
-                </div>
-              </div>
-
-              <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-                <div>
-                  <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Total Agents</h3>
-                  <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{stats.agentsCount}</p>
-                </div>
-                <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
-                  <Users size={24} />
-                </div>
-              </div>
-
-              <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-                <div>
-                  <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Total Vendors</h3>
-                  <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">{stats.vendorsCount}</p>
-                </div>
-                <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
-                  <Store size={24} />
-                </div>
-              </div>
-
-              <div className="glass-card p-6 flex items-center justify-between hover:scale-[1.02] transition-all duration-300">
-                <div>
-                  <h3 className="text-gray-400 dark:text-gray-500 font-bold text-xs uppercase tracking-wider">Total Revenue</h3>
-                  <p className="text-3xl font-bold font-sora text-osc-slate dark:text-white mt-1">₹{stats.totalRevenue.toLocaleString()}</p>
-                </div>
-                <div className="bg-gradient-to-tr from-blue-500/10 to-cyan-500/10 p-3.5 rounded-[16px] text-osc-blue">
-                  <DollarSign size={24} />
-                </div>
-              </div>
-
-            </div>
-
-            {/* ADITIONAL OVERVIEW INFO */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
-                <h2 className="text-xl font-bold mb-4">Platform Stats Breakdown</h2>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-700">
-                    <span className="text-gray-500">Pets Registered</span>
-                    <span className="font-bold">{stats.petsCount}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-700">
-                    <span className="text-gray-500">Orders Processed</span>
-                    <span className="font-bold">{stats.ordersCount}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* VETS MANAGEMENT */}
-        {activeTab === "vets" && (
-          <div className="glass-card overflow-hidden animate-fadeIn border border-white/40 dark:border-gray-700/20">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
-                    <th className="p-4 font-bold text-gray-500">Photo</th>
-                    <th className="p-4 font-bold text-gray-500">Name</th>
-                    <th className="p-4 font-bold text-gray-500">Email</th>
-                    <th className="p-4 font-bold text-gray-500">Mobile</th>
-                    <th className="p-4 font-bold text-gray-500">Experience</th>
-                    <th className="p-4 font-bold text-gray-500">Documents</th>
-                    <th className="p-4 font-bold text-gray-500 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vets.map((v) => (
-                    <tr key={v._id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
-                      <td className="p-4">
-                        <img
-                          src={v.photo || "https://via.placeholder.com/80"}
-                          alt={v.name}
-                          className="w-10 h-10 object-cover rounded-full border"
-                        />
-                      </td>
-                      <td className="p-4 font-semibold">{v.name}</td>
-                      <td className="p-4">{v.email}</td>
-                      <td className="p-4">{v.mobile}</td>
-                      <td className="p-4">{v.experience} Yrs</td>
-                      <td className="p-4 flex gap-2">
-                        {v.idProof && (
-                          <button
-                            onClick={() => setShowDocModal({ title: `${v.name} ID Proof`, path: v.idProof })}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg"
-                          >
-                            <FileText size={16} />
-                          </button>
-                        )}
-                        {v.license && (
-                          <button
-                            onClick={() => setShowDocModal({ title: `${v.name} License`, path: v.license })}
-                            className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg"
-                          >
-                            <FileCode size={16} />
-                          </button>
-                        )}
-                      </td>
-                      <td className="p-4 text-right">
-                        <button
-                          onClick={() => handleDeleteVet(v._id)}
-                          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {vets.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="p-8 text-center text-gray-500">No veterinarians found.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* AGENTS MANAGEMENT */}
-        {activeTab === "agents" && (
-          <div className="glass-card overflow-hidden animate-fadeIn border border-white/40 dark:border-gray-700/20">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
-                    <th className="p-4 font-bold text-gray-500">Name</th>
-                    <th className="p-4 font-bold text-gray-500">Email</th>
-                    <th className="p-4 font-bold text-gray-500">Mobile</th>
-                    <th className="p-4 font-bold text-gray-500">Status</th>
-                    <th className="p-4 font-bold text-gray-500">ID Proof</th>
-                    <th className="p-4 font-bold text-gray-500 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {agents.map((a) => (
-                    <tr key={a._id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
-                      <td className="p-4 font-semibold">{a.name}</td>
-                      <td className="p-4">{a.email}</td>
-                      <td className="p-4">{a.phone || "—"}</td>
-                      <td className="p-4">
-                        <span className={`px-2.5 py-1 text-xs font-bold rounded-full ${
-                          a.status === "active"
-                            ? "bg-green-50 dark:bg-green-950/20 text-green-600"
-                            : "bg-red-50 dark:bg-red-950/20 text-red-600"
-                        }`}>
-                          {a.status}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        {a.idProof && (
-                          <button
-                            onClick={() => setShowDocModal({ title: `${a.name} ID Proof`, path: a.idProof })}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg"
-                          >
-                            <FileText size={16} />
-                          </button>
-                        )}
-                      </td>
-                      <td className="p-4 text-right">
-                        <button
-                          onClick={() => handleDeleteAgent(a._id)}
-                          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {agents.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-gray-500">No agents found.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* VENDORS MANAGEMENT */}
-        {activeTab === "vendors" && (
-          <div className="glass-card overflow-hidden animate-fadeIn border border-white/40 dark:border-gray-700/20">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
-                    <th className="p-4 font-bold text-gray-500">Shop details</th>
-                    <th className="p-4 font-bold text-gray-500">Contact</th>
-                    <th className="p-4 font-bold text-gray-500">Submitted By</th>
-                    <th className="p-4 font-bold text-gray-500">Status</th>
-                    <th className="p-4 font-bold text-gray-500">Documents</th>
-                    <th className="p-4 font-bold text-gray-500 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vendors.map((v) => (
-                    <tr key={v._id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
-                      <td className="p-4">
-                        <div className="font-semibold text-gray-900 dark:text-white">{v.shopName || "Unspecified Shop"}</div>
-                        <div className="text-xs text-gray-500">{v.name} (Since {v.shopSince ? new Date(v.shopSince).getFullYear() : "—"})</div>
-                      </td>
-                      <td className="p-4">
-                        <div>{v.email}</div>
-                        <div className="text-xs text-gray-500">{v.mobile}</div>
-                      </td>
-                      <td className="p-4 text-xs font-semibold capitalize text-[#0066FF]">{v.submitBy}</td>
-                      <td className="p-4">
-                        <button
-                          onClick={() => handleToggleVendorStatus(v)}
-                          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition ${
-                            v.status === "active"
-                              ? "bg-green-50 border-green-200 text-green-600 dark:bg-green-950/20 dark:border-green-900/30"
-                              : "bg-red-50 border-red-200 text-red-600 dark:bg-red-950/20 dark:border-red-900/30"
-                          }`}
-                        >
-                          <Power size={12} />
-                          {v.status}
-                        </button>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          {v.idProof && (
-                            <button
-                              onClick={() => setShowDocModal({ title: `${v.shopName} ID Proof`, path: v.idProof })}
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg"
-                              title="ID Proof"
-                            >
-                              <FileText size={16} />
-                            </button>
-                          )}
-                          {v.license && (
-                            <button
-                              onClick={() => setShowDocModal({ title: `${v.shopName} License`, path: v.license })}
-                              className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 rounded-lg"
-                              title="License"
-                            >
-                              <FileCode size={16} />
-                            </button>
-                          )}
-                          {v.shopDocs && (
-                            <button
-                              onClick={() => setShowDocModal({ title: `${v.shopName} Shop Docs`, path: v.shopDocs })}
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-955/30 rounded-lg"
-                              title="Shop Docs"
-                            >
-                              <Eye size={16} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="p-4 text-right">
-                        <button
-                          onClick={() => handleDeleteVendor(v._id)}
-                          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {vendors.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-gray-500">No vendors found.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-      </div>
-
-      {/* DOCUMENT PREVIEW MODAL */}
-      {showDocModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">{showDocModal.title}</h3>
-              <button
-                onClick={() => setShowDocModal(null)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6 flex justify-center bg-gray-50 dark:bg-gray-900/50">
-              <img
-                src={showDocModal.path}
-                alt={showDocModal.title}
-                className="max-h-[500px] object-contain rounded-xl border border-gray-200 dark:border-gray-700"
-                onError={(e: any) => {
-                  e.target.onerror = null;
-                  e.target.src = "https://via.placeholder.com/500x300?text=Document+Format+Not+Supported+Or+Not+Found";
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ADD VET MODAL */}
-      {showAddVet && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">Add Veterinarian</h3>
-              <button
-                onClick={() => setShowAddVet(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleAddVet} className="p-6 space-y-4">
-              <input
-                placeholder="Doctor's Name"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vetForm.name}
-                onChange={(e) => setVetForm({ ...vetForm, name: e.target.value })}
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vetForm.email}
-                onChange={(e) => setVetForm({ ...vetForm, email: e.target.value })}
-              />
-              <input
-                placeholder="Mobile Number"
-                required
-                maxLength={10}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vetForm.mobile}
-                onChange={(e) => setVetForm({ ...vetForm, mobile: e.target.value.replace(/\D/g, "") })}
-              />
-              <input
-                type="number"
-                placeholder="Experience (Years)"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vetForm.experience}
-                onChange={(e) => setVetForm({ ...vetForm, experience: e.target.value })}
-              />
-              
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">ID Proof</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVetPhotos({ ...vetPhotos, idProof: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">Medical License</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVetPhotos({ ...vetPhotos, license: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">Doctor Photo</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVetPhotos({ ...vetPhotos, photo: e.target.files?.[0] })}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 transition"
-              >
-                {loading ? "Adding..." : "Add Veterinarian"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ADD AGENT MODAL */}
-      {showAddAgent && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">Add Field Agent</h3>
-              <button
-                onClick={() => setShowAddAgent(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleAddAgent} className="p-6 space-y-4">
-              <input
-                placeholder="Agent Full Name"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={agentForm.name}
-                onChange={(e) => setAgentForm({ ...agentForm, name: e.target.value })}
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={agentForm.email}
-                onChange={(e) => setAgentForm({ ...agentForm, email: e.target.value })}
-              />
-              <input
-                placeholder="Phone Number"
-                required
-                maxLength={10}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={agentForm.phone}
-                onChange={(e) => setAgentForm({ ...agentForm, phone: e.target.value.replace(/\D/g, "") })}
-              />
-              <input
-                type="password"
-                placeholder="Set Portal Password"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={agentForm.password}
-                onChange={(e) => setAgentForm({ ...agentForm, password: e.target.value })}
-              />
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">Agent ID / Address Proof</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setAgentPhotos({ ...agentPhotos, idProof: e.target.files?.[0] })}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 transition"
-              >
-                {loading ? "Adding..." : "Add Agent"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ADD VENDOR MODAL */}
-      {showAddVendor && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-              <h3 className="text-xl font-bold">Add Vendor (Shop)</h3>
-              <button
-                onClick={() => setShowAddVendor(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleAddVendor} className="p-6 space-y-4">
-              <input
-                placeholder="Vendor Representative Name"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vendorForm.name}
-                onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })}
-              />
-              <input
-                placeholder="Shop Name"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vendorForm.shopName}
-                onChange={(e) => setVendorForm({ ...vendorForm, shopName: e.target.value })}
-              />
-              <input
-                type="email"
-                placeholder="Shop Email Address"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vendorForm.email}
-                onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })}
-              />
-              <input
-                placeholder="Mobile / Contact Number"
-                required
-                maxLength={10}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vendorForm.mobile}
-                onChange={(e) => setVendorForm({ ...vendorForm, mobile: e.target.value.replace(/\D/g, "") })}
-              />
-              <input
-                type="date"
-                placeholder="Shop Established Since"
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/50 outline-none"
-                value={vendorForm.shopSince}
-                onChange={(e) => setVendorForm({ ...vendorForm, shopSince: e.target.value })}
-              />
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">ID Proof</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, idProof: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">Shop License</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, license: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">Shop Docs</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, shopDocs: e.target.files?.[0] })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-gray-400 mb-1">Shop Representative Photo</label>
-                <input
-                  type="file"
-                  required
-                  className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-400"
-                  onChange={(e) => setVendorPhotos({ ...vendorPhotos, photo: e.target.files?.[0] })}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 transition"
-              >
-                {loading ? "Adding..." : "Add Vendor"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* DELIVERY PARTNERS MANAGEMENT */}
-      {activeTab === "delivery" && (
-          <div className="glass-card overflow-hidden animate-fadeIn border border-white/40 dark:border-gray-700/20">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Name</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Email</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Phone</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Status</th>
-                    <th className="p-4 font-bold text-gray-500 text-xs uppercase">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {deliveryPartners.map((dp: any) => (
-                    <tr key={dp._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
-                      <td className="p-4 font-bold text-sm">{dp.name}</td>
-                      <td className="p-4 text-sm text-gray-500">{dp.email}</td>
-                      <td className="p-4 text-sm text-gray-500">{dp.phone || "—"}</td>
-                      <td className="p-4">
-                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-full ${
-                          dp.status === "active"
-                            ? "bg-green-50 text-green-600 border border-green-200/50"
-                            : "bg-amber-50 text-amber-600 border border-amber-200/50"
-                        }`}>
-                          {dp.status}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleToggleDeliveryStatus(dp)}
-                            className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition"
-                            title="Toggle Status"
-                          >
-                            <Power size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteDelivery(dp._id)}
-                            className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition"
-                            title="Delete"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {deliveryPartners.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="p-12 text-center text-gray-400 font-semibold">
-                        No delivery partners registered yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* ADD DELIVERY PARTNER MODAL */}
-        {showAddDelivery && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-              <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-                <h3 className="text-xl font-bold">Add Delivery Partner</h3>
-                <button
-                  onClick={() => setShowAddDelivery(false)}
-                  className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              <form onSubmit={handleAddDelivery} className="p-6 space-y-4">
-                <input
-                  placeholder="Full Name"
-                  required
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                  value={deliveryForm.name}
-                  onChange={(e) => setDeliveryForm({ ...deliveryForm, name: e.target.value })}
-                />
-                <input
-                  type="email"
-                  placeholder="Email Address"
-                  required
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                  value={deliveryForm.email}
-                  onChange={(e) => setDeliveryForm({ ...deliveryForm, email: e.target.value })}
-                />
-                <input
-                  type="tel"
-                  placeholder="Phone Number"
-                  maxLength={10}
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                  value={deliveryForm.phone}
-                  onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value.replace(/\D/g, "") })}
-                />
-                <input
-                  type="password"
-                  placeholder="Password"
-                  required
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
-                  value={deliveryForm.password}
-                  onChange={(e) => setDeliveryForm({ ...deliveryForm, password: e.target.value })}
-                />
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full mt-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 transition"
-                >
-                  {loading ? "Adding..." : "Add Delivery Partner"}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* FINANCIALS & SETTLEMENTS MANAGEMENT */}
-        {activeTab === "financials" && (
-          <div className="space-y-8 animate-fadeIn pb-12">
-            
-            {/* KPI STATS ROW */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Gross Revenue</p>
-                  <p className="text-2xl font-extrabold text-osc-slate dark:text-white mt-1">
-                    ₹{(financialOverview?.totalGrossRevenue ?? 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-green-600 font-semibold mt-1">
-                    {financialOverview?.paidTransactionsCount ?? 0} paid transactions
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center font-bold text-xl">
-                  ₹
-                </div>
-              </div>
-
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Platform Commission</p>
-                  <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1">
-                    ₹{(financialOverview?.totalPlatformCommission ?? 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">Direct platform retained fee</p>
-                </div>
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center">
-                  <TrendingUp size={24} />
-                </div>
-              </div>
-
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Provider Earnings</p>
-                  <p className="text-2xl font-extrabold text-green-600 dark:text-green-400 mt-1">
-                    ₹{(financialOverview?.totalProviderEarnings ?? 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">In vendor/vet ledgers</p>
-                </div>
-                <div className="w-12 h-12 rounded-2xl bg-green-50 dark:bg-green-900/30 text-green-600 flex items-center justify-center">
-                  <ShieldCheck size={24} />
-                </div>
-              </div>
-
-              <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Refunds & Reversals</p>
-                  <p className="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">
-                    ₹{(financialOverview?.totalRefunded ?? 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">Reversed to customers</p>
-                </div>
-                <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-900/30 text-red-600 flex items-center justify-center">
-                  <AlertCircle size={24} />
-                </div>
-              </div>
-            </div>
-
-            {/* DYNAMIC COMMISSION RULES CONFIGURATION */}
-            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 space-y-4">
-              <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-4">
-                <div>
-                  <h3 className="text-lg font-bold">Platform Commission Matrix</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">Manage automated percentage fee or fixed fee by marketplace service</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {commissionConfigs.map((config: any) => (
-                  <div
-                    key={config._id}
-                    className="p-5 rounded-2xl border border-gray-100 dark:border-gray-700 bg-white/50 dark:bg-gray-800/50 space-y-3 relative group"
-                  >
-                    <div className="flex justify-between items-start">
-                      <span className="px-2.5 py-1 text-[11px] font-extrabold rounded-md uppercase bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
-                        {config.module}
+        {/* Content Container */}
+        <div className="p-8 space-y-8 flex-1">
+          {/* ========================================================= */}
+          {/* 1. OVERVIEW TAB */}
+          {/* ========================================================= */}
+          {activeTab === "overview" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8"
+            >
+              {/* Top Hero KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {/* Gross Revenue */}
+                <div className="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-700 text-white shadow-xl shadow-blue-500/10">
+                  <div className="relative z-10 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-200">
+                        Total Gross Revenue
                       </span>
-                      <button
-                        onClick={() => setEditingCommission(config)}
-                        className="text-xs text-blue-600 font-bold hover:underline"
-                      >
-                        Edit Rule
-                      </button>
+                      <div className="p-2 bg-white/15 backdrop-blur-md rounded-xl">
+                        <IndianRupee size={18} />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-black font-sora tracking-tight">
+                      ₹{(stats.totalRevenue || financialOverview?.totalGrossRevenue || 0).toLocaleString()}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[11px] text-blue-100 font-medium">
+                      <TrendingUp size={14} className="text-emerald-300" />
+                      <span>{financialOverview?.paidTransactionsCount || stats.ordersCount || 0} paid checkouts</span>
+                    </div>
+                  </div>
+                  {/* Decorative backdrop glow */}
+                  <div className="absolute -right-6 -bottom-6 w-32 h-32 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+                </div>
+
+                {/* Total Vets */}
+                <div className="relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Verified Doctors
+                    </span>
+                    <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl">
+                      <Stethoscope size={18} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
+                    {stats.vetsCount || vets.length}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Telehealth & clinical consultations
+                  </p>
+                </div>
+
+                {/* Total Vendors */}
+                <div className="relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Merchant Shops
+                    </span>
+                    <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 rounded-xl">
+                      <Store size={18} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
+                    {stats.vendorsCount || vendors.length}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Pet store retail suppliers
+                  </p>
+                </div>
+
+                {/* Total Agents */}
+                <div className="relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Field Agents
+                    </span>
+                    <div className="p-2.5 bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 rounded-xl">
+                      <Users size={18} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-black font-sora mt-3 text-slate-900 dark:text-white">
+                    {stats.agentsCount || agents.length}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Adoption & breeding coordinators
+                  </p>
+                </div>
+              </div>
+
+              {/* Secondary Breakdown & Quick Actions */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Platform Activity Pulse */}
+                <div className="lg:col-span-2 rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <div>
+                      <h3 className="font-extrabold text-base font-sora text-slate-900 dark:text-white">
+                        Marketplace Operations Matrix
+                      </h3>
+                      <p className="text-xs text-slate-500">Live platform volume breakdown across all verticals</p>
+                    </div>
+                    <Badge variant="secondary" className="text-xs font-semibold">
+                      Auto-synced
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-750">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Orders Handled</span>
+                      <span className="text-2xl font-black font-sora text-slate-800 dark:text-white mt-1 block">
+                        {stats.ordersCount}
+                      </span>
                     </div>
 
-                    <div className="space-y-1">
-                      <p className="text-2xl font-black text-osc-slate dark:text-white">
-                        {config.commissionPercentage}%
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        Fixed base fee: ₹{config.fixedFee || 0}
-                      </p>
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-750">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Pets Registered</span>
+                      <span className="text-2xl font-black font-sora text-slate-800 dark:text-white mt-1 block">
+                        {stats.petsCount}
+                      </span>
                     </div>
 
-                    <div className="pt-2 border-t border-gray-100 dark:border-gray-750 flex justify-between items-center text-xs">
-                      <span className="text-gray-400 font-medium">Status</span>
-                      <span className={`font-bold ${config.isActive ? "text-green-600" : "text-red-500"}`}>
-                        {config.isActive ? "● Active" : "○ Disabled"}
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-750">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Active Returns</span>
+                      <span className="text-2xl font-black font-sora text-amber-600 mt-1 block">
+                        {pendingReturnsCount}
+                      </span>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-750">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Delivery Fleet</span>
+                      <span className="text-2xl font-black font-sora text-blue-600 mt-1 block">
+                        {deliveryPartners.length}
                       </span>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
 
-            {/* PROVIDER SETTLEMENT QUEUE */}
-            <div className="glass-card overflow-hidden border border-white/40 dark:border-gray-700/20">
-              <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
-                <div>
-                  <h3 className="text-lg font-bold">Provider Settlement Queue</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">Automated hold period disbursements for Vendors and Veterinarians</p>
+                  {/* Financial Retained Snapshot */}
+                  <div className="p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-100 dark:border-blue-900/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <span className="text-xs font-bold text-blue-900 dark:text-blue-300 block">
+                        Retained Platform Commissions
+                      </span>
+                      <span className="text-2xl font-black font-sora text-blue-700 dark:text-blue-400">
+                        ₹{(financialOverview?.totalPlatformCommission ?? 0).toLocaleString()}
+                      </span>
+                      <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-0.5">
+                        Direct platform margin after provider disbursements
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => setActiveTab("financials")}
+                      className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5 self-start sm:self-auto shrink-0"
+                    >
+                      Inspect Ledgers <ArrowUpRight size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick Action Shortcuts */}
+                <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                  <h3 className="font-extrabold text-base font-sora text-slate-900 dark:text-white">
+                    Quick Operational Tasks
+                  </h3>
+
+                  <div className="space-y-2.5">
+                    <button
+                      onClick={() => setActiveTab("returns")}
+                      className="flex items-center justify-between w-full p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-800 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition group text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 group-hover:scale-110 transition-transform">
+                          <RotateCcw size={16} />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Review Returns Queue</p>
+                          <p className="text-[10px] text-slate-400">{pendingReturnsCount} pending review</p>
+                        </div>
+                      </div>
+                      <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
+                    </button>
+
+                    <button
+                      onClick={() => setActiveTab("financials")}
+                      className="flex items-center justify-between w-full p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-800 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition group text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 group-hover:scale-110 transition-transform">
+                          <IndianRupee size={16} />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Disburse Settlements</p>
+                          <p className="text-[10px] text-slate-400">{pendingSettlementsCount} in queue</p>
+                        </div>
+                      </div>
+                      <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
+                    </button>
+
+                    <button
+                      onClick={() => setShowAddVet(true)}
+                      className="flex items-center justify-between w-full p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-800 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition group text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 group-hover:scale-110 transition-transform">
+                          <Plus size={16} />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Onboard New Doctor</p>
+                          <p className="text-[10px] text-slate-400">KYC license verification</p>
+                        </div>
+                      </div>
+                      <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
+                    </button>
+                  </div>
                 </div>
               </div>
+            </motion.div>
+          )}
 
+          {/* ========================================================= */}
+          {/* 2. VETERINARIANS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "vets" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
-                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Provider</th>
-                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Type</th>
-                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Net Payable</th>
-                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Hold Release</th>
-                      <th className="p-4 font-bold text-gray-500 text-xs uppercase">Status</th>
-                      <th className="p-4 font-bold text-gray-500 text-xs uppercase text-right">Action</th>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Doctor Profile</th>
+                      <th className="p-4">Contact Info</th>
+                      <th className="p-4">Experience</th>
+                      <th className="p-4">Verification Docs</th>
+                      <th className="p-4 pr-6 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {settlements.map((s: any) => (
-                      <tr key={s._id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-700/20">
-                        <td className="p-4 font-semibold text-sm">
-                          {s.providerId?.name || s.providerId?.shopName || s.providerId?._id || "Verified Provider"}
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(vets, ["name", "email", "mobile"]).map((v) => (
+                      <tr
+                        key={v._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={v.photo || "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=150"}
+                              alt={v.name}
+                              className="w-10 h-10 object-cover rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs"
+                            />
+                            <div>
+                              <p className="font-bold text-slate-900 dark:text-white">{v.name}</p>
+                              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
+                                Registered Vet
+                              </span>
+                            </div>
+                          </div>
                         </td>
                         <td className="p-4">
-                          <span className="px-2 py-0.5 text-xs font-bold rounded-md bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 uppercase">
-                            {s.providerType}
-                          </span>
-                        </td>
-                        <td className="p-4 font-extrabold text-sm text-green-600 dark:text-green-400">
-                          ₹{(s.netPayableAmount ?? s.amount ?? 0).toLocaleString()}
-                        </td>
-                        <td className="p-4 text-xs text-gray-500">
-                          {s.eligibleAt ? new Date(s.eligibleAt).toLocaleDateString() : "—"}
+                          <p className="text-slate-800 dark:text-slate-200">{v.email}</p>
+                          <p className="text-[11px] text-slate-400 font-mono mt-0.5">{v.mobile}</p>
                         </td>
                         <td className="p-4">
-                          <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
-                            s.status === "PAID"
-                              ? "bg-green-50 text-green-600 dark:bg-green-950/20"
-                              : s.status === "ELIGIBLE"
-                              ? "bg-blue-50 text-blue-600 dark:bg-blue-950/20"
-                              : "bg-amber-50 text-amber-600 dark:bg-amber-950/20"
-                          }`}>
-                            {s.status}
+                          <span className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold text-[11px]">
+                            {v.experience} Years
                           </span>
                         </td>
-                        <td className="p-4 text-right">
-                          {s.status !== "PAID" && (
-                            <button
-                              onClick={() => handleProcessSettlement(s._id)}
-                              disabled={loading}
-                              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
-                            >
-                              Process Payout
-                            </button>
-                          )}
-                          {s.status === "PAID" && (
-                            <span className="text-xs text-gray-400 font-semibold">Disbursed ✓</span>
-                          )}
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            {v.idProof && (
+                              <button
+                                onClick={() => setShowDocModal({ title: `${v.name} - ID Proof`, path: v.idProof })}
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition flex items-center gap-1"
+                              >
+                                <FileText size={13} /> ID
+                              </button>
+                            )}
+                            {v.license && (
+                              <button
+                                onClick={() => setShowDocModal({ title: `${v.name} - Medical License`, path: v.license })}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold transition flex items-center gap-1"
+                              >
+                                <ShieldCheck size={13} /> License
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4 pr-6 text-right">
+                          <button
+                            onClick={() => handleDeleteVet(v._id)}
+                            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition"
+                            title="Delete Veterinarian"
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </td>
                       </tr>
                     ))}
-                    {settlements.length === 0 && (
+                    {vets.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-10 text-center text-gray-400 text-sm">
-                          No settlements currently in queue.
+                        <td colSpan={5} className="p-12 text-center text-slate-400">
+                          No veterinarians found.
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-            </div>
+            </motion.div>
+          )}
 
-          </div>
-        )}
+          {/* ========================================================= */}
+          {/* 3. AGENTS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "agents" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Agent Name</th>
+                      <th className="p-4">Email</th>
+                      <th className="p-4">Phone</th>
+                      <th className="p-4">Status</th>
+                      <th className="p-4">Documents</th>
+                      <th className="p-4 pr-6 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(agents, ["name", "email", "phone"]).map((a) => (
+                      <tr
+                        key={a._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6 font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs">
+                              {a.name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <span>{a.name}</span>
+                          </div>
+                        </td>
+                        <td className="p-4 text-slate-600 dark:text-slate-300">{a.email}</td>
+                        <td className="p-4 font-mono text-slate-500">{a.phone || "—"}</td>
+                        <td className="p-4">
+                          <span
+                            className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
+                              a.status === "active"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30"
+                                : "bg-rose-50 text-rose-700 dark:bg-rose-950/30"
+                            }`}
+                          >
+                            {a.status || "Active"}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          {a.idProof && (
+                            <button
+                              onClick={() => setShowDocModal({ title: `${a.name} ID Proof`, path: a.idProof })}
+                              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition flex items-center gap-1"
+                            >
+                              <FileText size={13} /> View ID
+                            </button>
+                          )}
+                        </td>
+                        <td className="p-4 pr-6 text-right">
+                          <button
+                            onClick={() => handleDeleteAgent(a._id)}
+                            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition"
+                            title="Delete Agent"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {agents.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-12 text-center text-slate-400">
+                          No adoption agents registered.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
 
-        {/* RETURNS & REFUNDS TAB */}
-        {activeTab === "returns" && (
-          <div className="space-y-6">
-            {/* Header & Quick stats */}
-            <div className="glass-card p-6 border border-white/40 dark:border-gray-700/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold font-sora text-slate-900 dark:text-white flex items-center gap-2">
-                  <RotateCcw className="text-blue-600" size={22} /> Return & Refund Management
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
-                  Inspect customer return requests, assign delivery pickups, and execute automated Razorpay refunds.
-                </p>
+          {/* ========================================================= */}
+          {/* 4. VENDORS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "vendors" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Shop Details</th>
+                      <th className="p-4">Contact</th>
+                      <th className="p-4">Origin</th>
+                      <th className="p-4">Status & Switch</th>
+                      <th className="p-4">Documents</th>
+                      <th className="p-4 pr-6 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(vendors, ["shopName", "name", "email", "mobile"]).map((v) => (
+                      <tr
+                        key={v._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center font-bold text-sm">
+                              <Store size={20} />
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-900 dark:text-white text-sm">
+                                {v.shopName || "Store Merchant"}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                Rep: {v.name} • Est. {v.shopSince ? new Date(v.shopSince).getFullYear() : "—"}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <p className="text-slate-800 dark:text-slate-200">{v.email}</p>
+                          <p className="text-[11px] text-slate-400 font-mono mt-0.5">{v.mobile}</p>
+                        </td>
+                        <td className="p-4">
+                          <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px]">
+                            {v.submitBy || "Direct"}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <button
+                            onClick={() => handleToggleVendorStatus(v)}
+                            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition border ${
+                              v.status === "active"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/30"
+                                : "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/30"
+                            }`}
+                          >
+                            <Power size={12} />
+                            {v.status || "Active"}
+                          </button>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            {v.idProof && (
+                              <button
+                                onClick={() => setShowDocModal({ title: `${v.shopName} - ID Proof`, path: v.idProof })}
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                title="View ID"
+                              >
+                                <FileText size={15} />
+                              </button>
+                            )}
+                            {v.license && (
+                              <button
+                                onClick={() => setShowDocModal({ title: `${v.shopName} - Shop License`, path: v.license })}
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                title="View License"
+                              >
+                                <ShieldCheck size={15} />
+                              </button>
+                            )}
+                            {v.shopDocs && (
+                              <button
+                                onClick={() => setShowDocModal({ title: `${v.shopName} - Documents`, path: v.shopDocs })}
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                title="View Shop Docs"
+                              >
+                                <Eye size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4 pr-6 text-right">
+                          <button
+                            onClick={() => handleDeleteVendor(v._id)}
+                            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition"
+                            title="Delete Vendor"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {vendors.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-12 text-center text-slate-400">
+                          No store vendors registered.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ========================================================= */}
+          {/* 5. DELIVERY PARTNERS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "delivery" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="p-4 pl-6">Rider / Driver</th>
+                      <th className="p-4">Email</th>
+                      <th className="p-4">Phone</th>
+                      <th className="p-4">Status & Switch</th>
+                      <th className="p-4 pr-6 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                    {filterList(deliveryPartners, ["name", "email", "phone"]).map((dp: any) => (
+                      <tr
+                        key={dp._id}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="p-4 pl-6">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs">
+                              <Truck size={15} />
+                            </div>
+                            <span className="font-bold text-slate-900 dark:text-white">{dp.name}</span>
+                          </div>
+                        </td>
+                        <td className="p-4 text-slate-600 dark:text-slate-300">{dp.email}</td>
+                        <td className="p-4 font-mono text-slate-500">{dp.phone || "—"}</td>
+                        <td className="p-4">
+                          <button
+                            onClick={() => handleToggleDeliveryStatus(dp)}
+                            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition border ${
+                              dp.status === "active"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/30"
+                                : "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/30"
+                            }`}
+                          >
+                            <Power size={12} />
+                            {dp.status || "Active"}
+                          </button>
+                        </td>
+                        <td className="p-4 pr-6 text-right">
+                          <button
+                            onClick={() => handleDeleteDelivery(dp._id)}
+                            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition"
+                            title="Delete Partner"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {deliveryPartners.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="p-12 text-center text-slate-400">
+                          No delivery partners onboarded yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ========================================================= */}
+          {/* 6. FINANCIALS & SETTLEMENTS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "financials" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8"
+            >
+              {/* Financial Hero KPI Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Gross Volume</p>
+                    <p className="text-2xl font-black font-sora text-slate-900 dark:text-white mt-1">
+                      ₹{(financialOverview?.totalGrossRevenue ?? 0).toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-emerald-600 font-semibold mt-1">
+                      {financialOverview?.paidTransactionsCount ?? 0} settled transactions
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-bold text-xl">
+                    ₹
+                  </div>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Platform Commission</p>
+                    <p className="text-2xl font-black font-sora text-blue-600 dark:text-blue-400 mt-1">
+                      ₹{(financialOverview?.totalPlatformCommission ?? 0).toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">Direct platform retained fee</p>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 flex items-center justify-center">
+                    <TrendingUp size={22} />
+                  </div>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Provider Earnings</p>
+                    <p className="text-2xl font-black font-sora text-emerald-600 dark:text-emerald-400 mt-1">
+                      ₹{(financialOverview?.totalProviderEarnings ?? 0).toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">In vendor/vet ledgers</p>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center">
+                    <ShieldCheck size={22} />
+                  </div>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Customer Refunds</p>
+                    <p className="text-2xl font-black font-sora text-rose-600 dark:text-rose-400 mt-1">
+                      ₹{(financialOverview?.totalRefunded ?? 0).toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">Reversed via Razorpay</p>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center">
+                    <AlertCircle size={22} />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="px-3.5 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/60 rounded-xl text-center">
-                  <span className="text-[10px] font-bold text-amber-700 uppercase block">Pending Approval</span>
-                  <span className="text-lg font-black text-amber-800 dark:text-amber-400">
-                    {adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length}
-                  </span>
+              {/* Commission Matrix */}
+              <div className="rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
+                      Marketplace Commission Engine
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Configure automated commission splits and flat handling fees across modules
+                    </p>
+                  </div>
                 </div>
 
-                <div className="px-3.5 py-2 bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 rounded-xl text-center">
-                  <span className="text-[10px] font-bold text-blue-700 uppercase block">Pickups in Transit</span>
-                  <span className="text-lg font-black text-blue-800 dark:text-blue-400">
-                    {adminReturns.filter((r) => ["PICKUP_ASSIGNED", "PICKED_UP"].includes(r.status)).length}
-                  </span>
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {commissionConfigs.map((config: any) => (
+                    <div
+                      key={config._id}
+                      className="p-5 rounded-2xl border border-slate-200/80 dark:border-slate-750 bg-slate-50/50 dark:bg-slate-800/40 space-y-3 relative group"
+                    >
+                      <div className="flex justify-between items-start">
+                        <span className="px-2.5 py-1 text-[10px] font-extrabold rounded-md uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                          {config.module}
+                        </span>
+                        <button
+                          onClick={() => setEditingCommission(config)}
+                          className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline"
+                        >
+                          Edit
+                        </button>
+                      </div>
 
-                <div className="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 rounded-xl text-center">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">Refunds Issued</span>
-                  <span className="text-lg font-black text-emerald-800 dark:text-emerald-400">
-                    {adminReturns.filter((r) => r.status === "REFUNDED").length}
-                  </span>
+                      <div>
+                        <p className="text-3xl font-black font-sora text-slate-900 dark:text-white">
+                          {config.commissionPercentage}%
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Base Fee: ₹{config.fixedFee || 0}
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700 flex justify-between items-center text-[11px]">
+                        <span className="text-slate-400">Rule Status</span>
+                        <span className={`font-bold ${config.isActive ? "text-emerald-600" : "text-rose-500"}`}>
+                          {config.isActive ? "Active" : "Disabled"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
 
-            {/* Filters & Search */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Provider Settlement Queue */}
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                  <div>
+                    <h3 className="text-base font-extrabold font-sora text-slate-900 dark:text-white">
+                      Provider Settlement Queue
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Disbursement approvals with automated hold-period evaluation
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+                        <th className="p-4 pl-6">Provider</th>
+                        <th className="p-4">Type</th>
+                        <th className="p-4">Payable Amount</th>
+                        <th className="p-4">Hold Release</th>
+                        <th className="p-4">Status</th>
+                        <th className="p-4 pr-6 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                      {settlements.map((s: any) => (
+                        <tr
+                          key={s._id}
+                          className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          <td className="p-4 pl-6 font-bold text-slate-900 dark:text-white">
+                            {s.providerId?.name || s.providerId?.shopName || s.providerId?._id || "Verified Provider"}
+                          </td>
+                          <td className="p-4">
+                            <span className="px-2.5 py-0.5 text-[10px] font-extrabold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase">
+                              {s.providerType}
+                            </span>
+                          </td>
+                          <td className="p-4 font-black font-sora text-sm text-emerald-600 dark:text-emerald-400">
+                            ₹{(s.netPayableAmount ?? s.amount ?? 0).toLocaleString()}
+                          </td>
+                          <td className="p-4 text-slate-500 text-[11px]">
+                            {s.eligibleAt ? new Date(s.eligibleAt).toLocaleDateString() : "—"}
+                          </td>
+                          <td className="p-4">
+                            <span
+                              className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
+                                s.status === "PAID"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30"
+                                  : s.status === "ELIGIBLE"
+                                  ? "bg-blue-50 text-blue-700 dark:bg-blue-950/30"
+                                  : "bg-amber-50 text-amber-700 dark:bg-amber-950/30"
+                              }`}
+                            >
+                              {s.status}
+                            </span>
+                          </td>
+                          <td className="p-4 pr-6 text-right">
+                            {s.status !== "PAID" ? (
+                              <button
+                                onClick={() => handleProcessSettlement(s._id)}
+                                disabled={loading}
+                                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs"
+                              >
+                                Disburse
+                              </button>
+                            ) : (
+                              <span className="text-xs text-slate-400 font-semibold">Disbursed ✓</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {settlements.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="p-12 text-center text-slate-400">
+                            No pending settlements in queue.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ========================================================= */}
+          {/* 7. RETURNS & REFUNDS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "returns" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-6"
+            >
+              {/* Header Stats Bar */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-5 rounded-3xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/30 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold text-amber-700 uppercase block">Pending Review</span>
+                    <span className="text-2xl font-black font-sora text-amber-900 dark:text-amber-300">
+                      {adminReturns.filter((r) => r.status === "RETURN_REQUESTED").length}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-amber-100 dark:bg-amber-900/50 rounded-2xl text-amber-700">
+                    <Clock size={20} />
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-3xl bg-blue-50/80 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/30 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold text-blue-700 uppercase block">Pickups in Transit</span>
+                    <span className="text-2xl font-black font-sora text-blue-900 dark:text-blue-300">
+                      {adminReturns.filter((r) => ["PICKUP_ASSIGNED", "PICKED_UP"].includes(r.status)).length}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-blue-100 dark:bg-blue-900/50 rounded-2xl text-blue-700">
+                    <Truck size={20} />
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-3xl bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold text-emerald-700 uppercase block">Refunds Completed</span>
+                    <span className="text-2xl font-black font-sora text-emerald-900 dark:text-emerald-300">
+                      {adminReturns.filter((r) => r.status === "REFUNDED").length}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-emerald-100 dark:bg-emerald-900/50 rounded-2xl text-emerald-700">
+                    <CheckCircle2 size={20} />
+                  </div>
+                </div>
+              </div>
+
               {/* Status Filter Badges */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
                 {[
@@ -1537,10 +1649,10 @@ const AdminDashboard: React.FC = () => {
                   <button
                     key={f.key}
                     onClick={() => setReturnStatusFilter(f.key)}
-                    className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
                       returnStatusFilter === f.key
-                        ? "bg-blue-600 text-white shadow-sm"
-                        : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50"
+                        ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50"
                     }`}
                   >
                     {f.label}
@@ -1548,148 +1660,514 @@ const AdminDashboard: React.FC = () => {
                 ))}
               </div>
 
-              {/* Search Bar */}
-              <div className="w-full md:w-64">
-                <input
-                  type="text"
-                  placeholder="Search order or customer..."
-                  value={returnSearch}
-                  onChange={(e) => setReturnSearch(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                />
-              </div>
-            </div>
-
-            {/* Returns Table */}
-            <div className="glass-card overflow-hidden border border-white/40 dark:border-gray-700/20">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-gray-100 dark:border-gray-800 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 dark:bg-gray-800/50">
-                      <th className="p-4">Return ID / Order</th>
-                      <th className="p-4">Customer</th>
-                      <th className="p-4">Vendor</th>
-                      <th className="p-4">Returned Item(s)</th>
-                      <th className="p-4">Refund Amount</th>
-                      <th className="p-4">Status</th>
-                      <th className="p-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
-                    {adminReturns
-                      .filter((r) => {
-                        if (returnStatusFilter !== "ALL" && r.status !== returnStatusFilter) return false;
-                        if (returnSearch) {
-                          const s = returnSearch.toLowerCase();
-                          const matchesOrder = (r.orderNumber || "").toLowerCase().includes(s);
-                          const matchesCust = (r.customer?.name || "").toLowerCase().includes(s);
-                          const matchesPhone = (r.customer?.phone || "").toLowerCase().includes(s);
-                          if (!matchesOrder && !matchesCust && !matchesPhone) return false;
-                        }
-                        return true;
-                      })
-                      .map((ret) => (
-                        <tr key={ret._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                          <td className="p-4">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white block text-[11px]">
-                              #{ret._id.slice(-8).toUpperCase()}
-                            </span>
-                            <span className="text-[10px] text-gray-400">Order #{ret.orderNumber || "—"}</span>
-                            <span className="text-[10px] text-gray-400 block">
-                              {new Date(ret.createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
-                            </span>
-                          </td>
-
-                          <td className="p-4">
-                            <p className="font-bold text-slate-800 dark:text-slate-200">{ret.customer?.name || "Customer"}</p>
-                            <p className="text-gray-400 text-[11px]">{ret.customer?.phone || "—"}</p>
-                          </td>
-
-                          <td className="p-4">
-                            <span className="font-bold text-slate-700 dark:text-slate-300 block">
-                              {ret.vendorId?.shopName || ret.vendorId?.name || "Vendor"}
-                            </span>
-                            <span className="text-[10px] text-gray-400">{ret.vendorId?.email}</span>
-                          </td>
-
-                          <td className="p-4 space-y-1">
-                            {ret.items?.map((item: any, iIdx: number) => (
-                              <div key={iIdx} className="flex items-center gap-2">
-                                <span className="font-semibold text-slate-800 dark:text-slate-200">{item.name}</span>
-                                <span className="text-gray-400 font-mono text-[10px]">x{item.quantity}</span>
-                              </div>
-                            ))}
-                            <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full inline-block font-semibold">
-                              {(ret.items?.[0]?.reason || "OTHER").replace(/_/g, " ")}
-                            </span>
-                          </td>
-
-                          <td className="p-4 font-extrabold font-sora text-sm text-osc-blue">
-                            ₹{ret.totalRefundAmount?.toLocaleString() || 0}
-                          </td>
-
-                          <td className="p-4">
-                            <span
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase inline-block border ${
-                                ret.status === "REFUNDED"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : ret.status === "RETURN_REJECTED"
-                                  ? "bg-red-50 text-red-700 border-red-200"
-                                  : ret.status === "RETURN_APPROVED"
-                                  ? "bg-blue-50 text-blue-700 border-blue-200"
-                                  : ret.status === "RETURN_RECEIVED"
-                                  ? "bg-teal-50 text-teal-700 border-teal-200"
-                                  : "bg-amber-50 text-amber-700 border-amber-200"
-                              }`}
-                            >
-                              {ret.status.replace(/_/g, " ")}
-                            </span>
-                            {ret.pickup?.deliveryPartner && (
-                              <span className="block text-[10px] text-gray-400 mt-1">
-                                Agent: {ret.pickup.deliveryPartner.name}
+              {/* Returns Table */}
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="p-4 pl-6">Return Reference</th>
+                        <th className="p-4">Customer</th>
+                        <th className="p-4">Vendor</th>
+                        <th className="p-4">Item & Reason</th>
+                        <th className="p-4">Refund Amount</th>
+                        <th className="p-4">Status</th>
+                        <th className="p-4 pr-6 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                      {adminReturns
+                        .filter((r) => {
+                          if (returnStatusFilter !== "ALL" && r.status !== returnStatusFilter) return false;
+                          if (tableSearch) {
+                            const s = tableSearch.toLowerCase();
+                            const matchesOrder = (r.orderNumber || "").toLowerCase().includes(s);
+                            const matchesCust = (r.customer?.name || "").toLowerCase().includes(s);
+                            const matchesPhone = (r.customer?.phone || "").toLowerCase().includes(s);
+                            if (!matchesOrder && !matchesCust && !matchesPhone) return false;
+                          }
+                          return true;
+                        })
+                        .map((ret) => (
+                          <tr
+                            key={ret._id}
+                            className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                          >
+                            <td className="p-4 pl-6">
+                              <span className="font-mono font-bold text-slate-900 dark:text-white block text-[11px]">
+                                #{ret._id.slice(-8).toUpperCase()}
                               </span>
-                            )}
-                          </td>
+                              <span className="text-[10px] text-slate-400">Order #{ret.orderNumber || "—"}</span>
+                            </td>
 
-                          <td className="p-4 text-right">
-                            <button
-                              onClick={() => setSelectedReturnDetail(ret)}
-                              className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 rounded-xl font-bold text-xs transition-colors inline-flex items-center gap-1"
-                            >
-                              <Eye size={13} /> Manage
-                            </button>
+                            <td className="p-4">
+                              <p className="font-bold text-slate-900 dark:text-white">{ret.customer?.name || "Customer"}</p>
+                              <p className="text-slate-400 text-[11px] font-mono">{ret.customer?.phone || "—"}</p>
+                            </td>
+
+                            <td className="p-4">
+                              <p className="font-bold text-slate-800 dark:text-slate-200">
+                                {ret.vendorId?.shopName || ret.vendorId?.name || "Vendor"}
+                              </p>
+                              <p className="text-[11px] text-slate-400">{ret.vendorId?.email}</p>
+                            </td>
+
+                            <td className="p-4 space-y-1">
+                              {ret.items?.map((item: any, iIdx: number) => (
+                                <div key={iIdx} className="flex items-center gap-2">
+                                  <span className="font-semibold text-slate-800 dark:text-slate-200">{item.name}</span>
+                                  <span className="text-slate-400 font-mono text-[10px]">x{item.quantity}</span>
+                                </div>
+                              ))}
+                              <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md inline-block font-semibold">
+                                {(ret.items?.[0]?.reason || "OTHER").replace(/_/g, " ")}
+                              </span>
+                            </td>
+
+                            <td className="p-4 font-black font-sora text-sm text-blue-600 dark:text-blue-400">
+                              ₹{ret.totalRefundAmount?.toLocaleString() || 0}
+                            </td>
+
+                            <td className="p-4">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase inline-block border ${
+                                  ret.status === "REFUNDED"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800"
+                                    : ret.status === "RETURN_REJECTED"
+                                    ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:border-rose-800"
+                                    : ret.status === "RETURN_APPROVED"
+                                    ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:border-blue-800"
+                                    : ret.status === "RETURN_RECEIVED"
+                                    ? "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:border-teal-800"
+                                    : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800"
+                                }`}
+                              >
+                                {ret.status.replace(/_/g, " ")}
+                              </span>
+                              {ret.pickup?.deliveryPartner && (
+                                <span className="block text-[10px] text-slate-400 mt-1">
+                                  Agent: {ret.pickup.deliveryPartner.name}
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="p-4 pr-6 text-right">
+                              <button
+                                onClick={() => setSelectedReturnDetail(ret)}
+                                className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-xl font-bold text-xs transition inline-flex items-center gap-1"
+                              >
+                                <Eye size={13} /> Manage
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+
+                      {adminReturns.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="p-12 text-center text-slate-400">
+                            No return requests logged on the platform yet.
                           </td>
                         </tr>
-                      ))}
-
-                    {adminReturns.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="p-12 text-center text-gray-400 text-sm font-semibold">
-                          No return requests logged on the platform yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            </motion.div>
+          )}
+        </div>
+      </main>
+
+      {/* ========================================================= */}
+      {/* MODALS */}
+      {/* ========================================================= */}
+
+      {/* 1. DOCUMENT PREVIEW MODAL */}
+      <AnimatePresence>
+        {showDocModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">{showDocModal.title}</h3>
+                <button
+                  onClick={() => setShowDocModal(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="p-6 flex justify-center bg-slate-50 dark:bg-slate-950">
+                <img
+                  src={showDocModal.path}
+                  alt={showDocModal.title}
+                  className="max-h-[500px] object-contain rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+                  onError={(e: any) => {
+                    e.target.onerror = null;
+                    e.target.src = "https://via.placeholder.com/500x300?text=Document+File+Preview";
+                  }}
+                />
+              </div>
+            </motion.div>
           </div>
         )}
+      </AnimatePresence>
 
-        {/* RETURN DETAIL & ACTION MODAL */}
+      {/* 2. ADD VET MODAL */}
+      <AnimatePresence>
+        {showAddVet && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">Add Veterinarian</h3>
+                <button
+                  onClick={() => setShowAddVet(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <form onSubmit={handleAddVet} className="p-6 space-y-4">
+                <input
+                  placeholder="Doctor's Full Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.name}
+                  onChange={(e) => setVetForm({ ...vetForm, name: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.email}
+                  onChange={(e) => setVetForm({ ...vetForm, email: e.target.value })}
+                />
+                <input
+                  placeholder="Mobile Number"
+                  required
+                  maxLength={10}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.mobile}
+                  onChange={(e) => setVetForm({ ...vetForm, mobile: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="number"
+                  placeholder="Experience (Years)"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vetForm.experience}
+                  onChange={(e) => setVetForm({ ...vetForm, experience: e.target.value })}
+                />
+
+                <div className="space-y-3 pt-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">ID Proof</label>
+                    <input
+                      type="file"
+                      required
+                      className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                      onChange={(e) => setVetPhotos({ ...vetPhotos, idProof: e.target.files?.[0] })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Medical License</label>
+                    <input
+                      type="file"
+                      required
+                      className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                      onChange={(e) => setVetPhotos({ ...vetPhotos, license: e.target.files?.[0] })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Profile Photo</label>
+                    <input
+                      type="file"
+                      required
+                      className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                      onChange={(e) => setVetPhotos({ ...vetPhotos, photo: e.target.files?.[0] })}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs transition shadow-md shadow-blue-500/20"
+                >
+                  {loading ? "Registering..." : "Add Veterinarian"}
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 3. ADD AGENT MODAL */}
+      <AnimatePresence>
+        {showAddAgent && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">Add Field Agent</h3>
+                <button
+                  onClick={() => setShowAddAgent(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <form onSubmit={handleAddAgent} className="p-6 space-y-4">
+                <input
+                  placeholder="Agent Full Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={agentForm.name}
+                  onChange={(e) => setAgentForm({ ...agentForm, name: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={agentForm.email}
+                  onChange={(e) => setAgentForm({ ...agentForm, email: e.target.value })}
+                />
+                <input
+                  placeholder="Phone Number"
+                  required
+                  maxLength={10}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={agentForm.phone}
+                  onChange={(e) => setAgentForm({ ...agentForm, phone: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="password"
+                  placeholder="Set Portal Password"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={agentForm.password}
+                  onChange={(e) => setAgentForm({ ...agentForm, password: e.target.value })}
+                />
+
+                <div className="pt-2">
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">ID Proof</label>
+                  <input
+                    type="file"
+                    required
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setAgentPhotos({ ...agentPhotos, idProof: e.target.files?.[0] })}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs transition shadow-md shadow-blue-500/20"
+                >
+                  {loading ? "Adding..." : "Add Agent"}
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 4. ADD VENDOR MODAL */}
+      <AnimatePresence>
+        {showAddVendor && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">Add Shop Vendor</h3>
+                <button
+                  onClick={() => setShowAddVendor(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <form onSubmit={handleAddVendor} className="p-6 space-y-4">
+                <input
+                  placeholder="Representative Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.name}
+                  onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })}
+                />
+                <input
+                  placeholder="Shop Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.shopName}
+                  onChange={(e) => setVendorForm({ ...vendorForm, shopName: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Shop Email"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.email}
+                  onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })}
+                />
+                <input
+                  placeholder="Contact Mobile Number"
+                  required
+                  maxLength={10}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.mobile}
+                  onChange={(e) => setVendorForm({ ...vendorForm, mobile: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="date"
+                  placeholder="Established Since"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={vendorForm.shopSince}
+                  onChange={(e) => setVendorForm({ ...vendorForm, shopSince: e.target.value })}
+                />
+
+                <div className="space-y-2 pt-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">ID Proof</label>
+                    <input
+                      type="file"
+                      required
+                      className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                      onChange={(e) => setVendorPhotos({ ...vendorPhotos, idProof: e.target.files?.[0] })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Shop License</label>
+                    <input
+                      type="file"
+                      required
+                      className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                      onChange={(e) => setVendorPhotos({ ...vendorPhotos, license: e.target.files?.[0] })}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs transition shadow-md shadow-blue-500/20"
+                >
+                  {loading ? "Adding..." : "Add Vendor"}
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 5. ADD DELIVERY PARTNER MODAL */}
+      <AnimatePresence>
+        {showAddDelivery && (
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+            >
+              <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">Add Delivery Partner</h3>
+                <button
+                  onClick={() => setShowAddDelivery(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <form onSubmit={handleAddDelivery} className="p-6 space-y-4">
+                <input
+                  placeholder="Full Name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.name}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, name: e.target.value })}
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.email}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, email: e.target.value })}
+                />
+                <input
+                  type="tel"
+                  placeholder="Phone Number"
+                  maxLength={10}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.phone}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, phone: e.target.value.replace(/\D/g, "") })}
+                />
+                <input
+                  type="password"
+                  placeholder="Portal Password"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  value={deliveryForm.password}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, password: e.target.value })}
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs transition shadow-md shadow-blue-500/20"
+                >
+                  {loading ? "Adding..." : "Add Delivery Partner"}
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 6. RETURN INSPECT / ACTION MODAL */}
+      <AnimatePresence>
         {selectedReturnDetail && (
-          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl p-6 space-y-6 my-8 max-h-[90vh] overflow-y-auto font-sans">
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6 my-8 max-h-[90vh] overflow-y-auto"
+            >
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <RotateCcw className="text-blue-600" size={20} />
+                    <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40">
+                      <RotateCcw size={18} />
+                    </div>
                     <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">
                       Return #{selectedReturnDetail._id.slice(-8).toUpperCase()}
                     </h3>
                   </div>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-1">
                     Order Ref: #{selectedReturnDetail.orderNumber} • Submitted on{" "}
                     {new Date(selectedReturnDetail.createdAt).toLocaleString("en-IN")}
                   </p>
@@ -1697,23 +2175,23 @@ const AdminDashboard: React.FC = () => {
 
                 <button
                   onClick={() => setSelectedReturnDetail(null)}
-                  className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
+                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
                 >
                   <X size={18} />
                 </button>
               </div>
 
               {/* Status Banner */}
-              <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="text-gray-400 font-bold uppercase text-[10px] block">Current Status</span>
+                  <span className="text-slate-400 font-bold uppercase text-[10px] block">Current Status</span>
                   <span className="font-extrabold text-sm text-slate-900 dark:text-white capitalize">
                     {selectedReturnDetail.status.replace(/_/g, " ")}
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-gray-400 font-bold uppercase text-[10px] block">Refund Payable</span>
-                  <span className="text-base font-extrabold font-sora text-emerald-600">
+                  <span className="text-slate-400 font-bold uppercase text-[10px] block">Refund Payable</span>
+                  <span className="text-base font-black font-sora text-emerald-600">
                     ₹{selectedReturnDetail.totalRefundAmount}
                   </span>
                 </div>
@@ -1721,40 +2199,40 @@ const AdminDashboard: React.FC = () => {
 
               {/* Customer & Vendor Details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 bg-gray-50/70 dark:bg-gray-750/50 rounded-2xl border border-gray-100 dark:border-gray-700 space-y-1">
-                  <span className="font-bold text-gray-400 uppercase text-[10px] block">Customer Details</span>
-                  <p className="font-bold text-slate-800 dark:text-white">{selectedReturnDetail.customer?.name}</p>
-                  <p className="text-gray-500">{selectedReturnDetail.customer?.phone}</p>
-                  <p className="text-gray-500">{selectedReturnDetail.customer?.address}</p>
+                <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-1">
+                  <span className="font-bold text-slate-400 uppercase text-[10px] block">Customer Details</span>
+                  <p className="font-bold text-slate-900 dark:text-white">{selectedReturnDetail.customer?.name}</p>
+                  <p className="text-slate-500 font-mono">{selectedReturnDetail.customer?.phone}</p>
+                  <p className="text-slate-500">{selectedReturnDetail.customer?.address}</p>
                 </div>
 
-                <div className="p-4 bg-gray-50/70 dark:bg-gray-750/50 rounded-2xl border border-gray-100 dark:border-gray-700 space-y-1">
-                  <span className="font-bold text-gray-400 uppercase text-[10px] block">Vendor Details</span>
-                  <p className="font-bold text-slate-800 dark:text-white">
+                <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-1">
+                  <span className="font-bold text-slate-400 uppercase text-[10px] block">Vendor Details</span>
+                  <p className="font-bold text-slate-900 dark:text-white">
                     {selectedReturnDetail.vendorId?.shopName || selectedReturnDetail.vendorId?.name || "Vendor"}
                   </p>
-                  <p className="text-gray-500">{selectedReturnDetail.vendorId?.email}</p>
-                  <p className="text-gray-500">{selectedReturnDetail.vendorId?.mobile}</p>
+                  <p className="text-slate-500">{selectedReturnDetail.vendorId?.email}</p>
+                  <p className="text-slate-500 font-mono">{selectedReturnDetail.vendorId?.mobile}</p>
                 </div>
               </div>
 
               {/* Items & Evidence Photos */}
               <div className="space-y-3 text-xs">
-                <span className="font-bold text-gray-400 uppercase text-[10px] block">Returned Items & Reason</span>
-                <div className="divide-y divide-gray-100 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden p-3 bg-white dark:bg-gray-800 space-y-2">
+                <span className="font-bold text-slate-400 uppercase text-[10px] block">Returned Items & Reason</span>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden p-3 bg-white dark:bg-slate-900 space-y-2">
                   {selectedReturnDetail.items?.map((item: any, idx: number) => (
                     <div key={idx} className="pt-2 first:pt-0 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 dark:text-white text-sm">
                           {item.name} (Qty: {item.quantity})
                         </span>
-                        <span className="font-extrabold text-blue-600 font-sora">₹{item.refundAmount}</span>
+                        <span className="font-black text-blue-600 font-sora">₹{item.refundAmount}</span>
                       </div>
-                      <p className="text-amber-700 dark:text-amber-400 font-semibold text-[11px]">
+                      <p className="text-amber-700 dark:text-amber-300 font-semibold text-[11px]">
                         Reason: {item.reason.replace(/_/g, " ")}
                       </p>
                       {item.description && (
-                        <p className="text-gray-500 italic bg-gray-50 dark:bg-gray-700 p-2 rounded-lg">
+                        <p className="text-slate-500 italic bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl">
                           "{item.description}"
                         </p>
                       )}
@@ -1767,7 +2245,7 @@ const AdminDashboard: React.FC = () => {
                               <img
                                 src={img}
                                 alt={`Evidence ${i + 1}`}
-                                className="w-16 h-16 object-cover rounded-xl border border-gray-200 dark:border-gray-700 hover:opacity-90"
+                                className="w-16 h-16 object-cover rounded-xl border border-slate-200 dark:border-slate-700 hover:opacity-90 shadow-xs"
                               />
                             </a>
                           ))}
@@ -1781,15 +2259,15 @@ const AdminDashboard: React.FC = () => {
               {/* Audit Timeline */}
               {selectedReturnDetail.timeline && selectedReturnDetail.timeline.length > 0 && (
                 <div className="space-y-2 text-xs">
-                  <span className="font-bold text-gray-400 uppercase text-[10px] block">Audit Trail & Timeline</span>
-                  <div className="p-3 bg-gray-50 dark:bg-gray-750 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-2">
+                  <span className="font-bold text-slate-400 uppercase text-[10px] block">Audit Trail & Timeline</span>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
                     {selectedReturnDetail.timeline.map((event: any, eIdx: number) => (
                       <div key={eIdx} className="flex items-start justify-between text-[11px]">
                         <div>
                           <span className="font-bold text-slate-800 dark:text-white block">{event.message}</span>
-                          <span className="text-gray-400 capitalize text-[10px]">Actor: {event.actorRole || "System"}</span>
+                          <span className="text-slate-400 capitalize text-[10px]">Actor: {event.actorRole || "System"}</span>
                         </div>
-                        <span className="text-gray-400 font-mono text-[10px]">
+                        <span className="text-slate-400 font-mono text-[10px]">
                           {new Date(event.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
@@ -1799,7 +2277,7 @@ const AdminDashboard: React.FC = () => {
               )}
 
               {/* Action Controls based on Status */}
-              <div className="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-4">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
                 {/* 1. If RETURN_REQUESTED: Show Approve / Reject */}
                 {selectedReturnDetail.status === "RETURN_REQUESTED" && (
                   <div className="space-y-3">
@@ -1807,7 +2285,7 @@ const AdminDashboard: React.FC = () => {
                       <button
                         onClick={() => handleApproveReturn(selectedReturnDetail._id)}
                         disabled={processingReturnAction}
-                        className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                        className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
                       >
                         <CheckCircle2 size={16} /> Approve Return Request
                       </button>
@@ -1819,12 +2297,12 @@ const AdminDashboard: React.FC = () => {
                         placeholder="Rejection reason if declining..."
                         value={rejectionReasonInput}
                         onChange={(e) => setRejectionReasonInput(e.target.value)}
-                        className="flex-1 px-3.5 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl outline-none"
+                        className="flex-1 px-3.5 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl outline-none bg-slate-50 dark:bg-slate-800"
                       />
                       <button
                         onClick={() => handleRejectReturn(selectedReturnDetail._id)}
                         disabled={processingReturnAction}
-                        className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl text-xs transition-colors"
+                        className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl text-xs transition"
                       >
                         Reject
                       </button>
@@ -1834,15 +2312,15 @@ const AdminDashboard: React.FC = () => {
 
                 {/* 2. If RETURN_APPROVED: Show Assign Delivery Partner */}
                 {selectedReturnDetail.status === "RETURN_APPROVED" && (
-                  <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-3">
-                    <span className="font-bold text-blue-900 text-xs flex items-center gap-1.5">
+                  <div className="p-4 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-2xl space-y-3">
+                    <span className="font-bold text-blue-900 dark:text-blue-300 text-xs flex items-center gap-1.5">
                       <Truck size={15} /> Assign Pickup to Delivery Partner
                     </span>
                     <div className="flex items-center gap-3">
                       <select
                         value={selectedDeliveryPartnerForPickup}
                         onChange={(e) => setSelectedDeliveryPartnerForPickup(e.target.value)}
-                        className="flex-1 px-3 py-2 text-xs border border-blue-200 rounded-xl font-bold bg-white text-slate-800"
+                        className="flex-1 px-3 py-2 text-xs border border-blue-200 dark:border-blue-800 rounded-xl font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-white"
                       >
                         <option value="">-- Choose Delivery Partner --</option>
                         {deliveryPartners
@@ -1857,7 +2335,7 @@ const AdminDashboard: React.FC = () => {
                       <button
                         onClick={() => handleAssignPickup(selectedReturnDetail._id)}
                         disabled={processingReturnAction}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors"
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition"
                       >
                         Assign Pickup
                       </button>
@@ -1867,12 +2345,12 @@ const AdminDashboard: React.FC = () => {
 
                 {/* 3. If RETURN_RECEIVED or REFUND_FAILED or Direct Refund: Show Process Razorpay Refund */}
                 {["RETURN_RECEIVED", "REFUND_FAILED", "RETURN_APPROVED"].includes(selectedReturnDetail.status) && (
-                  <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between gap-4">
+                  <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between gap-4">
                     <div>
-                      <span className="font-bold text-emerald-900 text-xs block">
+                      <span className="font-bold text-emerald-900 dark:text-emerald-300 text-xs block">
                         Ready for Refund & Ledger Settlement
                       </span>
-                      <span className="text-[11px] text-emerald-700">
+                      <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
                         Will credit customer source account (₹{selectedReturnDetail.totalRefundAmount}) and record vendor ledger debit.
                       </span>
                     </div>
@@ -1880,7 +2358,7 @@ const AdminDashboard: React.FC = () => {
                     <button
                       onClick={() => handleProcessReturnRefund(selectedReturnDetail._id)}
                       disabled={processingReturnAction}
-                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm flex items-center gap-1.5 shrink-0"
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-sm flex items-center gap-1.5 shrink-0"
                     >
                       <IndianRupee size={15} /> Process Razorpay Refund
                     </button>
@@ -1889,40 +2367,49 @@ const AdminDashboard: React.FC = () => {
 
                 {/* 4. If REFUNDED: Summary badge */}
                 {selectedReturnDetail.status === "REFUNDED" && (
-                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
-                    <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between text-xs">
+                    <span className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
                       <CheckCircle2 size={16} className="text-emerald-600" />
                       Refund of ₹{selectedReturnDetail.totalRefundAmount} completed successfully.
                     </span>
                     {selectedReturnDetail.refund?.razorpayRefundId && (
-                      <span className="font-mono text-[11px] text-emerald-700">
+                      <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
                         Refund ID: {selectedReturnDetail.refund.razorpayRefundId}
                       </span>
                     )}
                   </div>
                 )}
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
+      </AnimatePresence>
 
-        {/* EDIT COMMISSION MODAL */}
+      {/* 7. EDIT COMMISSION MODAL */}
+      <AnimatePresence>
         {editingCommission && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-6 space-y-5">
-              <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-700 pb-3">
-                <h3 className="text-lg font-bold">Edit Commission Rule: {editingCommission.module}</h3>
+          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5"
+            >
+              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">
+                  Edit Commission Rule: {editingCommission.module}
+                </h3>
                 <button
                   onClick={() => setEditingCommission(null)}
-                  className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400"
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
                 >
-                  ✕
+                  <X size={20} />
                 </button>
               </div>
 
               <form onSubmit={handleSaveCommissionConfig} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                  <label className="block text-xs font-bold text-slate-400 uppercase mb-1">
                     Commission Percentage (%)
                   </label>
                   <input
@@ -1935,13 +2422,13 @@ const AdminDashboard: React.FC = () => {
                     onChange={(e) =>
                       setEditingCommission({ ...editingCommission, commissionPercentage: e.target.value })
                     }
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
-                    Fixed Transaction Fee (₹)
+                  <label className="block text-xs font-bold text-slate-400 uppercase mb-1">
+                    Fixed Base Fee (₹)
                   </label>
                   <input
                     type="number"
@@ -1950,7 +2437,7 @@ const AdminDashboard: React.FC = () => {
                     onChange={(e) =>
                       setEditingCommission({ ...editingCommission, fixedFee: e.target.value })
                     }
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent focus:ring-2 focus:ring-blue-500/20 outline-none text-sm font-semibold"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
                   />
                 </div>
 
@@ -1964,22 +2451,23 @@ const AdminDashboard: React.FC = () => {
                     }
                     className="rounded text-blue-600 focus:ring-blue-500"
                   />
-                  <label htmlFor="isActive" className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                  <label htmlFor="isActive" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Rule is Active
                   </label>
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition mt-4"
+                  disabled={loading}
+                  className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs transition mt-4 shadow-md shadow-blue-500/20"
                 >
-                  Save Changes
+                  Save Commission Rule
                 </button>
               </form>
-            </div>
+            </motion.div>
           </div>
         )}
-
+      </AnimatePresence>
     </div>
   );
 };
