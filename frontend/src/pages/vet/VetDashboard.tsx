@@ -9,7 +9,6 @@ import {
   XCircle,
   TrendingUp,
   Activity,
-  Award,
   Video,
   CreditCard,
   Loader2,
@@ -21,8 +20,17 @@ import {
   Plus,
   X,
   IndianRupee,
-  UserCheck,
+  FileText,
+  User,
+  Settings,
+  Phone,
+  Mail,
+  Printer,
   Sparkles,
+  HeartPulse,
+  AlertCircle,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -33,11 +41,12 @@ const timeSlots = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"
 const VetDashboard: React.FC = () => {
   const { toast } = useToast();
   const [vet, setVet] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "appointments" | "slots" | "financials">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "appointments" | "slots" | "financials" | "profile">("overview");
 
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [tableSearch, setTableSearch] = useState<string>("");
+  const [appointmentFilter, setAppointmentFilter] = useState<"all" | "scheduled" | "in-progress" | "completed" | "cancelled">("all");
   const [refreshing, setRefreshing] = useState(false);
 
   const [stats, setStats] = useState({
@@ -56,17 +65,34 @@ const VetDashboard: React.FC = () => {
   });
   const [ledgerEntries, setLedgerEntries] = useState<any[]>([]);
 
+  // Slots state
   const [createdSlots, setCreatedSlots] = useState<Record<string, boolean> | null>(null);
+  const [savingSlots, setSavingSlots] = useState(false);
 
-  // Reschedule state
+  // Reschedule modal state
   const [rescheduleAppt, setRescheduleAppt] = useState<any>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleSlots, setRescheduleSlots] = useState<Record<string, boolean>>({});
   const [hasRescheduleSlots, setHasRescheduleSlots] = useState(false);
 
-  // Consultation charges state
+  // Prescription modal state
+  const [prescriptionAppt, setPrescriptionAppt] = useState<any>(null);
+  const [prescriptionText, setPrescriptionText] = useState("");
+  const [clinicalNotes, setClinicalNotes] = useState("");
+  const [savingPrescription, setSavingPrescription] = useState(false);
+  const [viewPrescriptionAppt, setViewPrescriptionAppt] = useState<any>(null);
+
+  // Fee & Profile state
   const [consultationFee, setConsultationFee] = useState<number | string>(500);
   const [updatingFee, setUpdatingFee] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    email: "",
+    mobile: "",
+    experience: 0,
+  });
+  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const isRescheduleSlotPassed = (slotTime: string) => {
     if (!rescheduleDate) return false;
@@ -158,7 +184,14 @@ const VetDashboard: React.FC = () => {
     try {
       const stored = localStorage.getItem("vet");
       if (stored) {
-        setVet(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setVet(parsed);
+        setProfileForm({
+          name: parsed.name || "",
+          email: parsed.email || "",
+          mobile: parsed.mobile || "",
+          experience: parsed.experience || 0,
+        });
       } else {
         window.location.href = "/login";
       }
@@ -212,6 +245,12 @@ const VetDashboard: React.FC = () => {
         setVet(updatedVet);
         localStorage.setItem("vet", JSON.stringify(updatedVet));
         setConsultationFee(res.data.fee || 500);
+        setProfileForm({
+          name: res.data.name || "",
+          email: res.data.email || "",
+          mobile: res.data.mobile || "",
+          experience: res.data.experience || 0,
+        });
       })
       .catch((err) => {
         console.error("Failed to load live vet profile:", err);
@@ -241,6 +280,7 @@ const VetDashboard: React.FC = () => {
     }
   };
 
+  // Create standard slots
   const createSlots = async () => {
     if (!date) {
       toast({ title: "Please choose a date", variant: "destructive" });
@@ -251,15 +291,44 @@ const VetDashboard: React.FC = () => {
     timeSlots.forEach((t) => (slotsObj[t] = false));
 
     try {
+      setSavingSlots(true);
       await axios.post(`/vets/${vet._id}/slots`, {
         date,
         slots: slotsObj,
       });
 
-      toast({ title: "✅ Availability slots created in MongoDB!" });
+      toast({ title: `✅ Standard consultation slots published for ${date}!` });
       fetchSlots();
     } catch (err) {
       toast({ title: "Failed to create slots", variant: "destructive" });
+    } finally {
+      setSavingSlots(false);
+    }
+  };
+
+  // Toggle individual slot availability
+  const handleToggleSingleSlot = async (slotTime: string) => {
+    if (!date || !vet?._id) return;
+    const currentStatus = createdSlots ? createdSlots[slotTime] : false;
+    const newStatus = !currentStatus;
+
+    const newSlots = { ...(createdSlots || {}) };
+    timeSlots.forEach((t) => {
+      if (newSlots[t] === undefined) newSlots[t] = false;
+    });
+    newSlots[slotTime] = newStatus;
+
+    try {
+      await axios.post(`/vets/${vet._id}/slots`, {
+        date,
+        slots: newSlots,
+      });
+      setCreatedSlots(newSlots);
+      toast({
+        title: newStatus ? `Slot ${slotTime} blocked` : `Slot ${slotTime} opened for patients`,
+      });
+    } catch (err) {
+      toast({ title: "Failed to update slot status", variant: "destructive" });
     }
   };
 
@@ -273,17 +342,82 @@ const VetDashboard: React.FC = () => {
     }
   };
 
-  // Search Filter
-  const filterList = (list: any[], searchFields: string[]) => {
-    if (!tableSearch) return list;
-    const q = tableSearch.toLowerCase();
-    return list.filter((item) =>
-      searchFields.some((f) => {
-        const val = f.split(".").reduce((o, i) => (o ? o[i] : null), item);
-        return val ? String(val).toLowerCase().includes(q) : false;
-      })
-    );
+  // Save Prescription & Clinical Notes
+  const handleSavePrescription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prescriptionAppt?._id) return;
+
+    try {
+      setSavingPrescription(true);
+      await axios.put(`/appointments/${prescriptionAppt._id}`, {
+        prescription: prescriptionText,
+        notes: clinicalNotes,
+        status: "completed",
+      });
+
+      toast({
+        title: "🩺 Prescription Issued Successfully!",
+        description: "Patient has been notified with prescription details.",
+      });
+
+      setPrescriptionAppt(null);
+      setPrescriptionText("");
+      setClinicalNotes("");
+      loadVetData();
+    } catch (err) {
+      toast({ title: "Failed to issue prescription", variant: "destructive" });
+    } finally {
+      setSavingPrescription(false);
+    }
   };
+
+  // Save Doctor Profile
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vet?._id) return;
+
+    try {
+      setSavingProfile(true);
+      const data = new FormData();
+      data.append("name", profileForm.name);
+      data.append("email", profileForm.email);
+      data.append("mobile", profileForm.mobile);
+      data.append("experience", String(profileForm.experience));
+      data.append("fee", String(consultationFee));
+      if (profilePhoto) {
+        data.append("photo", profilePhoto);
+      }
+
+      const res = await axios.put(`/vets/${vet._id}`, data);
+      const updated = { ...vet, ...res.data };
+      setVet(updated);
+      localStorage.setItem("vet", JSON.stringify(updated));
+
+      toast({ title: "✅ Profile details updated successfully!" });
+    } catch (err) {
+      toast({ title: "Failed to update profile", variant: "destructive" });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // Search and Tab Filtering
+  const filteredAppointments = appointments
+    .filter((a) => {
+      if (appointmentFilter === "all") return true;
+      return a.status === appointmentFilter;
+    })
+    .filter((a) => {
+      if (!tableSearch) return true;
+      const q = tableSearch.toLowerCase();
+      return (
+        (a.petName && a.petName.toLowerCase().includes(q)) ||
+        (a.ownerName && a.ownerName.toLowerCase().includes(q)) ||
+        (a.phone && a.phone.includes(q)) ||
+        (a.reason && a.reason.toLowerCase().includes(q)) ||
+        (a.status && a.status.toLowerCase().includes(q))
+      );
+    });
 
   const upcomingConsultationsCount = appointments.filter((a) => a.status === "scheduled" || a.status === "in-progress").length;
 
@@ -312,7 +446,7 @@ const VetDashboard: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider rounded-md bg-cyan-100 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-400 border border-cyan-200/60 dark:border-cyan-800/60">
-                    Medical Practitioner
+                    Medical Doctor
                   </span>
                 </div>
               </div>
@@ -327,7 +461,7 @@ const VetDashboard: React.FC = () => {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
               <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Consultation Ready
+                Clinic Live
               </span>
             </div>
             <span className="text-[10px] font-mono text-slate-400">Node :3001</span>
@@ -420,6 +554,24 @@ const VetDashboard: React.FC = () => {
               </div>
               <ChevronRight size={14} className="opacity-40" />
             </button>
+
+            <button
+              onClick={() => {
+                setActiveTab("profile");
+                setTableSearch("");
+              }}
+              className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "profile"
+                  ? "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Settings size={18} />
+                <span>Doctor Profile</span>
+              </div>
+              <ChevronRight size={14} className="opacity-40" />
+            </button>
           </nav>
         </div>
 
@@ -458,7 +610,11 @@ const VetDashboard: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-black font-sora tracking-tight text-slate-900 dark:text-white capitalize">
-                {activeTab === "overview" ? "Veterinary Practice Desk" : `${activeTab} Management`}
+                {activeTab === "overview"
+                  ? "Veterinary Practice Desk"
+                  : activeTab === "profile"
+                  ? "Doctor Profile Settings"
+                  : `${activeTab} Management`}
               </h1>
               <Badge variant="outline" className="text-[10px] font-bold text-cyan-600 border-cyan-200">
                 VERIFIED DOCTOR
@@ -637,9 +793,10 @@ const VetDashboard: React.FC = () => {
                     />
                     <button
                       onClick={createSlots}
-                      className="px-6 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-2xl font-bold text-xs shadow-md shadow-blue-500/20 transition"
+                      disabled={savingSlots}
+                      className="px-6 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-2xl font-bold text-xs shadow-md shadow-blue-500/20 transition flex items-center gap-1.5"
                     >
-                      Open Slots for Date
+                      {savingSlots ? <Loader2 className="animate-spin" size={14} /> : <Plus size={14} />} Open Slots
                     </button>
                   </div>
 
@@ -675,129 +832,173 @@ const VetDashboard: React.FC = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+              className="space-y-4"
             >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <th className="p-4 pl-6">Patient & Owner</th>
-                      <th className="p-4">Date & Time</th>
-                      <th className="p-4">Reason / Mode</th>
-                      <th className="p-4">Payment</th>
-                      <th className="p-4">Status</th>
-                      <th className="p-4 pr-6 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
-                    {filterList(appointments, ["petName", "ownerName", "phone", "reason", "date", "status"]).map((a) => (
-                      <tr
-                        key={a._id}
-                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
-                      >
-                        <td className="p-4 pl-6">
-                          <p className="font-bold text-slate-900 dark:text-white">{a.petName || "Pet Checkup"}</p>
-                          <p className="text-[11px] text-slate-400">
-                            {a.ownerName || "Pet Parent"} • {a.phone || "—"}
-                          </p>
-                        </td>
-                        <td className="p-4">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                            {a.date ? new Date(a.date).toLocaleDateString() : "—"}
-                          </span>
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                            <Clock size={11} /> {a.time}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                            {a.reason || "General Consultation"}
-                          </span>
-                          <span className="text-[10px] text-blue-600 font-bold uppercase">{a.type || "Online HD"}</span>
-                        </td>
-                        <td className="p-4">
-                          <span
-                            className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full border ${
-                              a.paymentStatus === "paid"
-                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40"
-                                : a.paymentStatus === "free"
-                                ? "bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-950/40"
-                                : "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40"
-                            }`}
-                          >
-                            {a.paymentStatus === "paid" ? `Paid ₹${a.amount || 500}` : a.paymentStatus === "free" ? "Free" : "Pending"}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <span
-                            className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
-                              a.status === "completed"
-                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40"
-                                : a.status === "cancelled"
-                                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40"
-                                : "bg-blue-50 text-blue-700 dark:bg-blue-950/40"
-                            }`}
-                          >
-                            {a.status}
-                          </span>
-                        </td>
-                        <td className="p-4 pr-6 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {a.status === "scheduled" && (
-                              <button
-                                onClick={() => handleStartCall(a)}
-                                className="px-3 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-1.5 transition shadow-sm"
-                                title="Start Consultation Room"
-                              >
-                                <Video size={13} /> Start Call
-                              </button>
-                            )}
-                            {a.status === "in-progress" && (
-                              <button
-                                onClick={() => handleStartCall(a)}
-                                className="px-3 py-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl flex items-center gap-1.5 transition dark:bg-emerald-950/40"
-                                title="Rejoin Active Session"
-                              >
-                                <Video size={13} /> Rejoin
-                              </button>
-                            )}
-                            {a.status === "scheduled" && (
-                              <button
-                                onClick={() => setRescheduleAppt(a)}
-                                className="p-2 bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/40 rounded-xl transition"
-                                title="Reschedule Session"
-                              >
-                                <Clock size={15} />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => handleUpdateStatus(a._id, "completed")}
-                              className="p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 rounded-xl transition"
-                              title="Mark as Completed"
-                            >
-                              <CheckCircle size={15} />
-                            </button>
-                            <button
-                              onClick={() => handleUpdateStatus(a._id, "cancelled")}
-                              className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 rounded-xl transition"
-                              title="Cancel Consultation"
-                            >
-                              <XCircle size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+              {/* Filter Sub-nav */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(["all", "scheduled", "in-progress", "completed", "cancelled"] as const).map((statusKey) => (
+                  <button
+                    key={statusKey}
+                    onClick={() => setAppointmentFilter(statusKey)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize transition ${
+                      appointmentFilter === statusKey
+                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    {statusKey.replace("-", " ")}
+                  </button>
+                ))}
+              </div>
 
-                    {appointments.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="p-12 text-center text-slate-400">
-                          No consultations booked in your calendar yet.
-                        </td>
+              {/* Consultations Table */}
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="p-4 pl-6">Patient & Owner</th>
+                        <th className="p-4">Date & Time</th>
+                        <th className="p-4">Reason / Mode</th>
+                        <th className="p-4">Payment</th>
+                        <th className="p-4">Status</th>
+                        <th className="p-4 pr-6 text-right">Actions</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                      {filteredAppointments.map((a) => (
+                        <tr
+                          key={a._id}
+                          className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          <td className="p-4 pl-6">
+                            <p className="font-bold text-slate-900 dark:text-white text-sm">{a.petName || "Pet Patient"}</p>
+                            <p className="text-[11px] text-slate-400">
+                              {a.ownerName || "Pet Parent"} • {a.phone || "—"}
+                            </p>
+                          </td>
+                          <td className="p-4">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                              {a.date ? new Date(a.date).toLocaleDateString() : "—"}
+                            </span>
+                            <span className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                              <Clock size={11} /> {a.time}
+                            </span>
+                          </td>
+                          <td className="p-4">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                              {a.reason || a.intakeForm?.reason || "General Consultation"}
+                            </span>
+                            <span className="text-[10px] text-blue-600 font-bold uppercase">{a.appointmentType || "Online HD"}</span>
+                          </td>
+                          <td className="p-4">
+                            <span
+                              className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full border ${
+                                a.paymentStatus === "paid"
+                                  ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40"
+                                  : a.paymentStatus === "free"
+                                  ? "bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-950/40"
+                                  : "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40"
+                              }`}
+                            >
+                              {a.paymentStatus === "paid" ? `Paid ₹${a.amount || 500}` : a.paymentStatus === "free" ? "Free" : "Pending"}
+                            </span>
+                          </td>
+                          <td className="p-4">
+                            <span
+                              className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full uppercase ${
+                                a.status === "completed"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 border border-emerald-200"
+                                  : a.status === "cancelled"
+                                  ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 border border-rose-200"
+                                  : "bg-blue-50 text-blue-700 dark:bg-blue-950/40 border border-blue-200"
+                              }`}
+                            >
+                              {a.status}
+                            </span>
+                          </td>
+                          <td className="p-4 pr-6 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {a.status === "scheduled" && (
+                                <button
+                                  onClick={() => handleStartCall(a)}
+                                  className="px-3 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl flex items-center gap-1.5 transition shadow-sm"
+                                  title="Start Consultation Room"
+                                >
+                                  <Video size={13} /> Start Call
+                                </button>
+                              )}
+                              {a.status === "in-progress" && (
+                                <button
+                                  onClick={() => handleStartCall(a)}
+                                  className="px-3 py-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl flex items-center gap-1.5 transition dark:bg-emerald-950/40"
+                                  title="Rejoin Active Session"
+                                >
+                                  <Video size={13} /> Rejoin
+                                </button>
+                              )}
+
+                              {/* Prescribe / Notes Button */}
+                              <button
+                                onClick={() => {
+                                  setPrescriptionAppt(a);
+                                  setPrescriptionText(a.prescription || "");
+                                  setClinicalNotes(a.notes || "");
+                                }}
+                                className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 rounded-xl transition"
+                                title="Write Prescription & Medical Notes"
+                              >
+                                <FileText size={15} />
+                              </button>
+
+                              {a.prescription && (
+                                <button
+                                  onClick={() => setViewPrescriptionAppt(a)}
+                                  className="p-2 bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950/40 rounded-xl transition"
+                                  title="View Prescription Slip"
+                                >
+                                  <Printer size={15} />
+                                </button>
+                              )}
+
+                              {a.status === "scheduled" && (
+                                <button
+                                  onClick={() => setRescheduleAppt(a)}
+                                  className="p-2 bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/40 rounded-xl transition"
+                                  title="Reschedule Session"
+                                >
+                                  <Clock size={15} />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleUpdateStatus(a._id, "completed")}
+                                className="p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 rounded-xl transition"
+                                title="Mark as Completed"
+                              >
+                                <CheckCircle size={15} />
+                              </button>
+                              <button
+                                onClick={() => handleUpdateStatus(a._id, "cancelled")}
+                                className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 rounded-xl transition"
+                                title="Cancel Consultation"
+                              >
+                                <XCircle size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+
+                      {filteredAppointments.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="p-12 text-center text-slate-400">
+                            No consultations match your filter or search query.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </motion.div>
           )}
@@ -812,13 +1013,23 @@ const VetDashboard: React.FC = () => {
               transition={{ duration: 0.3 }}
               className="rounded-3xl p-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6"
             >
-              <div>
-                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">
-                  Consultation Calendar Slots
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Select a specific day to inspect or publish new 1-hour appointment windows.
-                </p>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">
+                    Consultation Calendar Slots
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Click on any individual slot to toggle between Open / Blocked, or publish standard 8-hour windows.
+                  </p>
+                </div>
+
+                <button
+                  onClick={createSlots}
+                  disabled={savingSlots}
+                  className="px-6 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-2xl font-bold text-xs shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2"
+                >
+                  {savingSlots ? <Loader2 className="animate-spin" size={14} /> : <Plus size={14} />} Open All Standard Slots
+                </button>
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4 max-w-xl">
@@ -829,39 +1040,50 @@ const VetDashboard: React.FC = () => {
                   onChange={(e) => setDate(e.target.value)}
                   className="flex-1 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900 dark:text-white"
                 />
-                <button
-                  onClick={createSlots}
-                  className="px-6 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-2xl font-bold text-xs shadow-md shadow-blue-500/20 transition"
-                >
-                  Publish Slots
-                </button>
               </div>
 
               {createdSlots ? (
                 <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                    Slot Status for {date}
-                  </span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                      Live Slots for {date}
+                    </span>
+                    <span className="text-[11px] text-slate-400">Click any card to toggle availability</span>
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {Object.keys(createdSlots).map((time) => (
-                      <div
-                        key={time}
-                        className={`p-4 rounded-2xl border flex flex-col items-center justify-center gap-1 transition ${
-                          createdSlots[time]
-                            ? "bg-rose-50/70 border-rose-200 text-rose-700 dark:bg-rose-950/20 dark:border-rose-900/30"
-                            : "bg-emerald-50/70 border-emerald-200 text-emerald-700 dark:bg-emerald-950/20 dark:border-emerald-900/30"
-                        }`}
-                      >
-                        <Clock size={16} className="opacity-70" />
-                        <span className="font-extrabold text-sm">{time}</span>
-                        <span className="text-[10px] font-bold uppercase">{createdSlots[time] ? "Booked" : "Open for Booking"}</span>
-                      </div>
-                    ))}
+                    {timeSlots.map((time) => {
+                      const isBookedOrBlocked = createdSlots[time] === true;
+                      return (
+                        <button
+                          key={time}
+                          onClick={() => handleToggleSingleSlot(time)}
+                          className={`p-4 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition text-center hover:scale-[1.02] cursor-pointer ${
+                            isBookedOrBlocked
+                              ? "bg-rose-50/70 border-rose-200 text-rose-700 dark:bg-rose-950/20 dark:border-rose-900/30"
+                              : "bg-emerald-50/70 border-emerald-200 text-emerald-700 dark:bg-emerald-950/20 dark:border-emerald-900/30"
+                          }`}
+                        >
+                          <div className="flex items-center gap-1">
+                            {isBookedOrBlocked ? <Lock size={14} /> : <Unlock size={14} />}
+                            <span className="font-extrabold text-sm">{time}</span>
+                          </div>
+                          <span className="text-[10px] font-bold uppercase">
+                            {isBookedOrBlocked ? "Blocked / Booked" : "Open for Booking"}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
-                <div className="p-8 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl text-slate-400 text-xs font-medium">
-                  Please pick a date to view or open consultation slots.
+                <div className="p-8 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl text-slate-400 text-xs font-medium space-y-2">
+                  <p>No availability published yet for {date}.</p>
+                  <button
+                    onClick={createSlots}
+                    className="px-4 py-2 bg-blue-50 text-blue-600 rounded-xl font-bold text-xs"
+                  >
+                    Click to Open 10 AM - 5 PM Slots
+                  </button>
                 </div>
               )}
             </motion.div>
@@ -994,11 +1216,255 @@ const VetDashboard: React.FC = () => {
               </div>
             </motion.div>
           )}
+
+          {/* ========================================================= */}
+          {/* 5. DOCTOR PROFILE SETTINGS TAB */}
+          {/* ========================================================= */}
+          {activeTab === "profile" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="rounded-3xl p-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6 max-w-2xl"
+            >
+              <div>
+                <h3 className="text-lg font-bold font-sora text-slate-900 dark:text-white">
+                  Doctor Profile & Practice Details
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Update your contact details, clinical experience, and consultation charges.
+                </p>
+              </div>
+
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Doctor Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={profileForm.name}
+                    onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      required
+                      value={profileForm.email}
+                      onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Mobile Phone</label>
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      value={profileForm.mobile}
+                      onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value.replace(/\D/g, "") })}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Years of Experience</label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={profileForm.experience}
+                      onChange={(e) => setProfileForm({ ...profileForm, experience: Number(e.target.value) })}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Consultation Fee (₹)</label>
+                    <input
+                      type="number"
+                      min={100}
+                      required
+                      value={consultationFee}
+                      onChange={(e) => setConsultationFee(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Update Doctor Photo</label>
+                  <input
+                    type="file"
+                    className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                    onChange={(e) => setProfilePhoto(e.target.files?.[0] || null)}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="w-full mt-4 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2"
+                >
+                  {savingProfile ? <Loader2 className="animate-spin" size={14} /> : "Save Profile Details"}
+                </button>
+              </form>
+            </motion.div>
+          )}
         </div>
       </main>
 
       {/* ========================================================= */}
-      {/* RESCHEDULE MODAL */}
+      {/* 1. PRESCRIPTION WRITER MODAL */}
+      {/* ========================================================= */}
+      <AnimatePresence>
+        {prescriptionAppt && (
+          <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex justify-between items-center border-b pb-3 border-slate-100 dark:border-slate-800">
+                <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white flex items-center gap-2">
+                  <FileText size={18} className="text-blue-600" /> Issue Clinical Prescription
+                </h3>
+                <button
+                  onClick={() => setPrescriptionAppt(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl text-xs space-y-0.5">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Patient: {prescriptionAppt.petName} ({prescriptionAppt.ownerName})
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Phone: {prescriptionAppt.phone} • Date: {new Date(prescriptionAppt.date).toLocaleDateString()}
+                </p>
+              </div>
+
+              <form onSubmit={handleSavePrescription} className="space-y-3.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Rx / Medications & Dosage Instructions
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    placeholder="e.g. 1. Meloxicam 0.5mg - 1 tab daily after food (3 days)&#10;2. Amoxicillin 250mg - twice daily"
+                    value={prescriptionText}
+                    onChange={(e) => setPrescriptionText(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Clinical Observations & Diet / Follow-up Notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="e.g. Keep hydrated. Follow up after 5 days if fever persists."
+                    value={clinicalNotes}
+                    onChange={(e) => setClinicalNotes(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingPrescription}
+                  className="w-full py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2"
+                >
+                  {savingPrescription ? <Loader2 className="animate-spin" size={14} /> : "Sign & Send Prescription"}
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ========================================================= */}
+      {/* 2. PRESCRIPTION PREVIEW / SLIP MODAL */}
+      {/* ========================================================= */}
+      <AnimatePresence>
+        {viewPrescriptionAppt && (
+          <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex justify-between items-center border-b pb-3 border-slate-100 dark:border-slate-800">
+                <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white flex items-center gap-2">
+                  <Printer size={18} className="text-teal-600" /> Prescription Slip
+                </h3>
+                <button
+                  onClick={() => setViewPrescriptionAppt(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-5 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3 font-mono text-xs">
+                <div className="border-b pb-2 border-slate-200 dark:border-slate-700 flex justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-slate-900 dark:text-white font-sora">
+                      Dr. {vet?.name || "Veterinarian"}
+                    </p>
+                    <p className="text-[10px] text-slate-400">OSCPETS Telehealth Clinic</p>
+                  </div>
+                  <span className="text-[10px] text-slate-400">{new Date(viewPrescriptionAppt.date).toLocaleDateString()}</span>
+                </div>
+
+                <div>
+                  <p className="text-[10px] text-slate-400 uppercase">Patient</p>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {viewPrescriptionAppt.petName} (Parent: {viewPrescriptionAppt.ownerName})
+                  </p>
+                </div>
+
+                <div className="pt-2">
+                  <p className="text-[10px] text-slate-400 uppercase font-bold text-blue-600">Rx / Prescribed Medication</p>
+                  <p className="whitespace-pre-wrap mt-1 text-slate-800 dark:text-slate-200">
+                    {viewPrescriptionAppt.prescription}
+                  </p>
+                </div>
+
+                {viewPrescriptionAppt.notes && (
+                  <div className="pt-2">
+                    <p className="text-[10px] text-slate-400 uppercase font-bold">Clinical Notes</p>
+                    <p className="whitespace-pre-wrap mt-1 text-slate-700 dark:text-slate-300">
+                      {viewPrescriptionAppt.notes}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={() => window.print()}
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
+              >
+                <Printer size={14} /> Print / Save PDF
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ========================================================= */}
+      {/* 3. RESCHEDULE MODAL */}
       {/* ========================================================= */}
       <AnimatePresence>
         {rescheduleAppt && (
@@ -1090,4 +1556,5 @@ const VetDashboard: React.FC = () => {
     </div>
   );
 };
+
 export default VetDashboard;
