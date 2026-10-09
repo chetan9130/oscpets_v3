@@ -207,7 +207,7 @@ const UserAppointments = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-955 pt-28 pb-16 transition-colors duration-300">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-955 pt-24 sm:pt-28 pb-12 sm:pb-16 transition-colors duration-300">
       <Helmet>
         <title>My Appointments | Vet Consultations | OSCPETS</title>
       </Helmet>
@@ -216,21 +216,21 @@ const UserAppointments = () => {
       {/* Decorative Blob */}
       <div className="absolute top-[10%] left-[5%] w-[25rem] h-[25rem] rounded-full bg-blue-100/20 dark:bg-blue-950/10 blur-3xl pointer-events-none" />
 
-      <div className="container-custom relative z-10 max-w-5xl mx-auto px-4 w-full space-y-6">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2">
+      <div className="container-custom relative z-10 max-w-5xl mx-auto px-3 sm:px-6 w-full space-y-6">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2 text-xs sm:text-sm font-bold">
           <ArrowLeft className="w-4 h-4 mr-1" /> Back
         </Button>
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-150 dark:border-gray-800 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-150 dark:border-gray-800 pb-6">
           <div className="space-y-1">
-            <h1 className="text-3xl font-extrabold font-sora text-osc-slate dark:text-white flex items-center gap-2">
-              <HeartPulse className="text-osc-blue" size={28} /> My Appointments
+            <h1 className="text-2xl sm:text-3xl font-extrabold font-sora text-osc-slate dark:text-white flex items-center gap-2">
+              <HeartPulse className="text-osc-blue" size={26} /> My Appointments
             </h1>
             <p className="text-xs text-gray-400 dark:text-gray-500 font-semibold tracking-wider uppercase">
               Manage and track scheduled veterinarian consultations
             </p>
           </div>
-          <div className="text-sm font-bold text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 px-4 py-2 rounded-xl border border-gray-150 dark:border-gray-800 shadow-sm shrink-0 w-fit">
+          <div className="text-xs sm:text-sm font-bold text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-gray-150 dark:border-gray-800 shadow-sm shrink-0 w-fit">
             Total Bookings: <span className="text-osc-blue font-extrabold">{appointments.length}</span>
           </div>
         </div>
@@ -241,33 +241,33 @@ const UserAppointments = () => {
             <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">Loading consultations...</p>
           </div>
         ) : appointments.length === 0 ? (
-          <div className="glass-card p-16 text-center border border-white/40 dark:border-gray-700/20 max-w-lg mx-auto space-y-4">
-            <Calendar size={48} className="mx-auto text-gray-300 dark:text-gray-700 animate-pulse" />
+          <div className="glass-card p-8 sm:p-16 text-center border border-white/40 dark:border-gray-700/20 max-w-lg mx-auto space-y-4 rounded-2xl sm:rounded-3xl">
+            <Calendar size={44} className="mx-auto text-gray-300 dark:text-gray-700 animate-pulse" />
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-osc-slate dark:text-white">No Consultations Found</h3>
-              <p className="text-sm text-gray-500">You haven't scheduled any veterinarian appointments yet.</p>
+              <p className="text-xs sm:text-sm text-gray-500">You haven't scheduled any veterinarian appointments yet.</p>
             </div>
-            <Button onClick={() => navigate("/vets")} className="font-bold px-6 py-2.5">
+            <Button onClick={() => navigate("/vets")} className="font-bold px-6 py-2.5 rounded-xl">
               Find and Book a Vet
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {appointments.map((a) => (
               <Card 
                 key={a._id} 
-                className="glass-card p-6 border border-white/40 dark:border-gray-700/20 hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col justify-between"
+                className="glass-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-white/60 dark:border-gray-800 shadow-md hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col justify-between bg-white/80 dark:bg-gray-900/80 backdrop-blur-md"
               >
                 <div className="space-y-4">
                   {/* Top Row: ID, Appointment Status & Payment Status */}
-                  <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 pb-3">
+                  <div className="flex flex-wrap justify-between items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
                     <div className="space-y-0.5">
-                      <span className="block text-[10px] text-gray-400 dark:text-gray-500 font-bold uppercase tracking-wider">Booking ID</span>
-                      <span className="font-extrabold text-sm text-osc-slate dark:text-white font-mono">
+                      <span className="block text-[9px] sm:text-[10px] text-gray-400 dark:text-gray-500 font-bold uppercase tracking-wider">Booking ID</span>
+                      <span className="font-extrabold text-xs sm:text-sm text-osc-slate dark:text-white font-mono">
                         #{a._id.toUpperCase().slice(-8)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Badge className={`${statusColors[a.status] || "bg-gray-100 text-gray-700"} capitalize px-2.5 py-0.5 rounded-full font-bold text-[10px]`}>
                         {a.status}
                       </Badge>
@@ -287,11 +287,11 @@ const UserAppointments = () => {
                   <div className="grid grid-cols-1 gap-3">
                     {/* Vet */}
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center text-osc-blue shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center text-osc-blue shrink-0">
                         <User size={15} />
                       </div>
                       <div>
-                        <span className="block text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase">Consultant Veterinarian</span>
+                        <span className="block text-[9px] sm:text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase">Consultant Veterinarian</span>
                         <span className="text-xs font-bold text-osc-slate dark:text-gray-200">
                           {a.vetId?.name || "Not Assigned"}
                         </span>
@@ -300,11 +300,11 @@ const UserAppointments = () => {
 
                     {/* Pet */}
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-cyan-50 dark:bg-cyan-950/30 flex items-center justify-center text-osc-cyan shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-cyan-50 dark:bg-cyan-950/30 flex items-center justify-center text-osc-cyan shrink-0">
                         <PawPrint size={15} />
                       </div>
                       <div>
-                        <span className="block text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase">Pet Name / Type</span>
+                        <span className="block text-[9px] sm:text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase">Pet Name / Type</span>
                         <span className="text-xs font-bold text-osc-slate dark:text-gray-200">
                           {a.petName} {a.petType ? `(${a.petType})` : ""}
                         </span>
@@ -312,16 +312,16 @@ const UserAppointments = () => {
                     </div>
 
                     {/* Schedule Timing */}
-                    <div className="grid grid-cols-2 gap-3 border-t border-gray-100/60 dark:border-gray-800/40 pt-3">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 border-t border-gray-100/60 dark:border-gray-800/40 pt-3">
                       <div className="flex items-center gap-2">
-                        <Calendar size={14} className="text-gray-400" />
-                        <span className="text-xs text-gray-600 dark:text-gray-300 font-medium">
+                        <Calendar size={13} className="text-gray-400" />
+                        <span className="text-[11px] sm:text-xs text-gray-600 dark:text-gray-300 font-medium">
                           {new Date(a.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Clock size={14} className="text-gray-400" />
-                        <span className="text-xs text-gray-600 dark:text-gray-300 font-medium">
+                        <Clock size={13} className="text-gray-400" />
+                        <span className="text-[11px] sm:text-xs text-gray-600 dark:text-gray-300 font-medium">
                           {a.time}
                         </span>
                       </div>
@@ -329,8 +329,8 @@ const UserAppointments = () => {
 
                     {/* Reason */}
                     <div className="pt-2 border-t border-gray-100/60 dark:border-gray-800/40">
-                      <span className="block text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase mb-0.5">Reason for Visit</span>
-                      <p className="text-xs text-gray-500 dark:text-gray-450 leading-relaxed font-medium bg-gray-100/30 dark:bg-gray-900/30 p-2.5 rounded-lg border border-gray-150/40 dark:border-gray-800/30">
+                      <span className="block text-[9px] sm:text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase mb-0.5">Reason for Visit</span>
+                      <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-450 leading-relaxed font-medium bg-gray-50 dark:bg-gray-900/40 p-2.5 rounded-xl border border-gray-150/40 dark:border-gray-800/30">
                         {a.intakeForm?.reason || a.reason || "General Consultation"}
                       </p>
                     </div>
@@ -340,7 +340,7 @@ const UserAppointments = () => {
                       {a.status === "in-progress" && (
                         <Button
                           onClick={() => navigate(`/video-consultation/${a._id}?role=user`)}
-                          className="w-full font-bold text-xs bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-95 text-white flex items-center justify-center gap-1.5 py-2 h-auto rounded-xl animate-pulse shadow-md shadow-emerald-500/10"
+                          className="w-full font-bold text-xs bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-95 text-white flex items-center justify-center gap-1.5 py-2.5 h-auto rounded-xl animate-pulse shadow-md shadow-emerald-500/10"
                         >
                           <Video size={13} /> Join Video Consultation
                         </Button>
@@ -360,16 +360,16 @@ const UserAppointments = () => {
                         <Button
                           onClick={() => setRescheduleAppt(a)}
                           variant="outline"
-                          className="flex-1 font-bold text-xs border-amber-200 dark:border-amber-900/40 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1.5 py-1.5 h-auto rounded-xl"
+                          className="w-full font-bold text-xs border-amber-200 dark:border-amber-900/40 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1.5 py-2 h-auto rounded-xl"
                         >
-                          <Clock size={13} /> Reschedule
+                          <Clock size={13} /> Reschedule Appointment
                         </Button>
                       )}
 
                       {a.status === "completed" && a.prescription && (
                         <Button
                           onClick={() => setViewPrescriptionAppt(a)}
-                          className="w-full font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 py-1.5 h-auto rounded-xl"
+                          className="w-full font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 py-2 h-auto rounded-xl shadow-sm"
                         >
                           <FileText size={13} /> View Prescription
                         </Button>
@@ -379,7 +379,7 @@ const UserAppointments = () => {
                 </div>
 
                 {/* Bottom Row: Creation timestamp & Booking charge */}
-                <div className="mt-4 pt-3 border-t border-gray-150/50 dark:border-gray-800/40 flex items-center justify-between text-[10px] text-gray-400 font-semibold uppercase">
+                <div className="mt-4 pt-3 border-t border-gray-150/50 dark:border-gray-800/40 flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400 font-semibold uppercase">
                   <span>Booked: {new Date(a.createdAt).toLocaleDateString()}</span>
                   <div className="flex items-center gap-2">
                     {(a.paymentStatus === "pending" || a.paymentStatus === "unpaid" || a.paymentStatus === "failed" || !a.paymentStatus) && 
@@ -409,33 +409,33 @@ const UserAppointments = () => {
 
       {/* View Prescription Modal */}
       {viewPrescriptionAppt && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-150 dark:border-gray-700 max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl border border-gray-150 dark:border-gray-700 max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100 dark:border-gray-700">
               <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                 <FileText size={20} />
-                <h3 className="text-lg font-bold font-sora">Veterinary Prescription</h3>
+                <h3 className="text-base sm:text-lg font-bold font-sora">Veterinary Prescription</h3>
               </div>
               <button 
                 onClick={() => setViewPrescriptionAppt(null)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-white font-bold"
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-white font-bold text-lg p-1"
               >
                 ✕
               </button>
             </div>
 
             <div className="space-y-4 font-sans text-gray-850 dark:text-gray-200">
-              <div className="grid grid-cols-2 gap-4 text-xs bg-gray-50 dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-gray-900 p-3.5 sm:p-4 rounded-2xl border border-gray-100 dark:border-gray-800">
                 <div>
-                  <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider">Veterinarian</span>
-                  <span className="font-bold text-sm text-gray-805 dark:text-gray-100">Dr. {viewPrescriptionAppt.vetId?.name || "Doctor"}</span>
+                  <span className="block text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-wider">Veterinarian</span>
+                  <span className="font-bold text-xs sm:text-sm text-gray-805 dark:text-gray-100">Dr. {viewPrescriptionAppt.vetId?.name || "Doctor"}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider">Patient Name</span>
-                  <span className="font-bold text-sm text-gray-805 dark:text-gray-100">{viewPrescriptionAppt.petName} {viewPrescriptionAppt.petType ? `(${viewPrescriptionAppt.petType})` : ""}</span>
+                  <span className="block text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-wider">Patient Name</span>
+                  <span className="font-bold text-xs sm:text-sm text-gray-805 dark:text-gray-100">{viewPrescriptionAppt.petName} {viewPrescriptionAppt.petType ? `(${viewPrescriptionAppt.petType})` : ""}</span>
                 </div>
-                <div className="col-span-2 border-t border-gray-200/50 dark:border-gray-800/50 pt-2">
-                  <span className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider">Consultation Date</span>
+                <div className="sm:col-span-2 border-t border-gray-200/50 dark:border-gray-800/50 pt-2">
+                  <span className="block text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-wider">Consultation Date</span>
                   <span className="font-semibold text-gray-750 dark:text-gray-300">
                     {new Date(viewPrescriptionAppt.date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                   </span>
@@ -443,15 +443,15 @@ const UserAppointments = () => {
               </div>
 
               <div>
-                <span className="block text-[10px] text-gray-450 dark:text-gray-400 font-bold uppercase tracking-wider mb-1">Clinical Diagnosis & Notes</span>
+                <span className="block text-[9px] sm:text-[10px] text-gray-450 dark:text-gray-400 font-bold uppercase tracking-wider mb-1">Clinical Diagnosis & Notes</span>
                 <p className="text-xs text-gray-750 dark:text-gray-300 bg-gray-100/40 dark:bg-gray-900/30 p-3 rounded-xl border border-gray-150/40 dark:border-gray-800/40 whitespace-pre-wrap leading-relaxed">
                   {viewPrescriptionAppt.notes || "No diagnosis notes provided."}
                 </p>
               </div>
 
               <div>
-                <span className="block text-[10px] text-gray-455 dark:text-gray-400 font-bold uppercase tracking-wider mb-1">Prescribed Medicines & Dosage</span>
-                <p className="text-xs text-gray-800 dark:text-gray-100 bg-yellow-50/15 dark:bg-yellow-950/10 p-4 rounded-xl border border-yellow-100/30 dark:border-yellow-900/20 font-bold whitespace-pre-wrap leading-relaxed">
+                <span className="block text-[9px] sm:text-[10px] text-gray-455 dark:text-gray-400 font-bold uppercase tracking-wider mb-1">Prescribed Medicines & Dosage</span>
+                <p className="text-xs text-gray-800 dark:text-gray-100 bg-yellow-50/20 dark:bg-yellow-950/10 p-3.5 rounded-xl border border-yellow-100/40 dark:border-yellow-900/20 font-bold whitespace-pre-wrap leading-relaxed">
                   {viewPrescriptionAppt.prescription || "No medicines prescribed."}
                 </p>
               </div>
@@ -462,13 +462,13 @@ const UserAppointments = () => {
 
       {/* Reschedule Modal */}
       {rescheduleAppt && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-150 dark:border-gray-700 max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl border border-gray-150 dark:border-gray-700 max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100 dark:border-gray-700">
-              <h3 className="text-lg font-bold font-sora text-gray-900 dark:text-white">Reschedule Appointment</h3>
+              <h3 className="text-base sm:text-lg font-bold font-sora text-gray-900 dark:text-white">Reschedule Appointment</h3>
               <button 
                 onClick={() => { setRescheduleAppt(null); setRescheduleDate(""); }}
-                className="text-gray-400 hover:text-gray-650 dark:hover:text-white font-bold"
+                className="text-gray-400 hover:text-gray-650 dark:hover:text-white font-bold text-lg p-1"
               >
                 ✕
               </button>
@@ -476,24 +476,24 @@ const UserAppointments = () => {
 
             <div className="space-y-3">
               <div>
-                <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Doctor</span>
+                <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Doctor</span>
                 <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">Dr. {rescheduleAppt.vetId?.name}</div>
                 <div className="text-xs text-gray-500">Current Slot: {new Date(rescheduleAppt.date).toLocaleDateString()} at {rescheduleAppt.time}</div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Select New Date</label>
+                <label className="block text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Select New Date</label>
                 <input
                   type="date"
                   min={new Date().toISOString().split("T")[0]}
                   value={rescheduleDate}
                   onChange={(e) => setRescheduleDate(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-[12px] border border-gray-200/80 dark:border-gray-700 bg-transparent text-sm focus:ring-2 focus:ring-osc-blue/20 outline-none text-gray-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:ring-2 focus:ring-osc-blue/20 outline-none text-gray-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Available Slots</label>
+                <label className="block text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Available Slots</label>
                 {!rescheduleDate ? (
                   <p className="text-xs text-gray-400 text-center py-4 border border-dashed rounded-xl">Please choose a date first</p>
                 ) : hasRescheduleSlots ? (
@@ -529,3 +529,4 @@ const UserAppointments = () => {
 };
 
 export default UserAppointments;
+

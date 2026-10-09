@@ -317,16 +317,17 @@ export default function BookTherapist() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-28 pb-16 px-4 font-sans flex flex-col justify-between">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-24 sm:pt-28 pb-12 sm:pb-16 px-3 sm:px-6 font-sans flex flex-col justify-between">
       <Helmet>
         <title>Book a Veterinarian | Vet Appointment | OSCPETS</title>
       </Helmet>
       <Header />
       
-      <div className="container mx-auto max-w-5xl flex-grow flex flex-col justify-center py-6">
+      <div className="container mx-auto max-w-5xl flex-grow flex flex-col justify-center py-4 sm:py-6">
 
         {/* ---------- STEPS PROGRESS STEPPER ---------- */}
-        <div className="relative w-full max-w-3xl mx-auto flex items-center justify-between mb-12">
+        {/* Desktop / Tablet Stepper */}
+        <div className="hidden sm:flex relative w-full max-w-3xl mx-auto items-center justify-between mb-8 md:mb-12">
           {/* Background Dotted Line */}
           <div className="absolute top-[22px] left-[5%] right-[5%] h-0 border-t-2 border-dashed border-gray-200 dark:border-gray-800 z-0" />
           
@@ -338,22 +339,22 @@ export default function BookTherapist() {
               <div key={idx} className="flex-1 flex flex-col items-center relative">
                 <div
                   className={cn(
-                    "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all relative z-10",
+                    "w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center border-2 transition-all relative z-10",
                     isCompleted || isActive
                       ? "bg-[#0066FF] border-[#0066FF] text-white shadow-md shadow-blue-500/25"
                       : "bg-white border-gray-200 text-gray-400 dark:bg-gray-900 dark:border-gray-800"
                   )}
                 >
-                  <Icon size={18} />
+                  <Icon size={16} className="md:size-[18px]" />
                   {isCompleted && (
-                    <span className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-white">
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-white">
                       <Check size={8} className="stroke-[3]" />
                     </span>
                   )}
                 </div>
                 <span
                   className={cn(
-                    "text-xs mt-2.5 font-bold transition-colors whitespace-nowrap",
+                    "text-[11px] md:text-xs mt-2 font-bold transition-colors whitespace-nowrap",
                     isActive ? "text-[#0066FF]" : "text-gray-400 dark:text-gray-500"
                   )}
                 >
@@ -364,36 +365,76 @@ export default function BookTherapist() {
           })}
         </div>
 
+        {/* Mobile Compact Step Header */}
+        <div className="flex sm:hidden flex-col gap-2 mb-6 max-w-md mx-auto w-full bg-white dark:bg-gray-900 p-3.5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-extrabold text-[#0066FF] flex items-center gap-1.5 font-sora">
+              Step {currentStep} of 5:
+            </span>
+            <span className="font-bold text-slate-800 dark:text-slate-200">
+              {steps[currentStep - 1]?.title}
+            </span>
+          </div>
+          
+          {/* Progress Bar */}
+          <div className="w-full bg-gray-100 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
+            <div
+              className="bg-[#0066FF] h-full transition-all duration-300 rounded-full"
+              style={{ width: `${(currentStep / 5) * 100}%` }}
+            />
+          </div>
+
+          <div className="flex justify-between items-center px-1 pt-1">
+            {steps.map((step) => {
+              const isCompleted = currentStep > step.number;
+              const isActive = currentStep === step.number;
+              return (
+                <div
+                  key={step.number}
+                  className={cn(
+                    "w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-all",
+                    isCompleted || isActive
+                      ? "bg-[#0066FF] text-white"
+                      : "bg-gray-100 dark:bg-gray-800 text-gray-400"
+                  )}
+                >
+                  {isCompleted ? <Check size={10} className="stroke-[3]" /> : step.number}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* ---------- STEP CARD VIEWPORT ---------- */}
-        <div className="bg-white dark:bg-gray-900 rounded-[28px] border border-gray-100 dark:border-gray-800 shadow-sm p-8 sm:p-10 max-w-4xl mx-auto w-full min-h-[460px] flex flex-col justify-between">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl sm:rounded-[28px] border border-gray-150 dark:border-gray-800 shadow-sm p-4 sm:p-8 md:p-10 max-w-4xl mx-auto w-full min-h-[420px] flex flex-col justify-between">
           <div className="flex-grow">
             
             {/* ---------- STEP 1: Select Vet ---------- */}
             {currentStep === 1 && (
               <div className="space-y-6">
-                <div className="text-left mb-6">
-                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                <div className="text-left mb-4 sm:mb-6">
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
                     Select Vet
                   </h3>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
                     Choose a trusted veterinarian for your pet's care.
                   </p>
                 </div>
 
                 {loading && (
-                  <div className="flex flex-col items-center justify-center py-20 text-gray-500">
-                    <Loader2 className="animate-spin text-[#0066FF] mb-4" size={40} />
-                    <p className="text-sm font-medium">Fetching veterinarians...</p>
+                  <div className="flex flex-col items-center justify-center py-16 text-gray-500">
+                    <Loader2 className="animate-spin text-[#0066FF] mb-3" size={36} />
+                    <p className="text-xs sm:text-sm font-medium">Fetching veterinarians...</p>
                   </div>
                 )}
 
                 {!loading && (
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     {therapists.map((vet) => {
                       const t = mapVet(vet);
                       const isSelected = selectedTherapist?.id === t.id;
                       return (
-                        <div key={t.id} className="space-y-3.5">
+                        <div key={t.id} className="space-y-3">
                           <div
                             onClick={() => {
                               setSelectedTherapist(t);
@@ -401,15 +442,15 @@ export default function BookTherapist() {
                               setSelectedAppointmentType(t.appointmentTypes[0]);
                             }}
                             className={cn(
-                              "cursor-pointer p-6 rounded-[20px] border-2 transition-all flex items-center justify-between bg-white dark:bg-gray-900",
+                              "cursor-pointer p-4 sm:p-6 rounded-2xl border-2 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-gray-900",
                               isSelected
                                 ? "border-[#0066FF] ring-2 ring-[#0066FF]/10 shadow-md shadow-blue-50/50"
                                 : "border-gray-200 hover:border-gray-300 dark:border-gray-800"
                             )}
                           >
-                            <div className="flex items-center gap-5">
+                            <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 w-full sm:w-auto">
                               {/* Doctor Avatar with online indicator */}
-                              <div className="relative w-20 h-20 shrink-0">
+                              <div className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0">
                                 <img
                                   src={t.image}
                                   alt={t.name}
@@ -419,58 +460,63 @@ export default function BookTherapist() {
                               </div>
 
                               {/* Details */}
-                              <div className="space-y-1.5 text-left">
-                                <div className="flex items-center gap-1.5">
-                                  <h4 className="font-extrabold text-lg text-[#002244] dark:text-white font-sans">
+                              <div className="space-y-1 text-left flex-grow">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <h4 className="font-extrabold text-base sm:text-lg text-[#002244] dark:text-white font-sans">
                                     {t.name}
                                   </h4>
-                                  <svg className="w-5 h-5 text-[#0066FF] fill-current" viewBox="0 0 24 24">
+                                  <svg className="w-4 h-4 sm:w-5 sm:h-5 text-[#0066FF] fill-current shrink-0" viewBox="0 0 24 24">
                                     <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
                                   </svg>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 font-semibold">
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-gray-500 font-semibold">
                                   <span className="flex items-center gap-1">
-                                    <span className="text-amber-500 text-sm">★</span> {t.rating.toFixed(1)} ({t.reviews} reviews)
+                                    <span className="text-amber-500">★</span> {t.rating.toFixed(1)} ({t.reviews} reviews)
                                   </span>
                                   <span className="text-gray-300">|</span>
-                                  <span>{t.experience} yrs experience</span>
+                                  <span>{t.experience} yrs exp</span>
                                   <span className="text-gray-300">|</span>
                                   <span className="flex items-center gap-1">
-                                    <MapPin size={13} className="text-gray-400" /> {t.location}
+                                    <MapPin size={12} className="text-gray-400" /> {t.location}
                                   </span>
                                 </div>
 
-                                <div className="flex flex-wrap gap-2 pt-1.5">
-                                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#0066FF]">
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#0066FF]">
                                     General Care
                                   </span>
-                                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#EBFDF5] text-[#10B981]">
+                                  <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBFDF5] text-[#10B981]">
                                     Vaccination
                                   </span>
                                 </div>
                               </div>
                             </div>
 
-                            {/* Radio Button */}
-                            <div className="relative flex items-center justify-center shrink-0 w-6 h-6 rounded-full border-2 border-gray-300 select-none">
-                              {isSelected && (
-                                <div className="w-3.5 h-3.5 rounded-full bg-[#0066FF]" />
-                              )}
+                            {/* Radio Button & Select Hint */}
+                            <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800">
+                              <span className="sm:hidden text-xs font-bold text-gray-400">
+                                {isSelected ? "Selected" : "Tap to Select"}
+                              </span>
+                              <div className="relative flex items-center justify-center shrink-0 w-6 h-6 rounded-full border-2 border-gray-300 select-none">
+                                {isSelected && (
+                                  <div className="w-3.5 h-3.5 rounded-full bg-[#0066FF]" />
+                                )}
+                              </div>
                             </div>
                           </div>
 
                           {/* Why choose box */}
                           {isSelected && (
-                            <div className="flex items-start gap-3.5 p-5 rounded-[18px] bg-[#F0F7FF] dark:bg-blue-950/20 text-[#004499] dark:text-blue-300 border border-blue-100/50 dark:border-blue-950 text-sm text-left">
-                              <div className="w-8 h-8 rounded-full bg-white dark:bg-blue-900/40 flex items-center justify-center shrink-0 shadow-sm">
-                                <svg className="w-4 h-4 text-[#0066FF] fill-current" viewBox="0 0 24 24">
+                            <div className="flex items-start gap-3 p-4 sm:p-5 rounded-2xl bg-[#F0F7FF] dark:bg-blue-950/20 text-[#004499] dark:text-blue-300 border border-blue-100/50 dark:border-blue-950 text-xs sm:text-sm text-left">
+                              <div className="w-7 h-7 rounded-full bg-white dark:bg-blue-900/40 flex items-center justify-center shrink-0 shadow-sm">
+                                <svg className="w-3.5 h-3.5 text-[#0066FF] fill-current" viewBox="0 0 24 24">
                                   <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
                                 </svg>
                               </div>
                               <div>
-                                <h5 className="font-extrabold text-sm mb-0.5">Why choose {t.name}?</h5>
-                                <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">{t.about}</p>
+                                <h5 className="font-extrabold text-xs sm:text-sm mb-0.5">Why choose {t.name}?</h5>
+                                <p className="text-[11px] sm:text-xs leading-relaxed text-gray-600 dark:text-gray-300">{t.about}</p>
                               </div>
                             </div>
                           )}
@@ -485,16 +531,16 @@ export default function BookTherapist() {
             {/* ---------- STEP 2: Appointment Type ---------- */}
             {currentStep === 2 && selectedTherapist && (
               <div className="space-y-6">
-                <div className="text-left mb-6">
-                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                <div className="text-left mb-4 sm:mb-6">
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
                     Appointment Type
                   </h3>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
                     Choose the type of appointment that best suits your pet's needs.
                   </p>
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   {selectedTherapist.appointmentTypes.map((type: any) => {
                     const isSelected = selectedAppointmentType?.id === type.id;
                     return (
@@ -502,37 +548,37 @@ export default function BookTherapist() {
                         key={type.id}
                         onClick={() => setSelectedAppointmentType(type)}
                         className={cn(
-                          "cursor-pointer p-6 rounded-[20px] border-2 transition-all flex items-center justify-between bg-white dark:bg-gray-900",
+                          "cursor-pointer p-4 sm:p-6 rounded-2xl border-2 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-gray-900",
                           isSelected
                             ? "border-[#0066FF] ring-2 ring-[#0066FF]/10 shadow-md shadow-blue-50/50"
                             : "border-gray-200 hover:border-gray-300 dark:border-gray-800"
                         )}
                       >
-                        <div className="flex items-center gap-5">
+                        <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 w-full sm:w-auto">
                           {/* Icon backdrop */}
-                          <div className="w-14 h-14 rounded-full bg-[#EFF6FF] dark:bg-blue-950/40 flex items-center justify-center text-[#0066FF] shrink-0">
+                          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#EFF6FF] dark:bg-blue-950/40 flex items-center justify-center text-[#0066FF] shrink-0">
                             {type.id === 1 ? (
-                              <Stethoscope size={24} />
+                              <Stethoscope size={22} />
                             ) : (
-                              <FileText size={24} />
+                              <FileText size={22} />
                             )}
                           </div>
 
                           {/* Info */}
                           <div className="text-left space-y-1">
-                            <h4 className="font-extrabold text-base text-[#002244] dark:text-white font-sans">
+                            <h4 className="font-extrabold text-sm sm:text-base text-[#002244] dark:text-white font-sans">
                               {type.name}
                             </h4>
                             <p className="text-xs text-gray-500">{type.description}</p>
-                            <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-400 font-bold">
+                            <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] text-gray-400 font-bold">
                               <Clock size={12} /> {type.duration} mins
                             </span>
                           </div>
                         </div>
 
                         {/* Price & Radio Check */}
-                        <div className="flex items-center gap-6">
-                          <span className="text-xl font-black text-[#0066FF]">₹{type.price}</span>
+                        <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800">
+                          <span className="text-lg sm:text-xl font-black text-[#0066FF]">₹{type.price}</span>
                           <div className="relative flex items-center justify-center shrink-0 w-6 h-6 rounded-full border-2 border-gray-300 select-none">
                             {isSelected && (
                               <div className="w-3.5 h-3.5 rounded-full bg-[#0066FF]" />
@@ -549,28 +595,31 @@ export default function BookTherapist() {
             {/* ---------- STEP 3: Date & Time ---------- */}
             {currentStep === 3 && (
               <div className="space-y-6">
-                <div className="text-left mb-6">
-                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                <div className="text-left mb-4 sm:mb-6">
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
                     Date & Time
                   </h3>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
                     Select a convenient date and time slot for your appointment.
                   </p>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-8 items-start">
-                  <div className="border border-gray-100 dark:border-gray-800 rounded-2xl p-4 bg-white dark:bg-gray-900 shadow-sm max-w-sm mx-auto w-full">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-start">
+                  <div className="border border-gray-150 dark:border-gray-800 rounded-2xl p-3 sm:p-4 bg-white dark:bg-gray-900 shadow-sm max-w-full sm:max-w-sm mx-auto w-full">
                     <CalendarComponent
                       mode="single"
                       selected={selectedDate}
                       onSelect={setSelectedDate}
                       disabled={(d) => d < new Date(new Date().setHours(0,0,0,0))}
+                      className="mx-auto"
                     />
                   </div>
                   <div>
-                    <h4 className="text-xs uppercase tracking-wider text-gray-400 font-bold mb-4">Available Slots</h4>
-                    {hasSlots ? (
-                      <div className="grid grid-cols-2 gap-2.5">
+                    <h4 className="text-xs uppercase tracking-wider text-gray-400 font-bold mb-3 text-left">
+                      Available Slots {selectedDate && `(${format(selectedDate, "MMM d")})`}
+                    </h4>
+                    {hasSlots && Object.keys(dbSlots).length > 0 ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 max-h-60 overflow-y-auto pr-1">
                         {Object.keys(dbSlots).map((time) => {
                           const isBooked = dbSlots[time] || isSlotPassed(time);
                           const isSelected = selectedTime === time;
@@ -580,21 +629,24 @@ export default function BookTherapist() {
                               disabled={isBooked}
                               onClick={() => setSelectedTime(time)}
                               className={cn(
-                                "py-3 px-4 text-xs font-bold rounded-xl border transition-all",
+                                "py-2.5 sm:py-3 px-3 text-xs font-bold rounded-xl border transition-all text-center",
                                 isBooked
                                   ? "bg-gray-50 border-gray-150 text-gray-400 cursor-not-allowed dark:bg-gray-800/40 dark:border-gray-800"
                                   : isSelected
-                                  ? "bg-[#0066FF] border-[#0066FF] text-white shadow-md shadow-blue-500/10"
+                                  ? "bg-[#0066FF] border-[#0066FF] text-white shadow-md shadow-blue-500/20"
                                   : "bg-white border-gray-200 text-gray-700 hover:border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200"
                               )}
                             >
-                              {time} {dbSlots[time] ? "(Booked)" : ""}
+                              <span>{time}</span>
+                              <span className="block text-[9px] font-normal opacity-80 mt-0.5">
+                                {dbSlots[time] ? "Booked" : isSlotPassed(time) ? "Passed" : isSelected ? "Selected" : "Open"}
+                              </span>
                             </button>
                           );
                         })}
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center p-8 border border-dashed border-gray-250 dark:border-gray-800 rounded-2xl text-center text-gray-400 dark:text-gray-500">
+                      <div className="flex flex-col items-center justify-center p-6 sm:p-8 border border-dashed border-gray-250 dark:border-gray-800 rounded-2xl text-center text-gray-400 dark:text-gray-500 bg-gray-50/50 dark:bg-gray-900/30">
                         <Clock className="w-8 h-8 mb-2 text-gray-300 dark:text-gray-600" />
                         <p className="text-sm font-semibold">No slots available</p>
                         <p className="text-xs mt-1 text-gray-400">Dr. {selectedTherapist?.name.replace("Dr. ", "")} has no slots opened for the selected date.</p>
@@ -608,16 +660,16 @@ export default function BookTherapist() {
             {/* ---------- STEP 4: Intake Form ---------- */}
             {currentStep === 4 && (
               <div className="space-y-6">
-                <div className="text-left mb-6">
-                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                <div className="text-left mb-4 sm:mb-6">
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
                     Intake Form
                   </h3>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
                     Provide details about your pet and the reason for consultation.
                   </p>
                 </div>
 
-                <div className="space-y-4 max-w-md mx-auto">
+                <div className="space-y-4 max-w-lg mx-auto">
                   <div className="space-y-1.5 text-left">
                     <Label htmlFor="petName" className="text-xs font-semibold text-gray-500">Pet Name *</Label>
                     <Input
@@ -648,7 +700,7 @@ export default function BookTherapist() {
                         setIntakeForm({ ...intakeForm, reason: e.target.value })
                       }
                       rows={4}
-                      className="rounded-xl focus-visible:ring-[#0066FF]"
+                      className="rounded-xl focus-visible:ring-[#0066FF] resize-none"
                     />
                   </div>
                   <div className="flex items-center gap-2.5 pt-2 text-left">
@@ -669,40 +721,40 @@ export default function BookTherapist() {
             {/* ---------- STEP 5: Payment Summary ---------- */}
             {currentStep === 5 && selectedAppointmentType && (
               <div className="space-y-6">
-                <div className="text-left mb-6">
-                  <h3 className="text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
+                <div className="text-left mb-4 sm:mb-6">
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#002244] dark:text-white font-sans">
                     Payment & Review
                   </h3>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
                     Review your booking details before secure checkout.
                   </p>
                 </div>
 
-                <div className="space-y-4 max-w-md mx-auto border border-gray-100 dark:border-gray-800 p-6 rounded-2xl bg-gray-50/50 dark:bg-gray-900/50 text-left shadow-sm">
-                  <h4 className="text-lg font-bold border-b border-gray-150 dark:border-gray-800 pb-2.5 mb-4 text-[#002244] dark:text-white flex items-center justify-between">
+                <div className="space-y-4 max-w-lg mx-auto border border-gray-150 dark:border-gray-800 p-4 sm:p-6 rounded-2xl bg-gray-50/50 dark:bg-gray-900/50 text-left shadow-sm">
+                  <h4 className="text-base sm:text-lg font-bold border-b border-gray-150 dark:border-gray-800 pb-2.5 mb-4 text-[#002244] dark:text-white flex items-center justify-between">
                     <span>Booking Summary</span>
-                    <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/40">
+                    <span className="text-[10px] sm:text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/40">
                       Instant Confirmation
                     </span>
                   </h4>
-                  <div className="space-y-3 text-sm">
-                    <div className="flex justify-between items-baseline">
+                  <div className="space-y-3 text-xs sm:text-sm">
+                    <div className="flex justify-between items-baseline gap-2">
                       <span className="text-gray-400 font-medium">Veterinarian</span>
-                      <span className="font-extrabold text-[#002244] dark:text-white">{selectedTherapist.name}</span>
+                      <span className="font-extrabold text-[#002244] dark:text-white text-right">{selectedTherapist.name}</span>
                     </div>
-                    <div className="flex justify-between items-baseline">
+                    <div className="flex justify-between items-baseline gap-2">
                       <span className="text-gray-400 font-medium">Pet Companion</span>
-                      <span className="font-bold text-[#002244] dark:text-white">{petName} ({petType})</span>
+                      <span className="font-bold text-[#002244] dark:text-white text-right">{petName} ({petType})</span>
                     </div>
-                    <div className="flex justify-between items-baseline">
+                    <div className="flex justify-between items-baseline gap-2">
                       <span className="text-gray-400 font-medium">Appointment Date</span>
-                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                      <span className="font-bold text-slate-700 dark:text-slate-300 text-right">
                         {selectedDate && format(selectedDate, "PP")} at {selectedTime}
                       </span>
                     </div>
-                    <div className="flex justify-between items-baseline">
+                    <div className="flex justify-between items-baseline gap-2">
                       <span className="text-gray-400 font-medium">Consult Type</span>
-                      <span className="font-bold text-slate-700 dark:text-slate-300">{selectedAppointmentType.name}</span>
+                      <span className="font-bold text-slate-700 dark:text-slate-300 text-right">{selectedAppointmentType.name}</span>
                     </div>
 
                     <div className="pt-3 border-t border-gray-150 dark:border-gray-800 space-y-2">
@@ -717,13 +769,13 @@ export default function BookTherapist() {
                     </div>
                     
                     <div className="pt-3 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center mt-2">
-                      <span className="font-extrabold text-sm text-[#002244] dark:text-white">Total Payable Amount</span>
-                      <span className="text-2xl font-black text-[#0066FF]">
+                      <span className="font-extrabold text-xs sm:text-sm text-[#002244] dark:text-white">Total Payable Amount</span>
+                      <span className="text-xl sm:text-2xl font-black text-[#0066FF]">
                         ₹{selectedAppointmentType.price}
                       </span>
                     </div>
 
-                    <div className="pt-3 flex items-center justify-center gap-2 text-[11px] text-gray-400 border-t border-gray-100 dark:border-gray-800">
+                    <div className="pt-3 flex flex-wrap items-center justify-center gap-2 text-[10px] sm:text-[11px] text-gray-400 border-t border-gray-100 dark:border-gray-800">
                       <span>🔒 256-Bit SSL Encrypted</span>
                       <span>•</span>
                       <span>⚡ Razorpay Secure Gateway</span>
@@ -736,19 +788,19 @@ export default function BookTherapist() {
           </div>
 
           {/* ---------- BOTTOM NAVIGATION BUTTONS ---------- */}
-          <div className="flex justify-between items-center pt-8 border-t border-gray-100 dark:border-gray-800 mt-8 shrink-0">
+          <div className="flex justify-between items-center pt-6 sm:pt-8 border-t border-gray-150 dark:border-gray-800 mt-6 sm:mt-8 shrink-0 gap-3">
             <Button
               variant="outline"
               disabled={currentStep === 1 || isBooking}
               onClick={handleBack}
-              className="px-6 py-5 rounded-[12px] text-xs font-bold border-gray-250 text-gray-600 hover:bg-gray-50 flex items-center gap-1.5"
+              className="px-4 sm:px-6 py-2.5 sm:py-4 rounded-xl text-xs font-bold border-gray-250 text-gray-600 hover:bg-gray-50 flex items-center gap-1.5 h-auto"
             >
               <ChevronLeft size={16} /> Back
             </Button>
             <Button 
               disabled={isBooking}
               onClick={handleNext}
-              className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-bold px-8 py-5 rounded-[12px] text-xs flex items-center gap-1.5 shadow-sm shadow-blue-500/10"
+              className="bg-[#0066FF] hover:bg-[#0052CC] text-white font-bold px-6 sm:px-8 py-2.5 sm:py-4 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-blue-500/20 h-auto"
             >
               {isBooking ? (
                 <>
@@ -772,3 +824,4 @@ export default function BookTherapist() {
     </div>
   );
 }
+

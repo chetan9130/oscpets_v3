@@ -271,42 +271,44 @@ const Cart = () => {
                 
                 <div className="space-y-5 divide-y divide-gray-100">
                   {cart.map((item, idx) => (
-                    <div key={item._id} className={`flex items-start gap-4 ${idx > 0 ? "pt-5" : ""}`}>
+                    <div key={item._id} className={`flex flex-col sm:flex-row items-start sm:items-center gap-3.5 sm:gap-4 ${idx > 0 ? "pt-5" : ""}`}>
                       
-                      {/* Product Image */}
-                      <div className="w-24 h-24 rounded-2xl bg-slate-50 border border-gray-100 flex items-center justify-center overflow-hidden shrink-0">
-                        {item.imageUrl ? (
-                          <img
-                            src={item.imageUrl.startsWith("http") ? item.imageUrl : `${API}/${item.imageUrl}`}
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <ShoppingBag className="w-8 h-8 text-gray-300" />
-                        )}
-                      </div>
+                      <div className="flex items-start gap-3.5 w-full sm:w-auto flex-grow min-w-0">
+                        {/* Product Image */}
+                        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-50 border border-gray-100 flex items-center justify-center overflow-hidden shrink-0">
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl.startsWith("http") ? item.imageUrl : `${API}/${item.imageUrl}`}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <ShoppingBag className="w-8 h-8 text-gray-300" />
+                          )}
+                        </div>
 
-                      {/* Item Details */}
-                      <div className="flex-grow min-w-0 space-y-1.5">
-                        <span className="inline-block px-2.5 py-0.5 rounded bg-blue-50 text-[#0066FF] text-[9px] font-black uppercase tracking-wider">
-                          {item.category || "TOYS"}
-                        </span>
-                        
-                        <h3 className="font-extrabold text-base text-[#002244] leading-tight truncate">
-                          {item.name}
-                        </h3>
-                        
-                        <p className="text-[#64748B] text-xs leading-normal font-semibold line-clamp-1">
-                          {item.description || "Premium quality pet product selected for your companion."}
-                        </p>
-                        
-                        <p className="text-base font-black text-[#002244]">
-                          ₹{item.price.toLocaleString()}
-                        </p>
+                        {/* Item Details */}
+                        <div className="flex-grow min-w-0 space-y-1">
+                          <span className="inline-block px-2.5 py-0.5 rounded bg-blue-50 text-[#0066FF] text-[9px] font-black uppercase tracking-wider">
+                            {item.category || "TOYS"}
+                          </span>
+                          
+                          <h3 className="font-extrabold text-sm sm:text-base text-[#002244] leading-tight truncate">
+                            {item.name}
+                          </h3>
+                          
+                          <p className="text-[#64748B] text-xs leading-normal font-semibold line-clamp-1">
+                            {item.description || "Premium quality pet product selected for your companion."}
+                          </p>
+                          
+                          <p className="text-sm sm:text-base font-black text-[#002244]">
+                            ₹{item.price.toLocaleString()}
+                          </p>
+                        </div>
                       </div>
 
                       {/* Actions and Stepper */}
-                      <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 self-center">
+                      <div className="flex items-center justify-between w-full sm:w-auto gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
                         {/* Stepper */}
                         <div className="flex items-center bg-slate-50 border border-gray-200/80 p-1.5 rounded-full shadow-sm">
                           <button

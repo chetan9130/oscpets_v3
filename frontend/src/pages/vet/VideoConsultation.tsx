@@ -658,9 +658,9 @@ const VideoConsultation: React.FC = () => {
             )}
 
             {/* Custom Participant Name Overlay (Bottom Left) */}
-            <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-sky-100/80 flex items-center gap-2 text-xs font-semibold text-slate-800 shadow-md shadow-sky-100/10">
+            <div className="absolute bottom-2 left-2 sm:bottom-4 sm:left-4 bg-white/90 backdrop-blur-sm px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-sky-100/80 flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold text-slate-800 shadow-md shadow-sky-100/10">
               <User size={12} className="text-sky-500" />
-              <span>
+              <span className="truncate max-w-[120px] sm:max-w-[200px]">
                 {role === "vet" 
                   ? `${appointment?.ownerName || "Pet Parent"}` 
                   : `Dr. ${appointment?.vetId?.name || "Veterinarian"}`}
@@ -668,7 +668,7 @@ const VideoConsultation: React.FC = () => {
             </div>
 
             {/* Local Stream (PiP Corner Window) */}
-            <div className="absolute bottom-4 right-4 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden bg-slate-100 border border-sky-200 shadow-xl shadow-sky-100/20 z-10 transition-all duration-300 hover:scale-[1.02]">
+            <div className="absolute bottom-2 right-2 sm:bottom-4 sm:right-4 w-28 sm:w-36 md:w-44 aspect-video rounded-xl overflow-hidden bg-slate-100 border border-sky-200 shadow-xl shadow-sky-100/20 z-10 transition-all duration-300 hover:scale-[1.02]">
               {isSimulated || isVideoOff ? (
                 <div className="w-full h-full flex items-center justify-center bg-sky-50">
                   <User size={20} className="text-sky-400" />
@@ -682,7 +682,7 @@ const VideoConsultation: React.FC = () => {
                   className="w-full h-full object-cover transform -scale-x-100"
                 />
               )}
-              <div className="absolute bottom-2 left-2 bg-sky-600/90 px-2 py-0.5 rounded text-[9px] font-bold text-white shadow-sm">
+              <div className="absolute bottom-1.5 left-1.5 bg-sky-600/90 px-1.5 py-0.2 rounded text-[8px] sm:text-[9px] font-bold text-white shadow-sm">
                 You
               </div>
             </div>
@@ -692,14 +692,14 @@ const VideoConsultation: React.FC = () => {
 
         {/* Right Section: Chat & Prescription Panel (Collapsible Google Meet Sidebar) */}
         {showChat && (
-          <aside className="absolute lg:relative top-0 right-0 bottom-0 z-20 w-full sm:w-96 lg:w-[400px] h-full bg-white/95 backdrop-blur-xl border-l border-sky-100/80 flex flex-col shrink-0 shadow-2xl lg:shadow-none animate-fade-in-right">
+          <aside className="absolute lg:relative top-0 right-0 bottom-0 z-30 w-full sm:w-96 lg:w-[400px] h-full bg-white/95 backdrop-blur-xl border-l border-sky-100/80 flex flex-col shrink-0 shadow-2xl lg:shadow-none animate-fade-in-right">
             <div className="flex-grow flex flex-col overflow-hidden">
               
               {/* Tab Header Selector */}
               <div className="flex border-b border-sky-100 bg-sky-50/30 px-2 pt-2">
                 <button
                   onClick={() => setActiveTab("chat")}
-                  className={`flex-1 py-3.5 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-2 transition-all ${
+                  className={`flex-1 py-3 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-1.5 transition-all ${
                     activeTab === "chat"
                       ? "border-sky-500 text-sky-600 font-extrabold"
                       : "border-transparent text-slate-500 hover:text-slate-800"
@@ -710,7 +710,7 @@ const VideoConsultation: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setActiveTab("prescription")}
-                  className={`flex-1 py-3.5 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-2 transition-all ${
+                  className={`flex-1 py-3 text-xs font-bold font-sora tracking-wider uppercase border-b-2 flex items-center justify-center gap-1.5 transition-all ${
                     activeTab === "prescription"
                       ? "border-sky-500 text-sky-600 font-extrabold"
                       : "border-transparent text-slate-500 hover:text-slate-800"
@@ -724,7 +724,7 @@ const VideoConsultation: React.FC = () => {
                   className="px-3 text-slate-400 hover:text-slate-700 border-l border-sky-100 flex items-center justify-center transition-all"
                   title="Close Sidebar"
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               </div>
 
@@ -800,10 +800,10 @@ const VideoConsultation: React.FC = () => {
                 {/* PRESCRIPTION TAB */}
                 {activeTab === "prescription" && (
                   <div className="flex-grow flex flex-col overflow-hidden bg-sky-50/10">
-                    <div className="p-4 border-b border-sky-100 flex items-center justify-between bg-sky-50/30">
+                    <div className="p-3.5 border-b border-sky-100 flex items-center justify-between bg-sky-50/30">
                       <div className="flex items-center gap-2">
                         <FileText size={15} className="text-sky-500" />
-                        <span className="font-extrabold text-xs font-sora tracking-wide text-slate-650">
+                        <span className="font-extrabold text-[11px] sm:text-xs font-sora tracking-wide text-slate-650">
                           {role === "vet" ? "PRESCRIPTION WORKSPACE" : "LIVE PRESCRIPTION BOARD"}
                         </span>
                       </div>
@@ -824,8 +824,8 @@ const VideoConsultation: React.FC = () => {
                               value={diagnosis}
                               onChange={(e) => setDiagnosis(e.target.value)}
                               placeholder="e.g. Mild ear infection with swelling..."
-                              className="w-full px-4 py-3 rounded-xl bg-white border border-sky-100 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 focus:border-sky-300 transition-all shadow-inner"
-                              rows={4}
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sky-100 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 focus:border-sky-300 transition-all shadow-inner resize-none"
+                              rows={3}
                             />
                           </div>
 
@@ -835,15 +835,15 @@ const VideoConsultation: React.FC = () => {
                               value={medicines}
                               onChange={(e) => setMedicines(e.target.value)}
                               placeholder="e.g. Otomax Ear Drops - 2 drops daily for 7 days"
-                              className="w-full px-4 py-3 rounded-xl bg-white border border-sky-100 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 focus:border-sky-300 transition-all shadow-inner"
-                              rows={6}
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sky-100 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 focus:border-sky-300 transition-all shadow-inner resize-none"
+                              rows={5}
                             />
                           </div>
                         </div>
 
                         <button
                           onClick={submitPrescription}
-                          className="w-full py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-sky-500/10 transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-1.5 mt-4"
+                          className="w-full py-3 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-sky-500/10 transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-1.5 mt-3"
                         >
                           <CheckCircle size={14} /> Submit & Complete Consultation
                         </button>
@@ -883,10 +883,10 @@ const VideoConsultation: React.FC = () => {
       </div>
 
       {/* Google Meet Bottom Controls Bar */}
-      <footer className="h-20 bg-white/90 backdrop-blur-xl border-t border-sky-100 px-6 flex items-center justify-between z-10 shrink-0 select-none shadow-[0_-4px_20px_0_rgba(14,165,233,0.04)]">
+      <footer className="h-16 sm:h-20 bg-white/90 backdrop-blur-xl border-t border-sky-100 px-3 sm:px-6 flex items-center justify-between z-20 shrink-0 select-none shadow-[0_-4px_20px_0_rgba(14,165,233,0.04)]">
         
         {/* Left Side: Call Info & Timer */}
-        <div className="hidden sm:flex items-center gap-3 text-xs md:text-sm text-slate-650 font-semibold">
+        <div className="hidden md:flex items-center gap-3 text-xs md:text-sm text-slate-650 font-semibold">
           <span className="font-sora tracking-wide text-slate-800">OSCPETS Telehealth</span>
           <span className="text-sky-200">|</span>
           <span className="font-mono bg-sky-50 border border-sky-100 px-2.5 py-1 rounded text-xs text-sky-600 shadow-sm">
@@ -903,45 +903,45 @@ const VideoConsultation: React.FC = () => {
         </div>
 
         {/* Center Side: Active Action Toggles */}
-        <div className="flex items-center gap-3.5 mx-auto sm:mx-0">
+        <div className="flex items-center gap-2 sm:gap-3.5 mx-auto md:mx-0">
           
           {/* Mute Button */}
           <button
             onClick={toggleMute}
-            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
+            className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-sm border ${
               isMuted 
                 ? "bg-red-50 border-red-200 text-red-500 hover:bg-red-100 shadow-sm" 
                 : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title={isMuted ? "Unmute Mic" : "Mute Mic"}
           >
-            {isMuted ? <MicOff size={18} /> : <Mic size={18} />}
+            {isMuted ? <MicOff size={16} className="sm:size-[18px]" /> : <Mic size={16} className="sm:size-[18px]" />}
           </button>
 
           {/* Camera Button */}
           <button
             onClick={toggleVideo}
-            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
+            className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-sm border ${
               isVideoOff 
                 ? "bg-red-50 border-red-200 text-red-500 hover:bg-red-100 shadow-sm" 
                 : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title={isVideoOff ? "Turn Video On" : "Turn Video Off"}
           >
-            {isVideoOff ? <VideoOff size={18} /> : <VideoIcon size={18} />}
+            {isVideoOff ? <VideoOff size={16} className="sm:size-[18px]" /> : <VideoIcon size={16} className="sm:size-[18px]" />}
           </button>
 
           {/* Screen Share Button */}
           <button
             onClick={toggleScreenShare}
-            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-md border ${
+            className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-sm border ${
               isScreenSharing 
                 ? "bg-gradient-to-r from-sky-400 to-blue-500 border-transparent text-white shadow-lg shadow-sky-500/20" 
                 : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title={isScreenSharing ? "Stop Sharing Screen" : "Share Screen"}
           >
-            <ScreenShare size={18} />
+            <ScreenShare size={16} className="sm:size-[18px]" />
           </button>
 
           {/* Leave Button */}
@@ -953,17 +953,17 @@ const VideoConsultation: React.FC = () => {
                 exitCall();
               }
             }}
-            className="w-14 h-12 bg-gradient-to-r from-red-500 to-rose-500 hover:from-red-600 hover:to-rose-600 text-white rounded-[24px] flex items-center justify-center shadow-lg shadow-red-500/20 hover:scale-[1.05] active:scale-[0.98] transition-all border border-red-500/20"
+            className="w-12 h-10 sm:w-14 sm:h-12 bg-gradient-to-r from-red-500 to-rose-500 hover:from-red-600 hover:to-rose-600 text-white rounded-[20px] sm:rounded-[24px] flex items-center justify-center shadow-lg shadow-red-500/20 hover:scale-[1.05] active:scale-[0.98] transition-all border border-red-500/20"
             title="Leave Session"
           >
-            <PhoneOff size={20} />
+            <PhoneOff size={18} className="sm:size-5" />
           </button>
         </div>
 
         {/* Right Side: Toggle Sidebar & Status */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {isSimulated && (
-            <span className="hidden md:flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-600 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider shadow-sm animate-pulse">
+            <span className="hidden lg:flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-600 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider shadow-sm animate-pulse">
               <AlertTriangle size={11} /> Sim Mode
             </span>
           )}
@@ -971,18 +971,19 @@ const VideoConsultation: React.FC = () => {
           {/* Chat / Sidebar toggle */}
           <button
             onClick={() => setShowChat(!showChat)}
-            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 border ${
+            className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-300 border ${
               showChat 
                 ? "bg-gradient-to-r from-sky-400 to-blue-500 border-transparent text-white shadow-lg shadow-sky-500/20" 
                 : "bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-200"
             }`}
             title="Toggle Sidebar Workspace"
           >
-            <MessageSquare size={18} />
+            <MessageSquare size={16} className="sm:size-[18px]" />
           </button>
         </div>
 
       </footer>
+
 
       {/* End Call Choice Modal (Google Meet style) */}
       {showEndCallModal && (
