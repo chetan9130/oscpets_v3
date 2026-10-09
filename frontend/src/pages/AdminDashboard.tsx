@@ -718,20 +718,6 @@ const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick System Health Pill */}
-          <div className="px-3.5 py-2 rounded-xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/50 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Services Active
-              </span>
-            </div>
-            <span className="text-[10px] font-mono text-slate-400">Node :3001</span>
-          </div>
-
           {/* Navigation Links */}
           <nav className="space-y-1.5">
             <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
